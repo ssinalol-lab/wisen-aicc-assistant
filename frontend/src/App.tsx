@@ -112,7 +112,7 @@ export default function App() {
             <div className="ver"><b>WiseN Admin v1.0</b>BMT 환경 · PostgreSQL</div>
           </aside>
           <div className="amain">
-            {group && tab && <div className="phead"><div><div className="crumb">{group.n}  ›  {tab[1]}</div><h1>{tab[1]}</h1></div></div>}
+            {group && tab && <div className="phead"><div><div className="crumb">{group.n}  ›  {tab[1]}</div><h1>{tab[1]}</h1></div><span className="sp" /><div id="pha" /></div>}
             {routes}
           </div>
         </div>

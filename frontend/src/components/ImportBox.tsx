@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { currentUserId, api } from '../lib/api'
 
@@ -17,16 +18,19 @@ export default function ImportBox({ kind }: { kind: 'kms' | 'types' }) {
     setBusy(true)
     try { const r = await api(`/import/${pv.id}:apply`, { method: 'POST' }); setMsg(`${r.applied}건 반영 · 조각 ${r.index.chunks}개로 재학습`); setPv(null); qc.invalidateQueries() } catch (e: any) { setMsg(e.message) } finally { setBusy(false) }
   }
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(document.getElementById('pv-slot')) }, [])
   const label = (x: any) => kind === 'kms' ? `${x.n ? '#' + x.n + ' ' : ''}${x.t}` : `${x.c} ${x.l}>${x.m}>${x.s}`
+  const wrap = (n: React.ReactNode) => (slot ? createPortal(n, slot) : n)
   return <>
-    <label className="badge" style={{ cursor: 'pointer', padding: '8px 12px', borderRadius: 8, color: 'var(--acc)' }}>
+    <label className="filebtn">
       파일 추가·갱신<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
     </label>
-    {pv && <div className="pv"><b>{pv.fileName}</b> 반영 미리보기
-      <div className="cnt"><span className="g">신규 {pv.add.length}</span><span className="w">변경 {pv.chg.length}</span><span className="mute">동일 {pv.same}</span></div>
-      <ul>{[...pv.add.map((x: any) => <li key={'a' + label(x)} className="g">신규 {label(x)}</li>), ...pv.chg.map((x: any) => <li key={'c' + label(x)} className="w">변경 {label(x)}</li>)].slice(0, 200)}
-        {!pv.add.length && !pv.chg.length && <li className="mute">바뀌는 내용이 없습니다.</li>}</ul>
-      <div className="row"><button className="pri" disabled={busy || !(pv.add.length + pv.chg.length)} onClick={apply}>반영하고 학습</button><button onClick={() => setPv(null)}>취소</button></div></div>}
-    {msg && <p className="note">{msg}</p>}
+    {(pv || msg) && wrap(<>{pv && <div className="pv2"><span className="fi">{(pv.fileName.split('.').pop() || '').toUpperCase()}</span>
+      <div className="pt"><b>{pv.fileName} 미리보기</b><div className="cnt"><span className="badge g">신규 {pv.add.length}</span><span className="badge p">변경 {pv.chg.length}</span><span className="badge">동일 {pv.same}</span></div>
+        <details><summary>바뀌는 항목 보기</summary><ul>{[...pv.add.map((x: any) => <li key={'a' + label(x)} className="g">신규 {label(x)}</li>), ...pv.chg.map((x: any) => <li key={'c' + label(x)} className="w">변경 {label(x)}</li>)].slice(0, 200)}
+          {!pv.add.length && !pv.chg.length && <li className="mute">바뀌는 내용이 없습니다.</li>}</ul></details></div>
+      <button onClick={() => setPv(null)}>취소</button><button className="pri" disabled={busy || !(pv.add.length + pv.chg.length)} onClick={apply}>신규 + 변경 반영</button></div>}
+      {msg && <div className="flash">{msg}</div>}</>)}
   </>
 }
