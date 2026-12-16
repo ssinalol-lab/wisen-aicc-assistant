@@ -11,3 +11,5 @@ data/
 *.iml
 .DS_Store
 .env
+__pycache__/
+*.whl
