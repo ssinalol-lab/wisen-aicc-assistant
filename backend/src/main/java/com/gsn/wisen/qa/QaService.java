@@ -29,7 +29,8 @@ public class QaService {
     private final RubricRepo rubrics; private final RubricSetRepo setRepo; private final com.gsn.wisen.engine.SearchEngine engine;
 
     public QaService(CallRepo calls, QaScorer scorer, Scenarios scenarios, ObjectMapper json, LlmGateway llm, Audit audit, Accounts accounts,
-                     RubricRepo rubrics, RubricSetRepo setRepo, com.gsn.wisen.engine.SearchEngine engine) {
+                     RubricRepo rubrics, RubricSetRepo setRepo, com.gsn.wisen.engine.SearchEngine engine, com.gsn.wisen.integration.ai.AiEngines ai) {
+        this.ai = ai;
         this.calls = calls; this.scorer = scorer; this.scenarios = scenarios; this.json = json; this.llm = llm; this.audit = audit; this.accounts = accounts;
         this.rubrics = rubrics; this.setRepo = setRepo; this.engine = engine;
     }
@@ -96,7 +97,7 @@ public class QaService {
         }
         Set<String> teams = new TreeSet<>(); for (var a : accounts.all()) if ("agent".equals(a.role()) && a.active() && a.team() != null && !a.team().isBlank()) teams.add(a.team());
         Map<String, Long> nAg = new HashMap<>(); for (var a : accounts.all()) if ("agent".equals(a.role()) && a.active()) nAg.merge(a.team(), 1L, Long::sum);
-        return Map.of("def", defId, "list", list, "teams", teams, "teamAgents", nAg, "engine", llm.enabled() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model(),
+        return Map.of("def", defId, "list", list, "teams", teams, "teamAgents", nAg, "engine", aiScoring() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model(),
                 "methods", METHODS, "variants", Scenarios.OPN);
     }
 
@@ -397,9 +398,36 @@ public class QaService {
     public List<Line> lines(CallEntity e) { return json.readValue(e.linesJson, new TypeReference<List<Line>>() {}); }
 
     /** sLLM 채점 (데모 qaPrompt + applyLLM). 꺼져 있거나 실패하면 null. */
-    public QaScorer.Result llmScore(List<Line> lines, QaScorer.Result base, Rubric rub) {
-        if (!llm.enabled()) return null;
-        JsonNode L = llm.chatJson("qa_score", "당신은 KSQI 기준 콜센터 품질 평가자입니다. JSON 으로만 답합니다.", qaPrompt(lines, base, rub));
+    public QaScorer.Result llmScore(List<Line> lines, QaScorer.Result base, Rubric rub) { return llmScore(null, lines, base, rub); }
+
+    private final com.gsn.wisen.integration.ai.AiEngines ai;
+
+    /** AI 채점을 쓸 수 있는지: AI 엔진 서버(/qa/score) 또는 vLLM 직접 호출. */
+    public boolean aiScoring() { return ai.remote() || llm.enabled(); }
+
+    /**
+     * AI 채점. AI 엔진 서버가 있으면 /qa/score (개인정보·IPCC 항목은 빼고 보냄), 엔진이 실패해 fallback 이면 vLLM 직접 호출, 둘 다 없으면 null.
+     * 응답은 같은 모양 {items:[{id, sc, why, ev}], conf, comment} 으로 맞춰 아래 공통 처리로 넘긴다.
+     */
+    public QaScorer.Result llmScore(String callId, List<Line> lines, QaScorer.Result base, Rubric rub) {
+        JsonNode L = null; String by = null;
+        if (ai.remote()) {
+            try {
+                var items = rub.items().stream().filter(i -> i.on() && !"pii".equals(i.m()) && !"ipcc".equals(i.m()))
+                        .map(i -> new com.gsn.wisen.integration.ai.AiApi.RubricItem(i.id(), i.a(), i.n(), i.w(), i.m(), i.s(), i.k(), i.kw(), i.tip(), i.crit())).toList();
+                var refs = base.doc() == null ? List.<Integer>of() : List.of(base.doc());
+                var rule = base.items().stream().map(x -> new com.gsn.wisen.integration.ai.AiApi.ItemScore(x.id(), x.sc(), x.why(), x.ev())).toList();
+                var r = ai.qaScore(new com.gsn.wisen.integration.ai.AiApi.QaScoreRequest(callId == null ? "qa" : callId, com.gsn.wisen.call.CallService.history(lines),
+                        new com.gsn.wisen.integration.ai.AiApi.RubricSpec(rub.id(), rub.version(), items), refs, rule, null));
+                if (!"fallback".equals(r.status())) {
+                    var o = json.createObjectNode(); var arr = o.putArray("items");
+                    for (var x : r.items()) { var y = arr.addObject(); y.put("id", x.id()); if (x.score() != null) y.put("sc", x.score()); y.put("why", x.reason() == null ? "" : x.reason()); var ev = y.putArray("ev"); if (x.evidence() != null) x.evidence().forEach(ev::add); }
+                    o.put("conf", r.confidence()); o.put("comment", r.comment() == null ? "" : r.comment());
+                    L = o; by = "AI 엔진";
+                }
+            } catch (Exception ex) { org.slf4j.LoggerFactory.getLogger(QaService.class).warn("AI 엔진 채점 실패: {}", ex.getMessage()); }
+        }
+        if (L == null && llm.enabled()) { L = llm.chatJson("qa_score", "당신은 KSQI 기준 콜센터 품질 평가자입니다. JSON 으로만 답합니다.", qaPrompt(lines, base, rub)); by = "sLLM"; }
         if (L == null || !L.path("items").isArray()) return null;
         List<QaScorer.ItemScore> items = new ArrayList<>();
         for (QaScorer.ItemScore x : base.items()) {
@@ -418,7 +446,7 @@ public class QaService {
         for (var x : items) if (x.crit() && (x.sc() == null ? 0 : x.sc()) < x.w()) reasons.add("중대 항목 감점: " + x.n());
         if (conf < th.conf()) reasons.add("AI 판단 신뢰도 " + conf + "% < " + th.conf() + "%");
         List<String> notes = new ArrayList<>(base.notes().stream().filter(t -> !t.contains("KMS 일치")).toList());
-        if (!L.path("comment").asText("").isBlank()) notes.add("LLM 총평: " + L.path("comment").asText());
+        if (!L.path("comment").asText("").isBlank()) notes.add(by + " 총평: " + L.path("comment").asText());
         return new QaScorer.Result(items, total, conf, notes, reasons, reasons.isEmpty() ? "auto" : "review", base.doc(), base.docTitle(), base.code(), base.type(), base.path(), rub.grade(total), total >= th.pass(), "llm");
     }
 
@@ -426,11 +454,11 @@ public class QaService {
     @Transactional
     public Map<String, Object> llmOne(String id) {
         var me = accounts.require("allqa");
-        if (!llm.enabled()) throw ApiException.bad("sLLM 이 연결되지 않았습니다 (WISEN_LLM_BASE_URL)");
+        if (!aiScoring()) throw ApiException.bad("AI 채점 엔진이 연결되지 않았습니다 (WISEN_AI_MODE=remote 또는 WISEN_LLM_BASE_URL)");
         CallEntity e = calls.findById(id).orElseThrow(() -> ApiException.notFound("통화 " + id));
         QaScorer.Result base = scorer.score(lines(e), rubricFor(e.agentId), null, null);
-        QaScorer.Result L = llmScore(lines(e), base, rubricFor(e.agentId));
-        if (L == null) throw ApiException.bad("sLLM 응답을 해석하지 못했습니다");
+        QaScorer.Result L = llmScore(e.id, lines(e), base, rubricFor(e.agentId));
+        if (L == null) throw ApiException.bad("AI 채점 엔진이 응답하지 않았습니다. 규칙 채점 결과를 유지합니다");
         apply(e, L); calls.save(e); audit.log(me.id(), "qa", "LLM 채점: " + id + " " + QaScorer.fmt(e.total) + "점");
         return detail(id);
     }
@@ -511,7 +539,7 @@ public class QaService {
         RSet set = e.rubricId == null ? null : sets.get(e.rubricId);
         m.put("rubricName", set == null ? null : set.name());
         m.put("ops", e.ops == null || e.ops.isBlank() ? List.of() : Arrays.stream(e.ops.split(",")).map(o -> Scenarios.OPN.getOrDefault(o, o)).toList());
-        m.put("llm", llm.enabled());
+        m.put("llm", aiScoring());
         return m;
     }
 

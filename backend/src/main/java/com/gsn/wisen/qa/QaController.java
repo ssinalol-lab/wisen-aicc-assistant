@@ -84,11 +84,11 @@ public class QaController {
     @GetMapping("/rubrics/mine")
     public Map<String, Object> mine(@RequestParam(required = false) String agentId) {
         var x = qa.setOf(agentId == null ? "" : agentId);
-        return Map.of("rubric", x == null ? Rubric.defaults() : x.rubric(), "engine", llm.enabled() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model());
+        return Map.of("rubric", x == null ? Rubric.defaults() : x.rubric(), "engine", qa.aiScoring() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model());
     }
 
     @GetMapping("/rubrics/default")
-    public Map<String, Object> rubric() { return Map.of("rubric", qa.rubric(), "engine", llm.enabled() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model()); }
+    public Map<String, Object> rubric() { return Map.of("rubric", qa.rubric(), "engine", qa.aiScoring() ? "llm" : "rule", "model", llm.model() == null ? "" : llm.model()); }
 
     @GetMapping("/dashboards/me")
     public Map<String, Object> dashboard() { return qa.dashboard(); }

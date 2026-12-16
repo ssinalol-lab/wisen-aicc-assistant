@@ -5,8 +5,8 @@ WiseN 백엔드(Spring Boot)가 실제 엔진과 붙는 경계를 정리한 문�
 | 경계 | 방향 | 방식 | 기준 문서 | 상태 |
 |---|---|---|---|---|
 | A. STT 실시간 스트리밍 (IF-06) | 백엔드 → STT 서버 | WebSocket (백엔드가 클라이언트) | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | 구현, 가짜 서버로 시험 |
-| B. AI 엔진 (TA·추천·답변·요약·KMS 검색) | 백엔드 → AI 엔진 서버 | REST JSON | 현대이지웰 BMT Mock API 명세서 1차안 | 구현, 내장 엔진으로 시험 |
-| C. sLLM 직접 호출 (AI QA 채점) | 백엔드 → vLLM | OpenAI 호환 `/v1/chat/completions` | — | 기존 구현 (시간 제한·차단기 추가) |
+| B. AI 엔진 (TA·추천·답변·요약·KMS 검색·AI QA 채점) | 백엔드 → AI 엔진 서버 | REST JSON | 현대이지웰 BMT Mock API 명세서 1차안 | 구현, 내장 엔진으로 시험 |
+| C. sLLM 직접 호출 (AI 엔진이 없을 때 QA 채점) | 백엔드 → vLLM | OpenAI 호환 `/v1/chat/completions` | — | 대체 경로 (시간 제한·차단기) |
 | D. 화면 실시간 전달 (IF-10) | 백엔드 → 화면 | STOMP `/topic/call/{callId}` | 설계서 "실시간 스트리밍 설계" | 동작 |
 
 AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 벡터 검색, LangGraph 오케스트레이션)은 엔진 쪽 구현입니다. 백엔드는 B의 계약만 알고, 엔진 내부를 바꿔도 백엔드는 바뀌지 않습니다.
@@ -31,7 +31,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
                             ├─ 출처·처리 절차 표시                                        (T5)
                             └─ 추천 답변 표시                                             (T6)
 통화 종료 ─▶ /summary/consult (상담 중 추천된 KMS 번호를 kms_refs 로) ─▶ 요약 초안      (T7)
-         └▶ AI QA 채점 (규칙 엔진 즉시, sLLM 연결 시 qa_score 로 재채점)
+         └▶ AI QA 채점 (규칙 엔진 즉시, AI 엔진 /qa/score 또는 sLLM 으로 재채점)
 ```
 
 | 지표 | 계산 | 목표 | 화면·API에서 보는 곳 |
@@ -93,6 +93,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | 지식 추천 (출처·절차) | `POST /assist/recommend` | TA 직후, `type_code` = TA 소분류 | 1.5초 (`recommend-ms`) |
 | 추천 답변 | `POST /assist/answer` | 추천 직후, `kms_nos` = 추천 출처 (최대 5) | 3초 (`answer-ms`) |
 | AI Summary | `POST /summary/consult` | 통화 종료 1회, `kms_refs` = 상담 중 추천된 번호 (최대 10) | 5초 (`summary-ms`) |
+| AI QA 채점 | `POST /qa/score` | 통화 종료 직후 (규칙 채점 뒤 비동기), 품질관리 화면의 재채점 | 30초 (`qa-ms`) |
 | KMS 검색 | `POST /kms/search` | 상담사가 검색할 때 | 3초 (`search-ms`) |
 | KMS 원문 | `GET /kms/{kms_no}` | — | 2초 |
 | 사전 처리 | `POST /kms/index`, `GET /kms/index/{job_id}` | 운영자 (`POST /api/v1/admin/kms-index`) | 10초 (`index-ms`) |
@@ -121,9 +122,52 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 
 내장 엔진은 같은 계약을 `/engine-api/...` 로 노출합니다. 엔진 서버 개발자는 같은 요청을 양쪽에 보내 응답 형식을 비교할 수 있습니다.
 
-## 4. C. sLLM 직접 호출 (AI QA 채점)
+## 4. AI QA 채점 (`/qa/score`) 과 sLLM 직접 호출
 
-Mock API 명세서에는 AI QA 채점이 없어, 채점은 백엔드가 vLLM 을 직접 부릅니다 (`task=qa_score`, JSON 응답 `{"items":[{"id","sc","why","ev":[줄 번호]}],"conf","comment"}`). AI 엔진에 `/qa/score` 를 추가하기로 하면 이 호출을 B로 옮깁니다.
+Mock API 명세서 1차안에는 QA 채점이 없어, 같은 형식(snake_case, `conversation_id`·`history`·`status`·`elapsed_ms`·`timing`, 같은 오류 본문)으로 `/qa/score` 를 추가했습니다. 엔진 팀과 확정할 제안안입니다.
+
+요청:
+
+```json
+{
+  "conversation_id": "A1021-2026-12-17-1",
+  "history": [{"agent": "안녕하세요 …"}, {"customer": "포인트 내역 …"}],
+  "rubric": {"id": "default", "version": 3, "items": [
+    {"id": "greet", "area": "맞이인사", "name": "첫인사", "weight": 10, "method": "kw_all",
+     "scope": "first", "scope_count": 1, "keywords": "안녕하세요|안녕하십니까\n상담사", "tip": "…", "critical": false}
+  ]},
+  "kms_refs": [138],
+  "rule_scores": [{"id": "greet", "score": 10, "reason": "모두 이행", "evidence": [0]}],
+  "model": null
+}
+```
+
+응답:
+
+```json
+{
+  "conversation_id": "A1021-2026-12-17-1",
+  "items": [{"id": "greet", "score": 10, "reason": "모두 이행", "evidence": [0]}],
+  "total": 100.0, "confidence": 92, "comment": "", "status": "ok",
+  "elapsed_ms": 3, "timing": {"llm_ms": 0}
+}
+```
+
+- `score` 는 0 ~ `weight`, `evidence` 는 `history` 순번 (0부터). 판단하지 못한 항목은 `score: null` 이고 `status=partial`.
+- `keywords`: 줄바꿈으로 그룹, `|` 로 같은 그룹의 대체 표현. `method`: `kw_all`·`kw_any`·`kw_ban`·`order`·`kms`·`cond`. `scope`: `all`·`first`·`last`.
+- 개인정보 노출(`pii`)·IPCC 연동 항목은 백엔드가 직접 판정하고 보내지 않습니다. 백엔드는 받은 점수를 가중치 안으로 자르고, 총점·검수 대상 판정(검수 기준점, 중대 항목, 신뢰도)은 백엔드 루브릭 기준으로 다시 계산합니다.
+- 오류: 400 `CONTENT_REQUIRED`·`CONTENT_TOO_LONG` (history 20,000자), 404 `KMS_NOT_FOUND`, 422 `VALIDATION_ERROR` (항목 없음·method 오류).
+- 내장 엔진(`/engine-api/qa/score`)은 규칙 채점기로 같은 응답을 만듭니다 (`timing.llm_ms=0`).
+
+채점 경로 선택:
+
+| 조건 | 경로 |
+|---|---|
+| `WISEN_AI_MODE=remote` | AI 엔진 `/qa/score`. 연결 실패·시간 초과·5xx 면 sLLM 직접 호출, 그것도 없으면 규칙 채점 유지 |
+| local + `WISEN_LLM_BASE_URL` 있음 | vLLM 직접 호출 (`task=qa_score`, JSON `{"items":[{"id","sc","why","ev"}],"conf","comment"}`) |
+| 둘 다 없음 | 규칙 채점만 |
+
+sLLM 직접 호출 설정:
 
 | 환경 변수 | 내용 |
 |---|---|
@@ -148,10 +192,10 @@ Mock API 명세서에는 AI QA 채점이 없어, 채점은 백엔드가 vLLM 을
 | 벡터 검색 | PostgreSQL pgvector | 엔진 서버 안 (BGE-M3 + Qdrant) | WiseN DB 에는 KMS 원본만, 벡터는 엔진 쪽 |
 | 추천 흐름 | 한 번에 분류·추천·다음 할 일 | TA → 추천 → 답변 3단계 | 3단계로 나눠 화면에 순서대로 표시 |
 | 다음 할 일 문구 | 규칙 엔진의 행동 지시 | `rcmd_cntnt` 고객 안내 답변 | "추천 답변"으로 표시, 답변이 비면 행동 지시 |
-| AI QA 채점 | sLLM | 명세에 없음 | vLLM 직접 호출 유지 |
+| AI QA 채점 | sLLM | 명세에 없음 | 같은 형식으로 `/qa/score` 제안, vLLM 직접 호출은 대체 경로 |
 
 ## 7. 정할 것
 
 - STT: 운영 주소·포트, 인증 방식, 서버 샘플레이트·payloadSize 확정값, 녹취 채널 배치(상담사 채널 번호), 사전 배포(IF-07)·재전사(IF-08) REST 규격
-- AI 엔진: 엔드포인트별 기본 모델과 시간 제한 (GPU 사양 확정 후), 마스킹 전 원문이 필요한지 (본인 확인 판단 등), `/qa/score` 추가 여부
+- AI 엔진: 엔드포인트별 기본 모델과 시간 제한 (GPU 사양 확정 후), 마스킹 전 원문이 필요한지 (본인 확인 판단 등), `/qa/score` 제안안 확정 (필드·시간 제한·엔진이 총점까지 낼지)
 - 개인정보: 엔진 서버로 보내는 문장의 마스킹 범위

@@ -12,13 +12,13 @@ import tools.jackson.databind.ObjectMapper;
  * 4xx 는 계약의 오류 본문({"detail": …})을 읽어 EngineError 로, 연결 실패·시간 초과·5xx 는 그대로 예외로 올린다.
  */
 public class RemoteAiEngine implements Engine {
-    private final RestClient ta, rec, ans, sum, search, index, quick; private final ObjectMapper json;
+    private final RestClient ta, rec, ans, sum, qa, search, index, quick; private final ObjectMapper json;
 
     public RemoteAiEngine(EngineProps.Ai c, ObjectMapper json) {
         this.json = json;
         ta = Http.client(c.baseUrl(), c.apiKey(), c.taMs()); rec = Http.client(c.baseUrl(), c.apiKey(), c.recommendMs());
         ans = Http.client(c.baseUrl(), c.apiKey(), c.answerMs()); sum = Http.client(c.baseUrl(), c.apiKey(), c.summaryMs());
-        search = Http.client(c.baseUrl(), c.apiKey(), c.searchMs()); index = Http.client(c.baseUrl(), c.apiKey(), c.indexMs());
+        search = Http.client(c.baseUrl(), c.apiKey(), c.searchMs()); qa = Http.client(c.baseUrl(), c.apiKey(), c.qaMs()); index = Http.client(c.baseUrl(), c.apiKey(), c.indexMs());
         quick = Http.client(c.baseUrl(), c.apiKey(), 2000);
     }
 
@@ -42,6 +42,7 @@ public class RemoteAiEngine implements Engine {
     @Override public RecommendResponse recommend(RecommendRequest r) { return post(rec, "/assist/recommend", r, RecommendResponse.class, r.conversation_id()); }
     @Override public AnswerResponse answer(AnswerRequest r) { return post(ans, "/assist/answer", r, AnswerResponse.class, r.conversation_id()); }
     @Override public SummaryResponse summary(SummaryRequest r) { return post(sum, "/summary/consult", r, SummaryResponse.class, r.conversation_id()); }
+    @Override public QaScoreResponse qaScore(QaScoreRequest r) { return post(qa, "/qa/score", r, QaScoreResponse.class, r.conversation_id()); }
     @Override public SearchResponse search(SearchRequest r) { return post(search, "/kms/search", r, SearchResponse.class, null); }
     @Override public KmsDoc kms(int n) { return get(quick, "/kms/" + n, KmsDoc.class); }
     @Override public IndexAccepted index(IndexRequest r) { return post(index, "/kms/index", r, IndexAccepted.class, null); }

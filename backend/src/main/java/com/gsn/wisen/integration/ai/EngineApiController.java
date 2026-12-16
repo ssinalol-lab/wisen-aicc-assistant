@@ -22,6 +22,8 @@ public class EngineApiController {
     @Operation(summary = "Assist 지식 추천: 출처·처리 절차") @PostMapping("/assist/recommend") public RecommendResponse rec(@RequestBody RecommendRequest r) { return e.recommend(r); }
     @Operation(summary = "Assist 추천 답변 생성") @PostMapping("/assist/answer") public AnswerResponse ans(@RequestBody AnswerRequest r) { return e.answer(r); }
     @Operation(summary = "AI Summary: 문의·처리·결과 (통화 종료 후)") @PostMapping("/summary/consult") public SummaryResponse sum(@RequestBody SummaryRequest r) { return e.summary(r); }
+    @Operation(summary = "AI QA 채점 (WiseN 추가, 통화 종료 후)", description = "평가기준(rubric.items)을 함께 보내 항목별 점수·사유·근거 발화 번호를 받는다. 개인정보·IPCC 항목은 WiseN 이 규칙으로 채점하므로 보내지 않는다.")
+    @PostMapping("/qa/score") public QaScoreResponse qa(@RequestBody QaScoreRequest r) { return e.qaScore(r); }
     @Operation(summary = "KMS 검색") @PostMapping("/kms/search") public SearchResponse search(@RequestBody SearchRequest r) { return e.search(r); }
     @Operation(summary = "KMS 원문") @GetMapping("/kms/{kmsNo}") public KmsDoc kms(@PathVariable String kmsNo) {
         try { return e.kms(Integer.parseInt(kmsNo)); } catch (NumberFormatException x) { throw EngineError.invalid("kms_no는 숫자입니다", null); }

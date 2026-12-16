@@ -38,6 +38,15 @@ public final class AiApi {
     public record SummaryRequest(String conversation_id, List<Map<String, String>> history, List<Integer> kms_refs, String model) {}
     public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) {}
 
+    // POST /qa/score (WiseN 추가: AI QA 채점)
+    /** 평가 항목. method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (+ scope_count 개 상담사 발화). */
+    public record RubricItem(String id, String area, String name, int weight, String method, String scope, Integer scope_count, String keywords, String tip, Boolean critical) {}
+    public record RubricSpec(String id, Integer version, List<RubricItem> items) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ItemScore(String id, Double score, String reason, List<Integer> evidence) {}
+    public record QaScoreRequest(String conversation_id, List<Map<String, String>> history, RubricSpec rubric, List<Integer> kms_refs, List<ItemScore> rule_scores, String model) {}
+    public record QaScoreResponse(String conversation_id, List<ItemScore> items, double total, int confidence, String comment, String status, long elapsed_ms, Timing timing) {}
+
     // POST /kms/search
     public record SearchRequest(String query, Integer top_k, String model) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -78,6 +87,7 @@ public final class AiApi {
         RecommendResponse recommend(RecommendRequest r);
         AnswerResponse answer(AnswerRequest r);
         SummaryResponse summary(SummaryRequest r);
+        QaScoreResponse qaScore(QaScoreRequest r);
         SearchResponse search(SearchRequest r);
         KmsDoc kms(int n);
         IndexAccepted index(IndexRequest r);

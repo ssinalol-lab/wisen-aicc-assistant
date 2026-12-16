@@ -262,7 +262,7 @@ public class CallService {
     }
 
     // ---------- 원격 AI 엔진 (BMT Mock API 계약): 고객 발화마다 TA → 지식 추천 → 답변 생성 ----------
-    static List<Map<String, String>> history(List<Line> lines) {
+    public static List<Map<String, String>> history(List<Line> lines) {
         return lines.stream().map(l -> Map.of("c".equals(l.r()) ? "customer" : "agent", Text.mask(l.t()).text())).toList();
     }
 
@@ -376,12 +376,13 @@ public class CallService {
 
         llmPool.submit(() -> {
             long t1 = System.nanoTime();
-            QaScorer.Result L = qa.llmScore(s.lines, r, qa.rubricFor(s.agentId));
+            if (!qa.aiScoring()) return;
+            QaScorer.Result L = qa.llmScore(s.id, s.lines, r, qa.rubricFor(s.agentId));
             if (L == null) return;
             double tl = (System.nanoTime() - t1) / 1e6;
             CallEntity ce = repo.findById(s.id).orElse(null); if (ce == null) return;
             qa.apply(ce, L); repo.save(ce);
-            s.qa = qaMap(L, tl); s.timings.add(Map.of("k", "AI QA LLM 채점", "v", tl, "g", 30000));
+            s.qa = qaMap(L, tl); s.timings.add(Map.of("k", ai.remote() ? "AI QA 엔진 채점" : "AI QA LLM 채점", "v", tl, "g", 30000));
             send(s, "qa_result", s.qa);
         });
     }

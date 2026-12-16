@@ -36,6 +36,7 @@ wisen:
       recommend-ms: 1500
       answer-ms: 3000
       summary-ms: 5000
+      qa-ms: 30000
       search-ms: 3000
       index-ms: 10000
     # WiseN STT. script = 시연 대본 재생, wisen = 녹취를 STT WebSocket 으로 실시간 송출해 전사 수신 (STT 서버 WebSocket 가이드 v2.0.3).

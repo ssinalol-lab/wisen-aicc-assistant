@@ -19,11 +19,11 @@ import java.util.regex.Pattern;
  */
 @Component
 public class LocalAiEngine implements Engine {
-    private final SearchEngine engine; private final Summarizer summarizer;
+    private final SearchEngine engine; private final Summarizer summarizer; private final com.gsn.wisen.qa.QaScorer scorer;
     private final Map<String, IndexJob> jobs = new ConcurrentHashMap<>();
     private static final Pattern NO = Pattern.compile("#(\\d{1,4})");
 
-    public LocalAiEngine(SearchEngine engine, Summarizer summarizer) { this.engine = engine; this.summarizer = summarizer; }
+    public LocalAiEngine(SearchEngine engine, Summarizer summarizer, com.gsn.wisen.qa.QaScorer scorer) { this.engine = engine; this.summarizer = summarizer; this.scorer = scorer; }
 
     static List<Line> lines(List<Map<String, String>> h) {
         List<Line> out = new ArrayList<>();
@@ -119,6 +119,33 @@ public class LocalAiEngine implements Engine {
         String st = s.inquiry().isBlank() || s.action().isBlank() || s.result().isBlank() ? AiApi.PARTIAL : AiApi.OK;
         return new SummaryResponse(cid, cut(s.inquiry(), 300), cut(s.action(), 500), cut(s.result(), 300), st, ms(t0), new Timing(null, 0L));
     }
+
+    /** 규칙 엔진 채점: 요청의 평가기준으로 Rubric 을 만들어 QaScorer 로 채점한다. */
+    @Override public QaScoreResponse qaScore(QaScoreRequest r) {
+        long t0 = System.nanoTime(); String cid = r.conversation_id(); List<Line> L = lines(r.history());
+        if (L.stream().noneMatch(l -> "c".equals(l.r())) || L.stream().noneMatch(l -> "a".equals(l.r()))) throw EngineError.required("history(고객·상담사 발화)", cid);
+        if (String.join("", L.stream().map(Line::t).toList()).length() > 20_000) throw EngineError.tooLong("history", 20_000, cid);
+        if (r.rubric() == null || r.rubric().items() == null || r.rubric().items().isEmpty()) throw EngineError.required("rubric.items", cid);
+        if (r.kms_refs() != null) for (int n : r.kms_refs()) if (engine.doc(n) == null) throw EngineError.kms(n, cid);
+        Set<String> methods = Set.of("kw_all", "kw_any", "kw_ban", "order", "kms", "cond");
+        List<com.gsn.wisen.qa.Rubric.Item> items = new ArrayList<>();
+        for (RubricItem i : r.rubric().items()) {
+            if (i.id() == null || i.id().isBlank() || i.weight() < 0) throw EngineError.invalid("평가 항목 id·weight 가 잘못됐습니다", cid);
+            if (i.method() != null && !methods.contains(i.method())) throw EngineError.invalid("method 는 " + methods + " 중 하나입니다: " + i.method(), cid);
+            items.add(new com.gsn.wisen.qa.Rubric.Item(i.id(), nz(i.area()), nz(i.name()), i.weight(), i.method() == null ? "kw_any" : i.method(), i.scope() == null ? "all" : i.scope(),
+                    i.scope_count() == null ? 0 : i.scope_count(), nz(i.keywords()), nz(i.tip()), Boolean.TRUE.equals(i.critical()), true));
+        }
+        var def = com.gsn.wisen.qa.Rubric.defaults();
+        var rub = new com.gsn.wisen.qa.Rubric(nz(r.rubric().id()), "", def.std(), r.rubric().version() == null ? 1 : r.rubric().version(), items, def.th());
+        var res = scorer.score(L, rub, null, null);
+        List<ItemScore> out = res.items().stream().map(x -> new ItemScore(x.id(), x.sc(), x.why(), x.ev() == null ? null : x.ev().stream().distinct().toList())).toList();
+        double tw = Math.max(1, items.stream().mapToInt(com.gsn.wisen.qa.Rubric.Item::w).sum());
+        double total = Math.round(10 * out.stream().mapToDouble(x -> x.score() == null ? 0 : x.score()).sum() * 100 / tw) / 10.0;
+        boolean pend = out.stream().anyMatch(x -> x.score() == null);
+        return new QaScoreResponse(cid, out, total, res.conf(), String.join(" ", res.notes()), pend ? AiApi.PARTIAL : AiApi.OK, ms(t0), new Timing(null, 0L));
+    }
+
+    private static String nz(String s) { return s == null ? "" : s; }
 
     private static String cut(String s, int n) { return s == null ? "" : s.length() > n ? s.substring(0, n) : s; }
 

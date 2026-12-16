@@ -2,16 +2,12 @@ openapi: 3.1.0
 info:
   title: WiseN AI 엔진 API
   version: 1.0.0-draft
-  description: '현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드. 엔진 서버(sLLM·임베딩·벡터 검색·오케스트레이션)가
-    구현하고 WiseN 백엔드가 호출한다. 백엔드 내장 규칙 엔진도 같은 계약을 /engine-api 아래에 노출한다.
+  description: '현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드. 엔진 서버(sLLM·임베딩·벡터 검색·오케스트레이션)가 구현하고 WiseN 백엔드가 호출한다. 백엔드 내장 규칙 엔진도 같은 계약을 /engine-api 아래에 노출한다.
 
 
-    오류: {"detail": {"error_code", "message", "conversation_id"}}. sLLM 실패·시간 초과는 오류가
-    아니라 HTTP 200 + status=fallback.
+    오류: {"detail": {"error_code", "message", "conversation_id"}}. sLLM 실패·시간 초과는 오류가 아니라 HTTP 200 + status=fallback.
 
-    error_code: CONTENT_REQUIRED(400), CONTENT_TOO_LONG(400), KMS_NOT_FOUND(404),
-    JOB_NOT_FOUND(404), INDEX_NOT_READY(409), INDEX_RUNNING(409), VALIDATION_ERROR(422),
-    INTERNAL_ERROR(500).'
+    error_code: CONTENT_REQUIRED(400), CONTENT_TOO_LONG(400), KMS_NOT_FOUND(404), JOB_NOT_FOUND(404), INDEX_NOT_READY(409), INDEX_RUNNING(409), VALIDATION_ERROR(422), INTERNAL_ERROR(500).'
 servers:
 - url: http://ai-engine:36061
   description: AI 엔진 서버 (예시 주소)
@@ -85,6 +81,45 @@ paths:
                 $ref: '#/components/schemas/ErrorBody'
         '422':
           description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /qa/score:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: 'AI QA 채점: 루브릭 항목별 점수·사유·근거 발화 (통화 종료 후·재채점)'
+      description: '통화 종료 후 백엔드가 규칙 채점(rule_scores)과 함께 보냅니다. 엔진은 항목별 score(0~weight)·reason·evidence(history 순번)를 돌려줍니다. 개인정보(pii)·IPCC 연동 항목은 백엔드가 직접 판정하므로 보내지 않습니다. score 가 null 인 항목이 있으면 status=partial.
+        keywords 는 줄바꿈(\n)으로 그룹을, ''|'' 로 같은 그룹의 대체 표현을 나눕니다 (kw_all = 모든 그룹 충족). method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (scope_count = 범위 발화 수). 기본 타임아웃 30초(qa-ms).'
+      operationId: qa
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QaScoreRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/QaScoreResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG (history 20,000자)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: KMS_NOT_FOUND (kms_refs 의 문서 없음)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR (rubric.items 없음·method 오류)
           content:
             application/json:
               schema:
@@ -651,3 +686,103 @@ components:
       properties:
         detail:
           $ref: '#/components/schemas/ErrorDetail'
+    RubricItem:
+      type: object
+      properties:
+        id:
+          type: string
+        area:
+          type: string
+        name:
+          type: string
+        weight:
+          type: integer
+          format: int32
+        method:
+          type: string
+        scope:
+          type: string
+        scope_count:
+          type: integer
+          format: int32
+        keywords:
+          type: string
+        tip:
+          type: string
+        critical:
+          type: boolean
+    RubricSpec:
+      type: object
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RubricItem'
+    ItemScore:
+      type: object
+      properties:
+        id:
+          type: string
+        score:
+          type: number
+          format: double
+        reason:
+          type: string
+        evidence:
+          type: array
+          items:
+            type: integer
+            format: int32
+    QaScoreRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+        rubric:
+          $ref: '#/components/schemas/RubricSpec'
+        kms_refs:
+          type: array
+          items:
+            type: integer
+            format: int32
+        rule_scores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemScore'
+        model:
+          type: string
+    QaScoreResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemScore'
+        total:
+          type: number
+          format: double
+        confidence:
+          type: integer
+          format: int32
+        comment:
+          type: string
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+        timing:
+          $ref: '#/components/schemas/Timing'
