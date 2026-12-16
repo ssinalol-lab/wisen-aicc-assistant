@@ -1,0 +1,12 @@
+node_modules/
+frontend/dist/
+backend/target/
+backend/data/
+*.mv.db
+*.lock.db
+*.trace.db
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.env

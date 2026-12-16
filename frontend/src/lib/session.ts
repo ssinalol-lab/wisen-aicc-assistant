@@ -1,0 +1,55 @@
+import { create } from 'zustand'
+import type { Analysis, CallEvent, QaResult, Segment, Snapshot, Summary, Timing } from './types'
+
+// 통화 세션 스토어: STOMP 이벤트가 오면 해당 조각만 갱신한다.
+interface CallState {
+  snap: Snapshot | null
+  partial: { r: string; t: string } | null
+  log: string[]
+  load: (s: Snapshot) => void
+  apply: (e: CallEvent) => void
+  addLog: (m: string) => void
+}
+
+const now = () => new Date().toTimeString().slice(0, 8)
+
+export const useCall = create<CallState>((set, get) => ({
+  snap: null, partial: null, log: [],
+  load: (s) => set({ snap: s, partial: null }),
+  addLog: (m) => set({ log: [`${now()}  ${m}`, ...get().log].slice(0, 200) }),
+  apply: (e) => {
+    const s = get().snap
+    if (!s || e.callId !== s.callId) return
+    if (e.seq <= s.seq) return
+    const next: Snapshot = { ...s, seq: e.seq }
+    const lg = get().addLog
+    switch (e.type) {
+      case 'status': Object.assign(next, { status: e.data.status, playing: e.data.playing, position: e.data.position, customer: e.data.customer, source: e.data.source }); break
+      case 'partial': set({ partial: e.data, snap: next }); return
+      case 'segment': {
+        const sg = e.data as Segment
+        next.segments = [...s.segments, sg]
+        if (sg.maskCount) lg(`개인정보 ${sg.maskCount}건 마스킹 (발화 #${sg.idx + 1})`)
+        set({ partial: null, snap: next }); return
+      }
+      case 'analysis': {
+        const a = e.data as Analysis
+        const prev = s.analysis?.classification?.code
+        if (a.classification && a.classification.code !== prev) lg(`분류 갱신: ${a.classification.code} ${a.classification.large}>${a.classification.middle}>${a.classification.small} (${a.classification.confidence}%)`)
+        const pTop = s.analysis?.recommendations?.[0]?.n, top = a.recommendations?.[0]
+        if (top && top.n !== pTop) lg(`추천 1순위: KMS #${top.n} ${top.title}`)
+        next.analysis = a
+        if (a.timing) next.timings = [...s.timings, { k: `발화 #${s.segments.length} 분류`, v: a.timing.taMs, g: 3000 }, { k: `발화 #${s.segments.length} 지식 추천`, v: a.timing.assistMs, g: 3000 }] as Timing[]
+        break
+      }
+      case 'summary_draft': next.summary = e.data as Summary; next.timings = [...s.timings, { k: '통화 종료 → 요약', v: e.data.ms, g: 5000 }]; lg('AI Summary 생성'); break
+      case 'qa_result': {
+        const q = e.data as QaResult
+        next.qa = q; next.timings = [...s.timings, { k: q.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: q.ms || 0, g: q.engine === 'llm' ? 30000 : 3000 }]
+        lg(`AI QA ${q.engine === 'llm' ? 'LLM ' : ''}채점 ${q.total}점 · ${q.status === 'auto' ? '자동 확정' : '2차 검수 대상'}`); break
+      }
+      case 'call_ended': next.ended = true; next.playing = false; lg('통화 종료'); break
+    }
+    set({ snap: next })
+  },
+}))

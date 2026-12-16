@@ -1,0 +1,31 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: wisen-api
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/wisen;MODE=PostgreSQL;AUTO_SERVER=TRUE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+wisen:
+  llm:
+    # WiseN sLLM (vLLM 등 OpenAI 호환 서버) 주소. 비워 두면 규칙 엔진으로 요약·채점한다.
+    base-url: ${WISEN_LLM_BASE_URL:}
+    model: ${WISEN_LLM_MODEL:}
+    api-key: ${WISEN_LLM_API_KEY:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+logging:
+  level:
+    com.gsn.wisen: INFO

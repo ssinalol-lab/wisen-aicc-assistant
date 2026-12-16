@@ -1,0 +1,32 @@
+export interface Me { id: string; name: string; team: string; role: string; roleName: string; features: string[] }
+export interface Segment { idx: number; r: 'c' | 'a'; t: string; maskCount: number; terms: string[]; at: string; src: string }
+export interface TypeRef { code: string; large: string; middle: string; small: string; confidence?: number }
+export interface Rec {
+  n: number; title: string; answer: string; path: string; code: string; channel: string; conflict: string; date: string
+  dup: number[]; source: string; score: number; raw: number; keywordScore: number; vectorScore: number; evidence: string; lead: string
+}
+export interface Check { id: string; n: string; a: string; w: number; sc: number | null; why: string; ev: number[]; flag: boolean; crit: boolean; pend: boolean }
+export interface Analysis {
+  classification?: TypeRef & { alt?: TypeRef }
+  keywords?: string[]; recommendations?: Rec[]
+  nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
+  similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number
+  timing?: { taMs: number; assistMs: number }
+}
+export interface Summary {
+  inquiry: string; action: string; result: string; keywords: string[]; recommendedKms: number[]
+  consultType?: { code: string; large: string; middle: string; small: string }; by: string; ms: number; confirmed: boolean; edited: boolean
+}
+export interface QaResult {
+  items: Check[]; total: number; conf: number; notes: string[]; reasons: string[]; status: string
+  doc: number | null; docTitle: string; code: string; type: string; path: string; grade: string; pass: boolean; engine: string; ms?: number
+}
+export interface Timing { k: string; v: number; g: number }
+export interface Snapshot {
+  callId: string; agentName: string; scenarioId: string; title: string; status: string; playing: boolean; ended: boolean
+  customer: string; source: string; speed: number; seq: number; scriptLength: number; position: number; startedAt: number
+  segments: Segment[]; analysis: Analysis | null; summary: Summary | null; qa: QaResult | null; timings: Timing[]
+}
+export interface CallEvent { type: string; callId: string; seq: number; at: string; data: any }
+
+export const STN: Record<string, string> = { auto: '자동 확정', review: '2차 검수 대상', confirmed: '검수 완료', appeal: '이의제기' }

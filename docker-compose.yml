@@ -1,0 +1,28 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: wisen
+      POSTGRES_USER: wisen
+      POSTGRES_PASSWORD: wisen
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wisen -d wisen"]
+      interval: 5s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/wisen
+      DB_USER: wisen
+      DB_PASSWORD: wisen
+      # 사내 sLLM(OpenAI 호환) 연결 시 주석 해제
+      # WISEN_LLM_BASE_URL: http://sllm:8000
+      # WISEN_LLM_MODEL: wisen-sllm
+      # WISEN_LLM_API_KEY: changeme
+    ports: ["8080:8080"]
+volumes:
+  pgdata:
