@@ -14,3 +14,9 @@ dialog pre{white-space:pre-wrap;font-size:13px;max-height:60vh;overflow:auto}
 .kpis div{background:var(--soft);border-radius:10px;padding:10px 12px}.kpis b{display:block;font-size:22px}.kpis span{font-size:12.5px;color:var(--mute)}
 .bars .r{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 56px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
 .bars i{display:block;height:10px;border-radius:5px;background:var(--acc)}
+/* 통합 어드민: 상담 앱과 구분되도록 어두운 머리글 */
+header.adm{background:#1f2937}
+header.adm .nav button[aria-pressed=true]{color:#1f2937}
+header .area{background:transparent;color:#fff;border:1px solid #fff8;border-radius:8px;min-height:34px;font-weight:600}
+header .area:hover{background:#fff2}
+#sub a{text-decoration:none}

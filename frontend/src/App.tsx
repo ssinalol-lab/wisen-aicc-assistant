@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { api, currentUserId, userKey } from './lib/api'
@@ -5,19 +6,33 @@ import type { Me } from './lib/types'
 import Console from './pages/Console'
 import Dashboard from './pages/Dashboard'
 import QaResults from './pages/QaResults'
+import Coaching from './pages/Coaching'
 import Knowledge from './pages/Knowledge'
 import Types from './pages/Types'
 import IndexSettings from './pages/IndexSettings'
 import Sys from './pages/Sys'
+import Users from './pages/admin/Users'
+import Roles from './pages/admin/Roles'
+import Rubric from './pages/admin/Rubric'
+import Audit from './pages/admin/Audit'
 
-// 데모의 메뉴 구성 그대로: 대시보드 · 상담 지원 · 품질 관리 · 지식 관리 · 시스템 관리
-const MENU = [
+type Menu = { n: string; feat?: string; tabs: [string, string][] }
+
+/** 응용 앱(상담사·팀장이 매일 쓰는 화면) */
+const APP: Menu[] = [
   { n: '대시보드', tabs: [['/dash', '운영 대시보드']] },
   { n: '상담 지원', feat: 'console', tabs: [['/console', '상담 화면']] },
-  { n: '품질 관리', tabs: [['/qa', 'AI QA 결과']] },
-  { n: '지식 관리', feat: 'km', tabs: [['/kms', '상담지식 (KMS)'], ['/types', '상담유형'], ['/index', '검색·학습 설정']] },
-  { n: '시스템 관리', feat: 'sys', tabs: [['/sys', '연동 현황 · 규격']] },
-] as const
+  { n: '품질 관리', tabs: [['/qa', 'AI QA 결과'], ['/coaching', '내 코칭']] },
+]
+
+/** 통합 어드민 웹(운영·관리자 화면) */
+const ADMIN: Menu[] = [
+  { n: '사용자·권한', feat: 'users', tabs: [['/admin/users', '사용자'], ['/admin/roles', '역할 권한']] },
+  { n: '평가기준', feat: 'rubric', tabs: [['/admin/rubric', 'AI QA 평가기준']] },
+  { n: '코칭', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리']] },
+  { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (KMS)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정']] },
+  { n: '시스템', feat: 'sys', tabs: [['/admin/sys', '연동 현황 · 규격'], ['/admin/audit', '감사 로그']] },
+]
 
 export default function App() {
   const qc = useQueryClient()
@@ -25,27 +40,32 @@ export default function App() {
   const { data: me } = useQuery({ queryKey: ['me', currentUserId()], queryFn: () => api<Me>('/me') })
   const { data: accounts } = useQuery({ queryKey: ['accounts'], queryFn: () => api<Me[]>('/accounts') })
   const can = (f?: string) => !f || !!me?.features.includes(f)
-  const menus = MENU.filter((m) => can('feat' in m ? m.feat : undefined))
+  const isAdmin = loc.pathname.startsWith('/admin')
+  const adminMenus = ADMIN.filter((m) => can(m.feat))
+  const menus = (isAdmin ? adminMenus : APP).filter((m) => can(m.feat))
   const group = menus.find((m) => m.tabs.some(([p]) => loc.pathname.startsWith(p)))
+  const home = adminMenus[0]?.tabs[0][0]
 
-  const switchUser = (id: string) => { localStorage.setItem(userKey, id); qc.clear(); nav('/dash') }
+  const switchUser = (id: string) => { localStorage.setItem(userKey, id); qc.clear(); nav(isAdmin ? '/admin' : '/dash') }
+  const guard = (feat: string, el: ReactElement) => (can(feat) ? el : <p className="page empty">이 화면을 볼 권한이 없습니다.</p>)
 
   return (
     <>
-      <header>
-        <h1>WiseN AICC 상담 어시스턴트</h1>
+      <header className={isAdmin ? 'adm' : ''}>
+        <h1>{isAdmin ? 'WiseN 통합 어드민' : 'WiseN AICC 상담 어시스턴트'}</h1>
         <nav className="nav">
           {menus.map((m) => (
             <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
           ))}
         </nav>
+        {home && <button className="area" onClick={() => nav(isAdmin ? '/dash' : home)}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>}
         <select className="whoSel" aria-label="시연 계정" value={me?.id || ''} onChange={(e) => switchUser(e.target.value)}>
           {(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.roleName} · {a.team}</option>)}
         </select>
       </header>
       {group && group.tabs.length > 1 && (
         <nav id="sub" role="tablist">
-          {group.tabs.map(([p, n]) => <NavLink key={p} to={p} role="tab" aria-selected={loc.pathname.startsWith(p)}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
+          {group.tabs.map(([p, n]) => <NavLink key={p} to={p}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
         </nav>
       )}
       {me && (
@@ -55,10 +75,18 @@ export default function App() {
           <Route path="/console" element={<Console me={me} />} />
           <Route path="/qa" element={<QaResults me={me} />} />
           <Route path="/qa/:id" element={<QaResults me={me} />} />
-          <Route path="/kms" element={<Knowledge me={me} />} />
-          <Route path="/types" element={<Types me={me} />} />
-          <Route path="/index" element={<IndexSettings me={me} />} />
-          <Route path="/sys" element={<Sys />} />
+          <Route path="/coaching" element={<Coaching me={me} />} />
+          <Route path="/admin" element={home ? <Navigate to={home} replace /> : <p className="page empty">통합 어드민을 쓸 권한이 없습니다.</p>} />
+          <Route path="/admin/users" element={guard('users', <Users />)} />
+          <Route path="/admin/roles" element={guard('users', <Roles />)} />
+          <Route path="/admin/rubric" element={guard('rubric', <Rubric me={me} />)} />
+          <Route path="/admin/coaching" element={guard('coach', <Coaching me={me} admin />)} />
+          <Route path="/admin/kms" element={guard('km', <Knowledge me={me} />)} />
+          <Route path="/admin/types" element={guard('km', <Types me={me} />)} />
+          <Route path="/admin/index" element={guard('km', <IndexSettings me={me} />)} />
+          <Route path="/admin/sys" element={guard('sys', <Sys />)} />
+          <Route path="/admin/audit" element={guard('sys', <Audit />)} />
+          {['kms', 'types', 'index', 'sys'].map((p) => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="*" element={<Navigate to="/dash" replace />} />
         </Routes>
       )}

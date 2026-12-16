@@ -30,6 +30,21 @@ public class QaController {
     @GetMapping("/rubrics/default")
     public Map<String, Object> rubric() { return Map.of("rubric", qa.rubric(), "engine", llm.enabled() ? "llm" : "rule", "model", llm.model()); }
 
+    @PutMapping("/rubrics/default")
+    public Rubric saveRubric(@RequestBody QaService.RubricInput in) { return qa.saveRubric(in); }
+
+    @GetMapping("/rubrics/default/versions")
+    public List<Map<String, Object>> versions() { return qa.rubricVersions(); }
+
+    @GetMapping("/rubrics/default/versions/{v}")
+    public Rubric version(@PathVariable int v) { return qa.rubricVersion(v); }
+
+    @PostMapping("/rubrics/default:rescore")
+    public Map<String, Object> rescore() { return qa.rescore(); }
+
+    @GetMapping("/qa/weak-items")
+    public List<Map<String, Object>> weak(@RequestParam String agentId) { return qa.weakItems(agentId); }
+
     @GetMapping("/dashboards/me")
     public Map<String, Object> dashboard() { return qa.dashboard(); }
 }

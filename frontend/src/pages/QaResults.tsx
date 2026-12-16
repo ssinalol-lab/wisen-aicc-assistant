@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import { StatusBadge } from '../components/Badges'
@@ -49,6 +49,8 @@ function Detail({ id, me }: { id: string; me: Me }) {
     {q.reasons.length > 0 && <p className="note">2차 검수 사유: {q.reasons.join(' · ')}</p>}
     {q.notes.length > 0 && <p className="note">{q.notes.join(' · ')}</p>}
     {d.review && <p className="note">{d.review.kind === 'appeal' ? '이의제기' : '검수'} · {d.review.byName} · {d.review.memo}</p>}
+    {me.features.includes('coach') && !mine && (() => { const low = q.items.filter((x: any) => x.w > 0 && (x.sc ?? 0) < x.w).sort((a: any, b: any) => (a.sc ?? 0) / a.w - (b.sc ?? 0) / b.w)[0]
+      return <p className="note"><Link to={`/admin/coaching?agentId=${d.agentId}&callId=${id}${low ? '&itemId=' + low.id : ''}`}>이 통화로 코칭 등록 ›</Link></p> })()}
     {(canReview || mine) && <>
       <textarea placeholder={canReview ? '검수 메모' : '이의제기 사유'} style={{ width: '100%', marginTop: 8 }} value={memo} onChange={(e) => setMemo(e.target.value)} />
       <div className="row">{canReview && <button className="pri" onClick={review}>검수 확정</button>}{mine && <button onClick={appeal}>이의제기</button>}</div>

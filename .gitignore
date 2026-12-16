@@ -2,6 +2,7 @@ node_modules/
 frontend/dist/
 backend/target/
 backend/data/
+data/
 *.mv.db
 *.lock.db
 *.trace.db

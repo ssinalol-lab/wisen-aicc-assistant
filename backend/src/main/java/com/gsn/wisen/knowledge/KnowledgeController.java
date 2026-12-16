@@ -130,5 +130,9 @@ public class KnowledgeController {
     public void resetFeedback() { ks.resetFeedback(acc.require("km").id()); }
 
     @GetMapping("/audit-logs")
-    public List<AuditEntity> audit(@RequestParam(required = false) String target) { return audit.recent(target); }
+    public List<AuditEntity> audit(@RequestParam(required = false) String target) {
+        // 감사 로그 전체는 시스템 권한, 검색 설정 이력(target=search)은 지식 관리 권한으로 본다.
+        if (!acc.features(acc.me()).contains("sys")) { acc.require("km"); target = "search"; }
+        return audit.recent(target);
+    }
 }

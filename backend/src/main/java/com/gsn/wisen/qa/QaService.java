@@ -26,13 +26,108 @@ public class QaService {
     private static final Logger log = LoggerFactory.getLogger(QaService.class);
     private final CallRepo calls; private final QaScorer scorer; private final Scenarios scenarios; private final ObjectMapper json;
     private final LlmGateway llm; private final Audit audit; private final Accounts accounts;
-    private final Rubric rubric = Rubric.defaults();
+    private final RubricRepo rubrics;
+    private volatile Rubric rubric = Rubric.defaults();
 
-    public QaService(CallRepo calls, QaScorer scorer, Scenarios scenarios, ObjectMapper json, LlmGateway llm, Audit audit, Accounts accounts) {
-        this.calls = calls; this.scorer = scorer; this.scenarios = scenarios; this.json = json; this.llm = llm; this.audit = audit; this.accounts = accounts;
+    public QaService(CallRepo calls, QaScorer scorer, Scenarios scenarios, ObjectMapper json, LlmGateway llm, Audit audit, Accounts accounts, RubricRepo rubrics) {
+        this.calls = calls; this.scorer = scorer; this.scenarios = scenarios; this.json = json; this.llm = llm; this.audit = audit; this.accounts = accounts; this.rubrics = rubrics;
     }
 
     public Rubric rubric() { return rubric; }
+
+    // ----- 평가기준(루브릭) 관리 -----
+    private static final Set<String> METHODS = Set.of("ipcc", "kw_all", "kw_any", "kw_ban", "order", "kms", "cond", "pii");
+    private static final Set<String> SCOPES = Set.of("all", "first", "last");
+
+    /** 기동 시 DB의 최신 버전을 읽는다. 없으면 기본값(KSQI)을 1판으로 저장한다. */
+    @Transactional
+    public void loadRubric() {
+        var cur = rubrics.findTopByOrderByVersionDesc();
+        if (cur.isPresent()) { rubric = json.readValue(cur.get().json, Rubric.class); return; }
+        Rubric d = Rubric.defaults(); RubricVersionEntity e = new RubricVersionEntity();
+        e.version = d.version(); e.json = json.writeValueAsString(d); e.updatedBy = "system"; e.memo = "기본 루브릭 (KSQI)"; e.at = Instant.now();
+        rubrics.save(e); rubric = d;
+    }
+
+    public record RubricInput(Rubric rubric, String memo) {}
+
+    static void validate(Rubric r) {
+        if (r == null || r.items() == null || r.items().isEmpty()) throw ApiException.bad("평가 항목이 없습니다");
+        Set<String> ids = new HashSet<>(); int sum = 0;
+        for (Rubric.Item I : r.items()) {
+            if (I.id() == null || !I.id().matches("[a-z][a-z0-9_]{0,19}")) throw ApiException.bad("항목 id는 영문 소문자로 시작해야 합니다: " + I.id());
+            if (!ids.add(I.id())) throw ApiException.bad("항목 id가 겹칩니다: " + I.id());
+            if (I.n() == null || I.n().isBlank()) throw ApiException.bad("항목 이름이 비었습니다: " + I.id());
+            if (!METHODS.contains(I.m())) throw ApiException.bad("평가 방식이 올바르지 않습니다: " + I.m());
+            if (!SCOPES.contains(I.s())) throw ApiException.bad("평가 범위가 올바르지 않습니다: " + I.s());
+            if (I.w() < 0 || I.w() > 100) throw ApiException.bad("배점은 0~100 사이여야 합니다: " + I.n());
+            if (I.m().startsWith("kw_") || "order".equals(I.m())) if (I.kw() == null || I.kw().isBlank()) throw ApiException.bad("키워드를 넣어야 하는 항목입니다: " + I.n());
+            if (I.on()) sum += I.w();
+        }
+        if (sum != 100) throw ApiException.bad("사용 중인 항목의 배점 합이 100이어야 합니다 (지금 " + sum + ")");
+        var t = r.th();
+        if (t == null) throw ApiException.bad("판정 기준이 없습니다");
+        if (!(t.S() >= t.A() && t.A() >= t.B() && t.B() >= t.C() && t.C() >= 0 && t.S() <= 100)) throw ApiException.bad("등급 기준은 S ≥ A ≥ B ≥ C 순이어야 합니다");
+        if (t.pass() < t.review() || t.pass() > 100 || t.review() < 0) throw ApiException.bad("합격 기준은 검수 기준 이상이어야 합니다");
+        if (t.conf() < 0 || t.conf() > 100) throw ApiException.bad("신뢰도 기준은 0~100 사이여야 합니다");
+    }
+
+    @Transactional
+    public Rubric saveRubric(RubricInput in) {
+        var me = accounts.require("rubric");
+        validate(in.rubric());
+        Rubric r = in.rubric(); int v = rubric.version() + 1;
+        Rubric nr = new Rubric("default", r.name() == null || r.name().isBlank() ? rubric.name() : r.name(), r.std() == null ? rubric.std() : r.std(), v, r.items(), r.th());
+        RubricVersionEntity e = new RubricVersionEntity();
+        e.version = v; e.json = json.writeValueAsString(nr); e.updatedBy = me.id(); e.memo = in.memo() == null ? "" : in.memo().length() > 300 ? in.memo().substring(0, 300) : in.memo(); e.at = Instant.now();
+        rubrics.save(e); rubric = nr;
+        audit.log(me.id(), "rubric", "평가기준 " + v + "판 저장" + (e.memo.isBlank() ? "" : ": " + e.memo));
+        return nr;
+    }
+
+    public List<Map<String, Object>> rubricVersions() {
+        return rubrics.findAllByOrderByVersionDesc().stream().map(e -> {
+            Map<String, Object> m = new LinkedHashMap<>(); m.put("version", e.version); m.put("at", e.at); m.put("by", e.updatedBy);
+            m.put("byName", accounts.byId(e.updatedBy).map(Accounts.Account::name).orElse(e.updatedBy)); m.put("memo", e.memo); m.put("current", e.version == rubric.version());
+            return m; }).toList();
+    }
+
+    public Rubric rubricVersion(int v) {
+        return rubrics.findAllByOrderByVersionDesc().stream().filter(e -> e.version == v).findFirst().map(e -> json.readValue(e.json, Rubric.class))
+                .orElseThrow(() -> ApiException.notFound("평가기준 " + v + "판"));
+    }
+
+    /** 현재 기준으로 자동 채점 결과를 다시 매긴다. 검수 완료·이의제기 건은 사람 판단이 들어가 있으므로 그대로 둔다. */
+    @Transactional
+    public Map<String, Object> rescore() {
+        var me = accounts.require("rubric"); int n = 0, kept = 0;
+        for (CallEntity e : calls.findAll()) {
+            if ("confirmed".equals(e.status) || "appeal".equals(e.status)) { kept++; continue; }
+            apply(e, scorer.score(lines(e), rubric, null, null)); n++;
+        }
+        audit.log(me.id(), "rubric", "평가기준 " + rubric.version() + "판으로 재채점: " + n + "건 (검수·이의 " + kept + "건 유지)");
+        return Map.of("rescored", n, "kept", kept, "version", rubric.version());
+    }
+
+    /** 상담사별 취약 항목: 이행률이 낮은 순. 코칭 추천에 쓴다. */
+    public List<Map<String, Object>> weakItems(String agentId) {
+        var me = accounts.me();
+        if (!me.id().equals(agentId) && !accounts.features(me).contains("coach") && !accounts.features(me).contains("allqa")) throw ApiException.forbidden();
+        Map<String, double[]> by = new LinkedHashMap<>(); Map<String, String> names = new HashMap<>(); Map<String, List<String>> ex = new HashMap<>();
+        for (CallEntity e : calls.findAll()) {
+            if (!e.agentId.equals(agentId)) continue;
+            QaScorer.Result r = json.readValue(e.qaJson, QaScorer.Result.class);
+            for (var x : r.items()) {
+                if (x.w() == 0) continue;
+                double[] v = by.computeIfAbsent(x.id(), k -> new double[3]); v[0] += x.w(); v[1] += x.sc() == null ? 0 : x.sc(); v[2]++; names.put(x.id(), x.n());
+                if ((x.sc() == null ? 0 : x.sc()) < x.w()) { var l = ex.computeIfAbsent(x.id(), k -> new ArrayList<>()); if (l.size() < 5) l.add(e.id); }
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        by.forEach((id, v) -> out.add(Map.of("item", id, "name", names.get(id), "rate", Math.round(100 * v[1] / Math.max(1, v[0])), "calls", (int) v[2], "examples", ex.getOrDefault(id, List.of()))));
+        out.sort(Comparator.comparingLong(m -> (Long) m.get("rate")));
+        return out;
+    }
 
     /** 데모 rng(): 같은 시드는 같은 통화를 만든다. */
     static java.util.function.DoubleSupplier rng(String seed) {

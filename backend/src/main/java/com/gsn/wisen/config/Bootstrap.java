@@ -12,11 +12,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class Bootstrap implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(Bootstrap.class);
-    private final KnowledgeService ks; private final QaService qa;
-    public Bootstrap(KnowledgeService ks, QaService qa) { this.ks = ks; this.qa = qa; }
+    private final KnowledgeService ks; private final QaService qa; private final com.gsn.wisen.account.Accounts accounts;
+    public Bootstrap(KnowledgeService ks, QaService qa, com.gsn.wisen.account.Accounts accounts) { this.ks = ks; this.qa = qa; this.accounts = accounts; }
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        accounts.seedIfEmpty();
+        qa.loadRubric();
         ks.seedIfEmpty();
         var st = ks.reindex();
         log.info("색인 완료: 지식 {}건, 조각 {}개, {}ms", st.docs(), st.chunks(), st.buildMs());

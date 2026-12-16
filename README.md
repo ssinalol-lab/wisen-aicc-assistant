@@ -1,6 +1,14 @@
 # WiseN AICC 상담 어시스턴트
 
 현대이지웰 컨택센터 구축 제안용 BMT 데모를 **React + Spring Boot** 구조로 옮긴 실행 프로젝트입니다.
+GSN 제공 범위인 세 층을 한 저장소에 담았습니다.
+
+| 층 | 내용 | 경로 |
+|---|---|---|
+| 백엔드 엔진 | 검색·분류·다음 할 일·요약·AI QA 채점, REST·WebSocket API | `backend/` |
+| 응용 앱 | 상담사·팀장용: 대시보드, 상담 지원, AI QA 결과, 내 코칭 | `/dash`, `/console`, `/qa`, `/coaching` |
+| 통합 어드민 웹 | 운영·관리자용: 사용자·권한, 평가기준, 코칭 관리, 지식 관리, 연동 현황, 감사 로그 | `/admin/*` |
+
 브라우저 단일 HTML 데모의 규칙 엔진(지식 검색, 상담유형 분류, 다음 할 일, 요약, AI QA 채점)을 Java로 그대로 이식했으며, 같은 질의에 데모와 같은 점수를 냅니다.
 
 ## 바로 실행
@@ -50,7 +58,12 @@ http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니�
 2. **상담 지원**에서 시나리오(S01~S12)를 고르고 재생하면 STT 발화가 실시간(WebSocket)으로 들어오고, 상담유형 분류, 추천 지식, 다음 할 일, 실시간 QA가 갱신됩니다.
 3. 통화 종료를 누르면 요약 초안과 AI QA 점수(KSQI 8항목)가 나옵니다. 요약을 확정하면 CCAP 전송 미리보기를 볼 수 있습니다.
 4. **품질 관리**에서 QA 결과 목록, 항목별 근거, 2차 검수, 이의제기를 확인합니다. 매니저 계정은 팀 대시보드를 봅니다.
-5. **지식 관리 / 상담유형 / 인덱스 설정**에서 KMS 등록·수정·되돌리기, 엑셀·CSV 일괄 등록, 검색 가중치(BM25 대 벡터) 조정과 재색인을 합니다.
+5. 머리글의 **통합 어드민** 버튼으로 관리 화면에 들어갑니다 (전체 관리자 박정우 계정이면 모든 메뉴가 보입니다).
+   - **사용자·권한**: 사용자 등록·소속·역할 변경·비활성, 역할 × 기능 권한 표. 관리 권한자가 한 명도 안 남는 변경은 막습니다.
+   - **평가기준**: KSQI 항목의 사용 여부·배점·평가 방식·키워드·코칭 문구, 합격·검수·등급 기준을 고쳐 새 판으로 저장합니다. 배점 합 100을 검사하고, 판별 이력에서 예전 판을 불러올 수 있으며, [지난 통화 재채점]으로 검수 완료·이의제기 건을 뺀 통화를 새 기준으로 다시 매깁니다.
+   - **코칭**: 상담사별 취약 항목(이행률 낮은 순)을 보고 코칭을 등록합니다. QA 결과 상세의 [이 통화로 코칭 등록]으로도 들어옵니다. 상담사는 응용 앱 [내 코칭]에서 확인하고, 코치가 완료 처리합니다. 팀장은 자기 팀만 다룹니다.
+   - **지식 관리**: KMS 등록·수정·되돌리기, 엑셀·CSV 일괄 등록, 상담유형, 검색 가중치(BM25 대 벡터) 조정과 재색인.
+   - **시스템**: 인터페이스 목록(IF-01~21)과 감사 로그(누가 언제 무엇을 바꿨는지).
 
 ## 구조
 
@@ -60,16 +73,18 @@ backend/   Spring Boot 4.1 · Java 21 · JPA · STOMP WebSocket · Apache POI
   call/       통화 세션, 시나리오 재생, 발화 가져오기(텍스트·Contact Lens JSON), 요약
   qa/         채점 기준, 규칙 채점, 결과·검수·이의제기, 대시보드
   knowledge/  KMS, 상담유형, 검색 설정, 일괄 등록, 추천 피드백
+  account/    사용자·역할 권한 (첫 기동 때 데모 계정 19명 적재)
+  coach/      코칭 등록·확인·완료
   llm/        sLLM 게이트웨이 (선택)
 frontend/  React 19 · TypeScript · Vite · TanStack Query · zustand · @stomp/stompjs
 ```
 
-주요 API (`/api/v1`): `GET /kms/search?q=`, `POST /calls`, `POST /calls/{id}:play|pause|step|end`, `POST /calls/{id}/utterance`, `POST /calls/{id}/segments:import`, `PUT /calls/{id}/summary`, `GET /qa/results`, `GET /qa/results/{id}`, `POST /qa/results/{id}/review|appeal`, `GET /dashboards/me`, `GET|PUT /search/settings`, `POST /search/index:rebuild`, `POST /import:preview`.
+주요 API (`/api/v1`): `GET /kms/search?q=`, `POST /calls`, `POST /calls/{id}:play|pause|step|end`, `POST /calls/{id}/utterance`, `POST /calls/{id}/segments:import`, `PUT /calls/{id}/summary`, `GET /qa/results`, `GET /qa/results/{id}`, `POST /qa/results/{id}/review|appeal`, `GET /dashboards/me`, `GET|PUT /rubrics/default`, `GET /rubrics/default/versions`, `POST /rubrics/default:rescore`, `GET /qa/weak-items?agentId=`, `GET|POST /coachings`, `POST /coachings/{id}:ack|done`, `GET|POST /admin/users`, `PUT /admin/users/{id}`, `GET /admin/roles`, `PUT /admin/roles/{role}`, `GET /audit-logs`, `GET|PUT /search/settings`, `POST /search/index:rebuild`, `POST /import:preview`.
 실시간 이벤트는 STOMP `/ws` 접속 후 `/topic/call/{callId}` 구독으로 받습니다.
 사용자 식별은 데모용 `X-User-Id` 헤더입니다.
 
 ## 아직 없는 것
 
 - Amazon Connect, 실시간 STT, CCAP, SSO 실연동 (모두 시나리오 재생과 미리보기로 대체)
-- 채점 기준 편집기, 코칭, 계정 관리 화면
+- 어드민 전용 대시보드(센터 KPI·IPCC 통계), 공지·스크립트 관리, 개인정보 열람 이력
 - pgvector 컬럼 기반 벡터 검색 (현재는 메모리 색인, DB는 PostgreSQL 호환)
