@@ -27,7 +27,7 @@ public class EngineStatusController {
         m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(),
                 "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs(), "qa", a.qaMs())));
         var s = stt.config();
-        m.put("stt", Map.of("mode", stt.enabled() ? "wisen" : "script", "wsUrl", stt.enabled() ? s.wsUrl() : "", "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
+        m.put("stt", Map.of("mode", stt.simulated() ? "sim" : "wisen", "wsUrl", stt.url(), "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
         m.put("llm", Map.of("mode", llm.enabled() ? "vllm" : "off", "model", llm.model(), "use", "AI QA 채점(qa_score)·요약 대체 경로"));
         return m;
     }

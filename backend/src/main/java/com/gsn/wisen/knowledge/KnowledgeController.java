@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /** IF-11 KMS 검색, IF-13 추천 피드백, IF-14 지식·유형 관리. */
+@io.swagger.v3.oas.annotations.tags.Tag(name = "시스템")
 @RestController
 @RequestMapping("/api/v1")
 public class KnowledgeController {
@@ -27,6 +28,7 @@ public class KnowledgeController {
     }
 
     // ----- 검색 -----
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 검색 (원격 AI 엔진이면 엔진 /kms/search)", description = "권한: 로그인")
     @GetMapping("/kms/search")
     public Map<String, Object> search(@RequestParam String q, @RequestParam(required = false) Integer topK) {
         long t0 = System.nanoTime();
@@ -61,6 +63,7 @@ public class KnowledgeController {
     }
 
     // ----- KMS -----
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 목록 (q 검색어, code 상담유형)", description = "권한: 로그인")
     @GetMapping("/kms")
     public List<Map<String, Object>> kmsList(@RequestParam(required = false) String q, @RequestParam(required = false) String code) {
         return ks.docs().stream().filter(d -> code == null || code.isBlank() || code.equals(d.c()))
@@ -68,23 +71,29 @@ public class KnowledgeController {
                 .map(KnowledgeController::doc).toList();
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 한 건", description = "권한: 로그인")
     @GetMapping("/kms/{n}")
     public Map<String, Object> kms(@PathVariable int n) {
         return ks.docs().stream().filter(d -> d.n() == n).findFirst().map(KnowledgeController::doc).orElseThrow(() -> ApiException.notFound("지식 #" + n));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 신규 등록", description = "권한: km")
     @PostMapping("/kms")
     public Map<String, Object> createKms(@RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(null, in.title(), in.answer(), in.code(), in.channel(), in.conflict()), a.id())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 수정", description = "권한: km")
     @PutMapping("/kms/{n}")
     public Map<String, Object> updateKms(@PathVariable int n, @RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(n, in.title(), in.answer(), in.code(), in.channel(), in.conflict()), a.id())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 삭제", description = "권한: km")
     @DeleteMapping("/kms/{n}")
     public void deleteKms(@PathVariable int n) { ks.deleteKms(n, acc.require("km").id()); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 원본으로 되돌리기", description = "권한: km")
     @PostMapping("/kms/{n}:revert")
     public Map<String, Object> revert(@PathVariable int n) throws Exception { return doc(ks.revertKms(n, acc.require("km").id())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 내보내기 (xlsx)", description = "권한: km")
     @GetMapping("/kms:export")
     public ResponseEntity<byte[]> export() {
         StringBuilder sb = new StringBuilder("﻿No,제목,상담유형,소분류 코드,채널,답변,상충 메모\n");
@@ -94,40 +103,51 @@ public class KnowledgeController {
 
     private static String csv(String s) { return "\"" + (s == null ? "" : s.replace("\"", "\"\"")) + "\""; }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "파일 반영 미리보기 (kind = kms·type, 신규·변경·삭제)", description = "권한: km")
     @PostMapping(value = "/import:preview", consumes = "multipart/form-data")
     public ImportService.Preview preview(@RequestParam String kind, @RequestParam MultipartFile file) throws Exception { acc.require("km"); return imp.preview(kind, file); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "미리보기 반영 후 재색인", description = "권한: km")
     @PostMapping("/import/{id}:apply")
     public Map<String, Object> apply(@PathVariable String id) { return imp.apply(id, acc.require("km").id()); }
 
     // ----- 상담유형 -----
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 목록 (유형별 지식 수)", description = "권한: 로그인")
     @GetMapping("/consult-types")
     public List<Map<String, Object>> types() { return ks.typeRows(); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 추가", description = "권한: km")
     @PostMapping("/consult-types")
     public TypeCode createType(@RequestBody KnowledgeService.TypeInput in) { return ks.saveType(in, acc.require("km").id()); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 수정", description = "권한: km")
     @PutMapping("/consult-types/{code}")
     public TypeCode updateType(@PathVariable String code, @RequestBody KnowledgeService.TypeInput in) { return ks.saveType(new KnowledgeService.TypeInput(code, in.large(), in.middle(), in.small()), acc.require("km").id()); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 삭제", description = "권한: km")
     @DeleteMapping("/consult-types/{code}")
     public void deleteType(@PathVariable String code) { ks.deleteType(code, acc.require("km").id()); }
 
     // ----- 검색 설정·사전·색인 -----
     public record SettingsInput(Double alpha, Integer topk, Double minScore, String synonyms, String terms) {}
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "검색·학습 설정 (키워드↔의미 비율, 추천 개수, 최소 적합도, 동의어, 업무용어)", description = "권한: 로그인")
     @GetMapping("/search/settings")
     public SettingEntity settings() { return ks.setting(); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "검색·학습 설정 저장", description = "권한: km")
     @PutMapping("/search/settings")
     public SettingEntity saveSettings(@RequestBody SettingsInput in) { return ks.saveSettings(in.alpha(), in.topk(), in.minScore(), in.synonyms(), in.terms(), acc.require("km").id()); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "색인 상태 (문서·조각 수)", description = "권한: 로그인")
     @GetMapping("/search/index")
     public SearchEngine.Stats index() { return engine.stats(); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "다시 학습 (재색인)", description = "권한: km")
     @PostMapping("/search/index:rebuild")
     public SearchEngine.Stats rebuild() { var a = acc.require("km"); var s = ks.reindex(); audit.log(a.id(), "search", "다시 학습 (재색인): 조각 " + s.chunks() + "개"); return s; }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "추천 피드백 누적", description = "권한: 로그인")
     @GetMapping("/search/feedback")
     public List<Map<String, Object>> feedback() {
         List<Map<String, Object>> out = new ArrayList<>();
@@ -135,9 +155,11 @@ public class KnowledgeController {
         return out;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "추천 피드백 초기화", description = "권한: km")
     @DeleteMapping("/search/feedback")
     public void resetFeedback() { ks.resetFeedback(acc.require("km").id()); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "변경 이력 (target 필터)", description = "권한: 로그인")
     @GetMapping("/audit-logs")
     public List<AuditEntity> audit(@RequestParam(required = false) String target) {
         // 감사 로그 전체는 시스템 권한, 검색 설정 이력(target=search)은 지식 관리 권한으로 본다.

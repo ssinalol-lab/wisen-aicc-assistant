@@ -46,9 +46,14 @@ public class SttStreamer {
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
     public final Breaker breaker = new Breaker("stt", 3, 30_000);
 
-    public SttStreamer(EngineProps props, CallService calls, ObjectMapper json) { this.cfg = props.stt(); this.calls = calls; this.json = json; }
+    private final int port;
+    public SttStreamer(EngineProps props, CallService calls, ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int port) { this.cfg = props.stt(); this.calls = calls; this.json = json; this.port = port; }
 
-    public boolean enabled() { return cfg.on(); }
+    /** 실제 STT 서버가 없으면 내장 시뮬레이터(/stt-sim/stream)로 보낸다. 녹취 스트리밍은 항상 쓸 수 있다. */
+    public boolean enabled() { return true; }
+    public boolean simulated() { return !cfg.on(); }
+    public String url() { return cfg.on() ? cfg.wsUrl() : "ws://127.0.0.1:" + port + "/stt-sim/stream"; }
+    String label() { return simulated() ? "내장 STT 시뮬레이터" : "WiseN STT"; }
     public EngineProps.Stt config() { return cfg; }
 
     final class Run {
@@ -97,6 +102,7 @@ public class SttStreamer {
 
         void transcript(JsonNode t) {
             String text = t.path("text").asText("").trim(); if (text.isEmpty()) return;
+            String role = t.has("speaker") ? ("agent".equals(t.path("speaker").asText()) ? "a" : "c") : this.role;
             if (!t.path("endPoint").asBoolean(false)) { calls.partial(run.s, role, text); return; }
             long now = System.currentTimeMillis(); double endSec = t.path("endTime").asDouble(-1);
             int k = endSec < 0 ? idx - 1 : (int) Math.min(sent.length - 1, Math.max(0, Math.ceil(endSec * 1000 / cfg.chunkMs()) - 1));
@@ -107,15 +113,15 @@ public class SttStreamer {
             double conf = 0; int nc = 0; for (JsonNode w : t.path("words")) { String c = w.path("confidence").asText(""); try { conf += Double.parseDouble(c); nc++; } catch (NumberFormatException ignored) {} }
             if (nc > 0) extra.put("confidence", Math.round(conf / nc * 1000) / 1000.0);
             int no; synchronized (run) { no = ++run.finals; }
-            calls.timing(run.s, "STT 확정 #" + no + " (" + who() + ")", lat, 1500);
-            calls.segment(run.s, new Line(role, text), "WiseN STT", extra);
+            calls.timing(run.s, "STT 확정 #" + no + " (" + ("a".equals(role) ? "상담사" : "고객") + ")", lat, 1500);
+            calls.segment(run.s, new Line(role, text), label(), extra);
         }
 
         Map<String, Object> ctl(String type) {
             Map<String, Object> m = new LinkedHashMap<>(); m.put("requestType", type); m.put("uid", run.s.id);
             if ("CALLSTART".equals(type)) { m.put("ext", run.s.agentId == null ? "" : run.s.agentId); m.put("conId", cfg.conId()); }
             m.put("direction", dir);
-            if ("CALLSTART".equals(type)) { m.put("division", cfg.division() == null ? "" : cfg.division()); m.put("tag1", run.s.agentId == null ? "" : run.s.agentId); m.put("tag2", run.s.scenarioId == null ? "" : run.s.scenarioId); m.put("tag3", "bmt-recording"); }
+            if ("CALLSTART".equals(type)) { m.put("division", cfg.division() == null ? "" : cfg.division()); m.put("tag1", run.s.agentId == null ? "" : run.s.agentId); m.put("tag2", run.s.scenarioId == null ? "" : run.s.scenarioId); m.put("tag3", run.streams.size() == 1 ? "bmt-recording;mono" : "bmt-recording"); }
             return m;
         }
 
@@ -132,7 +138,6 @@ public class SttStreamer {
 
     /** 녹취를 실시간 속도(speed 배)로 STT 에 보낸다. 같은 통화가 송출 중이면 멈추고 새로 시작한다. */
     public Map<String, Object> start(CallService.Session s, byte[] wav, double speed) {
-        if (!cfg.on()) throw new IllegalStateException("STT 가 설정되지 않았습니다 (wisen.engine.stt.mode=wisen, ws-url)");
         if (!breaker.allow()) throw new IllegalStateException("STT 연결이 연속으로 실패해 30초 동안 막아 두었습니다");
         stop(s.id);
         WavAudio src = WavAudio.parse(wav), a = src.resample(cfg.sampleRate());
@@ -144,13 +149,13 @@ public class SttStreamer {
         } else {
             // STT 서버는 모노 한 방향만 받는다. 모노 녹취는 화자를 나눌 수 없어 고객(RX) 한 세션으로 보낸다.
             run.streams.add(new Stream(run, 0, "RX"));
-            calls.engineNotice(s, "모노 녹취라 상담사·고객을 나눌 수 없습니다. 스테레오(채널 분리) 녹취를 쓰세요. 전체를 고객 발화로 처리합니다.");
+            if (!simulated()) calls.engineNotice(s, "모노 녹취라 상담사·고객을 나눌 수 없습니다. 스테레오(채널 분리) 녹취를 쓰세요. 전체를 고객 발화로 처리합니다.");
         }
-        calls.recordingStarted(s, src.seconds(), src.sampleRate(), src.channels());
+        calls.recordingStarted(s, src.seconds(), src.sampleRate(), src.channels(), label() + " (녹취 스트리밍)");
         for (Stream st : run.streams) open(st);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("seconds", Math.round(src.seconds() * 10) / 10.0); m.put("sourceRate", src.sampleRate()); m.put("channels", src.channels());
-        m.put("sendRate", cfg.sampleRate()); m.put("payloadBytes", cfg.payloadBytes()); m.put("chunkMs", cfg.chunkMs()); m.put("speed", sp);
+        m.put("stt", label()); m.put("sendRate", cfg.sampleRate()); m.put("payloadBytes", cfg.payloadBytes()); m.put("chunkMs", cfg.chunkMs()); m.put("speed", sp);
         m.put("sessions", run.streams.stream().map(x -> Map.of("direction", x.dir, "speaker", x.who(), "channel", x.ch)).toList());
         return m;
     }
@@ -159,7 +164,7 @@ public class SttStreamer {
         Run run = st.run; long t0 = System.currentTimeMillis();
         WebSocket.Builder b = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(3));
         if (cfg.apiKey() != null && !cfg.apiKey().isBlank()) b.header("Authorization", "Bearer " + cfg.apiKey());
-        b.buildAsync(URI.create(cfg.wsUrl()), st).whenComplete((ws, e) -> {
+        b.buildAsync(URI.create(url()), st).whenComplete((ws, e) -> {
             if (e != null) { breaker.fail(System.currentTimeMillis() - t0, e); calls.engineNotice(run.s, "STT 연결 실패 (" + st.who() + "): " + e.getMessage()); st.done = true; maybeFinish(run); return; }
             st.ws = ws;
             ws.sendText(json.writeValueAsString(st.ctl("CALLSTART")), true);

@@ -53,6 +53,7 @@ export const useCall = create<CallState>((set, get) => ({
         const d = e.data as any
         if (d.state === 'done') lg(`녹취 전사 완료: 확정 ${d.finals}건 · ${(d.elapsedMs / 1000).toFixed(1)}초`)
         else if (d.position === 0) lg(`녹취 ${d.seconds}초 · ${d.sourceRate}Hz ${d.channels}채널 → STT 스트리밍 시작`)
+        if (d.state === 'streaming' && !next.startedAt) next.startedAt = Date.now()
         ;(next as any).recording = d; break
       }
       case 'notice': lg(`⚠ ${e.data.message}`); break

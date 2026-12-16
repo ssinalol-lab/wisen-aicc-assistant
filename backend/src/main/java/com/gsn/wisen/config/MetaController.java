@@ -8,12 +8,14 @@ import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 /** 시나리오 목록, 연동 인터페이스 현황(IF-01~21), 시스템 상태. */
+@io.swagger.v3.oas.annotations.tags.Tag(name = "상담 지원")
 @RestController
 @RequestMapping("/api/v1")
 public class MetaController {
     private final Scenarios scenarios; private final SearchEngine engine; private final LlmGateway llm;
     public MetaController(Scenarios scenarios, SearchEngine engine, LlmGateway llm) { this.scenarios = scenarios; this.engine = engine; this.llm = llm; }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 목록 (상담 화면 선택용)", description = "권한: 로그인")
     @GetMapping("/scenarios")
     public List<Map<String, Object>> scenarios() {
         List<Map<String, Object>> out = new ArrayList<>(scenarios.all().stream().map(s -> Map.<String, Object>of("id", s.id(), "title", s.title(), "lines", s.lines().size())).toList());
@@ -21,6 +23,7 @@ public class MetaController {
         return out;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "구성 요소 상태 (KMS·색인·sLLM)", description = "권한: 로그인")
     @GetMapping("/system/status")
     public Map<String, Object> status() {
         var st = engine.stats();
@@ -46,6 +49,7 @@ public class MetaController {
                         List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21")));
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "연동 인터페이스 목록 (IF-01~21)", description = "권한: 로그인")
     @GetMapping("/system/interfaces")
     public List<Map<String, String>> interfaces() {
         String[][] r = {

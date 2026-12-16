@@ -70,3 +70,16 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .voc .d{font-size:12px;font-weight:700;text-align:right;color:var(--faint)}.voc .d.up{color:var(--bad)}.voc .d.dn{color:var(--ok)}
 .dash .phead .seg button{white-space:nowrap}
 .drow+.drow{margin-top:16px}
+.wrec{position:relative;display:flex;align-items:center;gap:10px;background:#fff;border-bottom:1px solid var(--line);padding:7px 24px;flex:0 0 auto;font-size:13px;min-height:46px}
+.wrec.over{background:var(--soft);outline:2px dashed var(--acc);outline-offset:-4px}
+.wrec .ttl{font-size:13px;white-space:nowrap}
+.wrec .hint{color:var(--mute);font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrec .nm{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.wrec .nm em{font-style:normal;font-weight:400;color:var(--mute);font-size:12px;margin-left:6px}
+.wrec .wv{flex:1;min-width:160px;display:flex;align-items:center;gap:8px}
+.wrec .wv canvas{flex:1;height:34px;min-width:0;cursor:pointer}
+.wrec .wv .lab{font-size:10.5px;line-height:17px;color:var(--faint);text-align:right;white-space:nowrap}
+.wrec .wv .tm{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrec .url{display:flex;gap:6px}.wrec .url input{width:260px;font-size:12.5px}
+.wrec .src{font-size:12px;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+.wrec .drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--acc);background:rgba(255,255,255,.85);pointer-events:none}

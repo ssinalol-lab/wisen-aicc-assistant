@@ -16,8 +16,8 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 100MB
+      max-request-size: 100MB
 wisen:
   llm:
     # WiseN sLLM (vLLM 등 OpenAI 호환 서버) 주소. 비워 두면 규칙 엔진으로 요약·채점한다.

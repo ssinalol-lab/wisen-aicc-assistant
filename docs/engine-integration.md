@@ -4,7 +4,7 @@ WiseN 백엔드(Spring Boot)가 실제 엔진과 붙는 경계를 정리한 문�
 
 | 경계 | 방향 | 방식 | 기준 문서 | 상태 |
 |---|---|---|---|---|
-| A. STT 실시간 스트리밍 (IF-06) | 백엔드 → STT 서버 | WebSocket (백엔드가 클라이언트) | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | 구현, 가짜 서버로 시험 |
+| A. STT 실시간 스트리밍 (IF-06) | 백엔드 → STT 서버 | WebSocket (백엔드가 클라이언트) | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | 구현, 내장 시뮬레이터·가짜 서버로 시험 |
 | B. AI 엔진 (TA·추천·답변·요약·KMS 검색·AI QA 채점) | 백엔드 → AI 엔진 서버 | REST JSON | 현대이지웰 BMT Mock API 명세서 1차안 | 구현, 내장 엔진으로 시험 |
 | C. sLLM 직접 호출 (AI 엔진이 없을 때 QA 채점) | 백엔드 → vLLM | OpenAI 호환 `/v1/chat/completions` | — | 대체 경로 (시간 제한·차단기) |
 | D. 화면 실시간 전달 (IF-10) | 백엔드 → 화면 | STOMP `/topic/call/{callId}` | 설계서 "실시간 스트리밍 설계" | 동작 |
@@ -49,7 +49,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | 항목 | 값 | 설정 키 (환경 변수) |
 |---|---|---|
 | 접속 주소 | `wss://host:port/경로` | `wisen.engine.stt.ws-url` (`WISEN_STT_WS_URL`) |
-| 켜기 | `wisen` = 녹취 스트리밍, `script` = 시연 대본 재생 | `wisen.engine.stt.mode` (`WISEN_STT_MODE`) |
+| 접속 대상 | `wisen` + `ws-url` = 실제 STT 서버. 그 밖(`script`, 기본)은 내장 STT 시뮬레이터 `ws://127.0.0.1:{port}/stt-sim/stream` | `wisen.engine.stt.mode` (`WISEN_STT_MODE`) |
 | 음성 | PCM signed 16-bit LE, mono, WAV 헤더 없음 | 고정 |
 | 샘플레이트 | 8,000Hz (STT 서버 설정값) | `sample-rate` (`WISEN_STT_SAMPLE_RATE`) |
 | 패킷 크기 | 3,200 bytes = 200ms, 세션 안에서 고정 (마지막 패킷은 0으로 채움) | `payload-bytes` (`WISEN_STT_PAYLOAD_BYTES`) |
@@ -199,3 +199,12 @@ sLLM 직접 호출 설정:
 - STT: 운영 주소·포트, 인증 방식, 서버 샘플레이트·payloadSize 확정값, 녹취 채널 배치(상담사 채널 번호), 사전 배포(IF-07)·재전사(IF-08) REST 규격
 - AI 엔진: 엔드포인트별 기본 모델과 시간 제한 (GPU 사양 확정 후), 마스킹 전 원문이 필요한지 (본인 확인 판단 등), `/qa/score` 제안안 확정 (필드·시간 제한·엔진이 총점까지 낼지)
 - 개인정보: 엔진 서버로 보내는 문장의 마스킹 범위
+
+## 부록. 내장 STT 시뮬레이터
+
+STT 서버 없이 녹취 스트리밍을 시연하기 위한 서버 내장 WebSocket (`SttSimulator`, `/stt-sim/stream`). 실제 STT 서버와 같은 CALLSTART → 음성 패킷 → TEXT → CALLEND 를 주고받지만 음성을 인식하지 않습니다.
+
+- 패킷 음량(RMS)으로 발화 구간을 나눕니다. 무음 0.6초 이상이면 구간 끝, 12초가 넘으면 강제로 끊습니다.
+- 구간마다 그 통화의 시연 시나리오에서 다음 문장을 돌려줍니다. TX 세션은 상담사 문장, RX 세션은 고객 문장. 구간 중에는 부분 결과(endPoint=false)를 문장 앞부분으로 보냅니다.
+- 모노 녹취는 CALLSTART `tag3` 에 `mono` 를 붙여 보내고, 시뮬레이터는 대본 순서대로 돌려주며 `transcripts[].speaker` (`agent`·`customer`, 시뮬레이터 전용 필드)로 화자를 알립니다. 실제 STT 서버에는 이 필드가 없습니다.
+- 화면: 상담 지원 STT 줄 아래 "녹취 파일" 줄. 파일 열기·끌어다 놓기·URL(서버가 받음, 100MB 이하)로 넣고 [STT 송출 시작].

@@ -167,8 +167,9 @@ public class CallService {
     public void partial(Session s, String r, String text) { if (!s.ended) send(s, "partial", Map.of("r", r, "t", Text.mask(text).text())); }
     public void engineNotice(Session s, String msg) { send(s, "notice", Map.of("level", "warn", "message", msg)); }
     public synchronized void timing(Session s, String k, double v, int goal) { s.timings.add(Map.of("k", k, "v", v, "g", goal)); }
-    public void recordingStarted(Session s, double sec, int rate, int ch) {
-        s.src = "WiseN STT (녹취 스트리밍)"; s.playing = true; s.recordingSec = sec;
+    public void recordingStarted(Session s, double sec, int rate, int ch, String label) {
+        if (s.task != null) s.task.cancel(false);
+        s.src = label; s.playing = true; s.recordingSec = sec;
         if (s.startedAt == 0) s.startedAt = System.currentTimeMillis();
         status(s, "통화 중");
         send(s, "recording", Map.of("state", "streaming", "seconds", sec, "sourceRate", rate, "channels", ch, "position", 0));

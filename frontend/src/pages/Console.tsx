@@ -8,6 +8,7 @@ import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
 import { HSplitter, Splitter } from '../components/Split'
+import { RecordingBar } from '../components/Recording'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -27,6 +28,7 @@ export default function Console({ me }: { me: Me }) {
   const load = async (id: string) => {
     const s = await api<Snapshot>('/calls', { method: 'POST', json: { scenarioId: id } })
     useCall.getState().load(s); useCall.getState().addLog(`시나리오 선택: ${id} ${s.title}`)
+    return s
   }
   useEffect(() => { if (!snap || snap.agentName !== me.name) run(() => load(scn)) }, [me.id]) // eslint-disable-line
 
@@ -80,10 +82,11 @@ export default function Console({ me }: { me: Me }) {
       </section>
 
       <section className="wtick" aria-label="STT 전사">
-        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연에서는 시나리오 재생으로 대신합니다.</span>}</div>
+        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연에서는 시나리오 재생 또는 아래 녹취 파일 넣기로 대신합니다.</span>}</div>
         <span className="mute src">STT: {snap.source}</span>
         <button className="soft sm" aria-expanded={txOpen} aria-controls="wtxD" onClick={() => setTxOpen(!txOpen)}>{txOpen ? 'STT 전사 닫기' : 'STT 전사 열기'} <b>{snap.segments.length}줄</b></button>
       </section>
+      <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
       {txOpen && <section className="wtxD" id="wtxD">
         <div className="card"><h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
           <TranscriptView snap={snap} partial={partial} /></div>
@@ -145,7 +148,7 @@ export default function Console({ me }: { me: Me }) {
           </div>
         </section>
 
-        <Splitter target={conRef} cssVar="--wR" side="r" def={480} min={340} max={900} storageKey="wisen-cols-conR3" measure={colRRef} label="오른쪽 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wR" side="r" def={null} min={340} max={900} storageKey="wisen-cols-conR4" measure={colRRef} label="오른쪽 열 너비 조절" />
 
         <section className="wcol" id="wR" ref={colRRef}>
           <div className="card sumc" ref={sumRef}>
@@ -192,13 +195,7 @@ function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: strin
 }
 
 function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: () => void; onSpec: () => void; say: (m: string) => void }) {
-  const [role, setRole] = useState<'c' | 'a'>('c'), [text, setText] = useState(''), [speed, setSpeed] = useState(1)
-  const { data: eng } = useQuery({ queryKey: ['engines'], queryFn: () => api<any>('/system/engines'), staleTime: 60_000 })
-  const sttOn = eng?.stt?.mode === 'wisen'
-  const send = async (f: File) => {
-    const fd = new FormData(); fd.append('file', f); fd.append('speed', String(speed))
-    try { const r = await fetch(`/api/v1/calls/${snap.callId}/recording`, { method: 'POST', body: fd, headers: { 'X-User-Id': currentUserId() } }); if (!r.ok) throw new Error((await r.json()).message || r.statusText) } catch (er: any) { say(er.message) }
-  }
+  const [role, setRole] = useState<'c' | 'a'>('c'), [text, setText] = useState('')
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); if (!text.trim()) return
     try { await api(`/calls/${snap.callId}/utterance`, { method: 'POST', json: { r: role, t: text } }); setText(''); setRole(role === 'c' ? 'a' : 'c') } catch (er: any) { say(er.message) }
@@ -211,12 +208,7 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
         <div className="box"><input type="text" placeholder="발화를 입력하고 Enter" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /><button className="soft sm">추가</button></div>
       </form>
       <div className="dz"><button type="button" className="lnk" onClick={onPaste}>전사·Contact Lens JSON 붙여넣기</button><span>·</span><button type="button" className="lnk" onClick={onSpec}>연동 규격</button></div>
-      {sttOn && <form className="dz" onSubmit={(e) => e.preventDefault()} style={{ gap: 8, alignItems: 'center' }}>
-        <span className="mute" style={{ fontSize: 12.5 }}>녹취 WAV → STT 실시간 송출</span>
-        <input type="file" accept=".wav,audio/wav" style={{ fontSize: 12 }} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = '' }} />
-        <select value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="송출 속도">{[1, 1.5, 2].map((v) => <option key={v} value={v}>{v}배속</option>)}</select>
-        {(snap as any).recording?.state === 'streaming' && <><span className="badge p">송출 {Math.round((snap as any).recording.position)}/{Math.round((snap as any).recording.seconds)}초</span><button type="button" className="sm" onClick={() => api(`/calls/${snap.callId}/recording:stop`, { method: 'POST' })}>중지</button></>}
-      </form>}
+
     </div>
   )
 }

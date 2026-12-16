@@ -25,7 +25,7 @@
 | 추천 지식 피드백·복사·원문 | 적합/부적합, 상담에 활용, 같은 유형 다른 지식 | RecCard | `POST /calls/{id}/feedback` | ✓ 브라우저 |
 | AI Summary 확정·CCAP 미리보기 | 문의·처리·결과 편집 후 확정 | SummaryEditor, CcapDialog | `PUT /summary`, `GET /ccap-preview` | ✓ 브라우저 |
 | AI QA 실시간 점검 | 통화 중 루브릭 항목 점검, 종료 후 채점·상세 보기 | QaNow | `analysis.checks`, `qa` | ✓ 브라우저 |
-| 녹취 파일 끌어다 놓기·파형 | 브라우저에서 오디오 재생 | 미구현 (서버 STT 연동 지점으로 대체) | — | 남은 차이 |
+| 녹취 파일 넣기·파형 | 브라우저에서 오디오 재생 | `components/Recording.tsx`: STT 줄 아래 [파일 열기]·끌어다 놓기·URL, 채널별 파형(상담사·고객), 재생 위치, STT 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 바꿔 `POST /calls/{id}/recording` | ✓ 브라우저 |
 
 ## 3. 품질 관리
 
@@ -67,6 +67,6 @@ VOC 키워드 통계는 데모 HTML과 PR #1 코드 어디에도 없었습니다
 | 연동 현황·규격, 계정·권한, 감사 로그 | — | Sys · Users · Roles · Audit | 기존 구현 유지 |
 
 ## 남은 차이
-- 녹취 오디오 파일 재생·파형 분석은 브라우저 데모 기능이라 옮기지 않았습니다. 운영은 WiseN STT 서버 세그먼트가 같은 자리에 들어옵니다.
+- 녹취 파일은 브라우저에서 재생·파형만 보여 주고, 전사는 서버가 STT WebSocket 으로 보내 받습니다. STT 서버가 없으면 내장 STT 시뮬레이터가 같은 프로토콜로 받아, 음성 구간마다 선택한 시나리오 대본 문장을 돌려줍니다 (음성 인식은 하지 않음).
 - LLM 채점·LLM 코칭 생성은 sLLM(`WISEN_LLM_BASE_URL`) 연결 시 동작하고, 미연결이면 규칙 엔진으로 채점합니다.
 - KMS 문서 첨부(pdf·hwp 원문 업로드)는 아직 없습니다.

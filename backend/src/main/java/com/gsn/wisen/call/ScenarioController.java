@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
  * 통합 어드민 · 시연 시나리오 관리. 실제 STT 연동 전까지 통화를 흉내 내는 재생용 대본이다.
  * 당일 받은 녹취 전사를 붙여 넣어 새 시나리오로 등록하거나 고칠 수 있다. 운영에서는 데모·교육용으로만 남긴다.
  */
+@io.swagger.v3.oas.annotations.tags.Tag(name = "시연 시나리오")
 @RestController
 @RequestMapping("/api/v1/admin/scenarios")
 public class ScenarioController {
@@ -27,12 +28,14 @@ public class ScenarioController {
         this.repo = repo; this.lines = lines; this.scenarios = scenarios; this.accounts = accounts; this.audit = audit;
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 목록 (줄 수 포함)", description = "권한: km")
     @GetMapping
     public List<Map<String, Object>> list() {
         accounts.require("km");
         return scenarios.all().stream().map(this::view).toList();
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 한 건 (대본 줄)", description = "권한: km")
     @GetMapping("/{id}")
     public Map<String, Object> get(@PathVariable String id) {
         accounts.require("km");
@@ -40,12 +43,14 @@ public class ScenarioController {
     }
 
     /** 전사 텍스트를 줄 목록으로 나눠 미리 본다 (저장하지 않음). */
+    @io.swagger.v3.oas.annotations.Operation(summary = "붙여넣은 전사를 대본 줄로 나누기 (저장 안 함)", description = "권한: km")
     @PostMapping("/parse")
     public List<Map<String, String>> parse(@RequestBody In in) {
         accounts.require("km");
         return toLines(in).stream().map(l -> Map.of("r", l.r(), "t", l.t())).toList();
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 추가", description = "권한: km")
     @PostMapping
     @Transactional
     public Map<String, Object> create(@RequestBody In in) {
@@ -59,6 +64,7 @@ public class ScenarioController {
         return view(scenarios.byId(id).orElseThrow());
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 수정", description = "권한: km")
     @PutMapping("/{id}")
     @Transactional
     public Map<String, Object> update(@PathVariable String id, @RequestBody In in) {
@@ -69,6 +75,7 @@ public class ScenarioController {
         return view(scenarios.byId(id).orElseThrow());
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 삭제", description = "권한: km")
     @DeleteMapping("/{id}")
     @Transactional
     public Map<String, Object> delete(@PathVariable String id) {

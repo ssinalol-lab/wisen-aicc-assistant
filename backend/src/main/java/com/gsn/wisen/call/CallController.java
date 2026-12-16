@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 /** IF-10 상담 화면 실시간(REST 제어 + STOMP 수신), IF-12 요약 확정, IF-13 추천 피드백. */
+@io.swagger.v3.oas.annotations.tags.Tag(name = "상담 지원")
 @RestController
 @RequestMapping("/api/v1/calls")
 public class CallController {
@@ -19,36 +20,47 @@ public class CallController {
     public record ImportInput(String text) {}
     public record FeedbackInput(int kmsNo, int vote) {}
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "통화 세션 만들기 (시나리오 지정)", description = "권한: console")
     @PostMapping
     public Map<String, Object> create(@RequestBody CreateInput in) { acc.require("console"); return calls.snapshot(calls.create(in.scenarioId())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "통화 상태 전체 (재연결 복구용)", description = "권한: 로그인")
     @GetMapping("/{id}/snapshot")
     public Map<String, Object> snapshot(@PathVariable String id) { return calls.snapshot(calls.get(id)); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "시나리오 재생 시작 (speed 1·2·4·0=즉시)", description = "권한: console")
     @PostMapping("/{id}:play")
     public Map<String, Object> play(@PathVariable String id, @RequestBody(required = false) PlayInput in) { var s = calls.get(id); calls.play(s, in == null ? null : in.speed()); return Map.of("ok", true); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "재생 일시정지", description = "권한: console")
     @PostMapping("/{id}:pause")
     public Map<String, Object> pause(@PathVariable String id) { calls.pause(calls.get(id)); return Map.of("ok", true); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "한 줄 진행", description = "권한: console")
     @PostMapping("/{id}:step")
     public Map<String, Object> step(@PathVariable String id) { calls.step(calls.get(id)); return Map.of("ok", true); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "통화 종료 (요약·AI QA 채점 시작, 녹취 송출 중지)", description = "권한: console")
     @PostMapping("/{id}:end")
     public Map<String, Object> end(@PathVariable String id) { stt.stop(id); calls.end(calls.get(id)); return Map.of("ok", true); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "발화 직접 입력 (r = c 고객 · a 상담사)", description = "권한: console")
     @PostMapping("/{id}/utterance")
     public Map<String, Object> utterance(@PathVariable String id, @RequestBody UtteranceInput in) { calls.utterance(calls.get(id), in.r(), in.t()); return Map.of("ok", true); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "전사 텍스트·Contact Lens JSON 붙여넣기 적재", description = "권한: console")
     @PostMapping("/{id}/segments:import")
     public Map<String, Object> importSegments(@PathVariable String id, @RequestBody ImportInput in) { return Map.of("count", calls.importSegments(calls.get(id), in.text())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "AI Summary 확정 (상담사 수정본)", description = "권한: console")
     @PutMapping("/{id}/summary")
     public Map<String, Object> summary(@PathVariable String id, @RequestBody CallService.SummaryInput in) { return calls.confirmSummary(calls.get(id), in); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "CCAP 저장 데이터 미리보기", description = "권한: console")
     @GetMapping("/{id}/ccap-preview")
     public Map<String, Object> ccap(@PathVariable String id) { return calls.ccapPreview(calls.get(id)); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "추천 지식 적합(+1)·부적합(-1) 피드백", description = "권한: console")
     @PostMapping("/{id}/feedback")
     public Map<Integer, Integer> feedback(@PathVariable String id, @RequestBody FeedbackInput in) { return ks.vote(in.kmsNo(), in.vote(), acc.me().id()); }
 }
