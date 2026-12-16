@@ -4,7 +4,8 @@ import type { Analysis, CallEvent, QaResult, Segment, Snapshot, Summary, Timing 
 // 통화 세션 스토어: STOMP 이벤트가 오면 해당 조각만 갱신한다.
 interface CallState {
   snap: Snapshot | null
-  partial: { r: string; t: string } | null
+  /** 화자별 인식 중(partial) 자막. 스테레오는 두 화자가 동시에 말할 수 있어 화자마다 따로 둔다. 최근 것이 뒤. */
+  partial: { r: string; t: string }[]
   log: string[]
   load: (s: Snapshot) => void
   apply: (e: CallEvent) => void
@@ -14,8 +15,8 @@ interface CallState {
 const now = () => new Date().toTimeString().slice(0, 8)
 
 export const useCall = create<CallState>((set, get) => ({
-  snap: null, partial: null, log: [],
-  load: (s) => set({ snap: s, partial: null }),
+  snap: null, partial: [], log: [],
+  load: (s) => set({ snap: s, partial: [] }),
   addLog: (m) => set({ log: [`${now()}  ${m}`, ...get().log].slice(0, 200) }),
   apply: (e) => {
     const s = get().snap
@@ -25,13 +26,13 @@ export const useCall = create<CallState>((set, get) => ({
     const lg = get().addLog
     switch (e.type) {
       case 'status': Object.assign(next, { status: e.data.status, playing: e.data.playing, position: e.data.position, customer: e.data.customer, source: e.data.source }); break
-      case 'partial': set({ partial: e.data, snap: next }); return
+      case 'partial': set({ partial: [...get().partial.filter((p) => p.r !== e.data.r), e.data], snap: next }); return
       case 'segment': {
         const sg = e.data as Segment
         next.segments = [...s.segments, sg]
         if (sg.maskCount) lg(`개인정보 ${sg.maskCount}건 마스킹 (발화 #${sg.idx + 1})`)
         if ((sg as any).sttMs != null) next.timings = [...s.timings, { k: `STT 확정 #${sg.idx + 1}`, v: (sg as any).sttMs, g: 1500 }] as Timing[]
-        set({ partial: null, snap: next }); return
+        set({ partial: get().partial.filter((p) => p.r !== sg.r), snap: next }); return
       }
       case 'analysis': {
         const a = e.data as Analysis

@@ -31,6 +31,7 @@ header .area:hover{background:#fff2}
 .wtick{display:flex;align-items:center;gap:14px;background:#fff;border-bottom:1px solid var(--line);padding:6px 24px;flex:0 0 auto}
 .wtick .tk{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;background:var(--soft);border-radius:8px;padding:5px 12px}
 .wtick .tk b{margin-right:8px;color:var(--acc)}.wtick .tk b.a{color:var(--mute)}
+.wtick .tk .badge{margin-right:8px;vertical-align:1px}
 .wtick .tk .at{color:var(--faint);font-size:12px;margin-right:8px;font-variant-numeric:tabular-nums}
 .wtick .src{font-size:12px;white-space:nowrap}
 .wtick button b{margin-left:4px}

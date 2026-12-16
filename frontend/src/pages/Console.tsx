@@ -55,6 +55,7 @@ export default function Console({ me }: { me: Me }) {
   const shown = snap.ended ? clock : snap.startedAt ? clock : 0
   const steps = a.nextAction?.steps || []
   const last = snap.segments[snap.segments.length - 1]
+  const cur = partial[partial.length - 1]
 
   return (
     <main id="wcon" ref={conRef}>
@@ -83,7 +84,7 @@ export default function Console({ me }: { me: Me }) {
       </section>
 
       <section className="wtick" aria-label="STT 전사">
-        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연은 시나리오 재생 또는 오른쪽 녹취 파일로 대신합니다.</span>}</div>
+        <div className="tk" aria-live="polite">{cur ? <><b className={cur.r}>{cur.r === 'c' ? '고객' : '상담사'}</b><span className="badge p">인식 중</span><span className="mute">{cur.t}…</span></> : last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연은 시나리오 재생 또는 오른쪽 녹취 파일로 대신합니다.</span>}</div>
         <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
         <span className="mute src" title={'STT 입력원: ' + snap.source}>{snap.source}</span>
         <button className="soft sm" aria-expanded={txOpen} aria-controls="wtxD" onClick={() => setTxOpen(!txOpen)}>{txOpen ? 'STT 전사 닫기' : 'STT 전사 열기'} <b>{snap.segments.length}줄</b></button>
@@ -183,15 +184,15 @@ function teleSum(t: { k: string; v: number; g: number }[]) {
 
 const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))
 
-function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string } | null }) {
+function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string }[] }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
   return (
     <div className="scroll chat" ref={ref}>
-      {snap.segments.length === 0 && !partial && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
+      {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
       {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r}><span className="av">{l.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(l.r)}</b>{l.at}</div><div className="bub"><Utter t={l.t} terms={l.terms} /></div></div></div>)}
-      {partial && <div className={'m typing ' + partial.r}><span className="av">{partial.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(partial.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{partial.t}</div></div></div>}
+      {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><span className="av">{p.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
     </div>
   )
 }
