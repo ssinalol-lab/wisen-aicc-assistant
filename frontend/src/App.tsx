@@ -11,6 +11,7 @@ import CoachStatus from './pages/CoachStatus'
 import { CoachButton } from './pages/Dashboard'
 import Knowledge from './pages/Knowledge'
 import Types from './pages/Types'
+import Scenarios from './pages/admin/Scenarios'
 import IndexSettings from './pages/IndexSettings'
 import Sys from './pages/Sys'
 import Guide from './pages/Guide'
@@ -33,7 +34,7 @@ const ADMIN: Menu[] = [
   { n: '사용자·권한', feat: 'users', tabs: [['/admin/users', '사용자'], ['/admin/roles', '역할 권한']] },
   { n: '평가기준', feat: 'rubric', tabs: [['/admin/rubric', 'AI QA 평가기준']] },
   { n: '코칭', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리']] },
-  { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (KMS)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정']] },
+  { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (KMS)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정'], ['/admin/scenarios', '시연 시나리오']] },
   { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/audit', '감사 로그']] },
 ]
 
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="/admin/coaching" element={guard('coach', <Coaching me={me} admin />)} />
           <Route path="/admin/kms" element={guard('km', <Knowledge me={me} />)} />
           <Route path="/admin/types" element={guard('km', <Types me={me} />)} />
+          <Route path="/admin/scenarios" element={guard('km', <Scenarios />)} />
           <Route path="/admin/index" element={guard('km', <IndexSettings me={me} />)} />
           <Route path="/admin/guide" element={guard('sys', <Guide />)} />
           <Route path="/admin/sys" element={guard('sys', <Sys />)} />

@@ -2,12 +2,8 @@ package com.gsn.wisen.call;
 
 import com.gsn.wisen.engine.Model.Line;
 import com.gsn.wisen.engine.Text;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.InputStream;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,19 +19,18 @@ public class Scenarios {
         OPN.put("pii", "개인정보 복창"); OPN.put("noClose", "끝인사 누락"); OPN.put("dropCond", "기간·조건 안내 누락"); OPN.put("vague", "부정확한 안내");
     }
 
-    private final List<Scenario> list = new ArrayList<>();
-    private String V, E;
+    private final ScenarioRepos.ScenarioRepo repo; private final ScenarioRepos.LineRepo lines; private final ScenarioRepos.PhraseRepo phrases;
+    private volatile List<Scenario> list = List.of();
+    private String V = "", E = "";
 
-    public Scenarios(ObjectMapper json) throws Exception {
-        try (InputStream in = new ClassPathResource("seed/scenarios.json").getInputStream()) {
-            JsonNode root = json.readTree(in);
-            V = root.get("verify").asText(); E = root.get("closing").asText();
-            for (JsonNode s : root.get("scenarios")) {
-                List<Line> ls = new ArrayList<>();
-                for (JsonNode l : s.get("lines")) ls.add(new Line(l.get("r").asText(), l.get("t").asText()));
-                list.add(new Scenario(s.get("id").asText(), s.get("title").asText(), List.copyOf(ls)));
-            }
-        }
+    public Scenarios(ScenarioRepos.ScenarioRepo repo, ScenarioRepos.LineRepo lines, ScenarioRepos.PhraseRepo phrases) { this.repo = repo; this.lines = lines; this.phrases = phrases; }
+
+    /** DB(scenario · scenario_line · scenario_phrase)에서 다시 읽는다. 기동 때 한 번 부른다. */
+    public void reload() {
+        Map<String, List<Line>> by = new HashMap<>();
+        for (ScenarioLineEntity l : lines.findAllByOrderByScenarioIdAscSeqAsc()) by.computeIfAbsent(l.scenarioId, k -> new ArrayList<>()).add(new Line(l.role, l.text));
+        list = repo.findAllByOrderBySortNo().stream().map(s -> new Scenario(s.id, s.title, List.copyOf(by.getOrDefault(s.id, List.of())))).toList();
+        V = phrases.findById("verify").map(p -> p.phrase).orElse(""); E = phrases.findById("closing").map(p -> p.phrase).orElse("");
     }
 
     public List<Scenario> all() { return list; }

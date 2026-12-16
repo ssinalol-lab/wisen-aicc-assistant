@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 사용자·역할별 권한. 첫 기동 때 데모 계정(AGS)과 기본 권한(PDEF)을 DB에 넣고, 이후에는 통합 어드민에서 바꾼다.
+ * 사용자·역할별 권한. 데모 계정과 기본 권한은 db/migration 시드 SQL로 들어가고, 이후에는 통합 어드민에서 바꾼다.
  * 운영에서는 발주사 SSO(IF-21) 토큰에서 사용자를 꺼낸다. 지금은 X-User-Id 헤더로 시연 계정을 고른다.
  */
 @Service
@@ -20,27 +20,6 @@ public class Accounts {
     public record Account(String id, String name, String team, String role, List<String> p, double pr, boolean active) {
         public Account(String id, String name, String team, String role, List<String> p, double pr) { this(id, name, team, role, p, pr, true); }
     }
-
-    public static final List<Account> ALL = List.of(
-            new Account("A1021", "김하늘", "복지몰 1팀", "agent", List.of("noEmpathy", "noClose"), .3),
-            new Account("A1034", "박서준", "복지몰 1팀", "agent", List.of("noVerify", "pii"), .42),
-            new Account("A1047", "이수민", "복지몰 2팀", "agent", List.of("dropCond", "noClose"), .45),
-            new Account("A1052", "최유진", "복지몰 2팀", "agent", List.of("ban", "noGreet"), .4),
-            new Account("A1060", "정다온", "수련원·여가", "agent", List.of("vague", "dropCond"), .42),
-            new Account("A1023", "오지훈", "복지몰 1팀", "agent", List.of("noClose", "dropCond"), .35),
-            new Account("A1028", "윤가은", "복지몰 1팀", "agent", List.of("noEmpathy"), .25),
-            new Account("A1039", "장현우", "복지몰 1팀", "agent", List.of("ban", "vague"), .38),
-            new Account("A1049", "한예린", "복지몰 2팀", "agent", List.of("noGreet", "noEmpathy"), .36),
-            new Account("A1055", "송민재", "복지몰 2팀", "agent", List.of("pii", "noVerify"), .33),
-            new Account("A1058", "강보람", "복지몰 2팀", "agent", List.of("dropCond"), .28),
-            new Account("A1062", "임채원", "수련원·여가", "agent", List.of("noClose", "noGreet"), .4),
-            new Account("A1066", "조승현", "수련원·여가", "agent", List.of("vague", "ban"), .35),
-            new Account("A1069", "백소윤", "수련원·여가", "agent", List.of("noEmpathy", "dropCond"), .3),
-            new Account("L1001", "김도윤", "복지몰 1팀", "lead", List.of(), 0),
-            new Account("L1002", "이서연", "복지몰 2팀", "lead", List.of(), 0),
-            new Account("L1003", "최민호", "수련원·여가", "lead", List.of(), 0),
-            new Account("M0101", "한지수", "QA 파트", "qa", List.of(), 0),
-            new Account("S0001", "박정우", "센터 운영관리", "admin", List.of(), 0));
 
     public static final List<String> ROLES = List.of("agent", "lead", "qa", "admin");
     public static final Map<String, String> ROLE_NAME = Map.of("agent", "상담사", "lead", "팀장", "qa", "QA 담당자", "admin", "전체 관리자");
@@ -58,21 +37,13 @@ public class Accounts {
             "admin", Set.copyOf(FEATURES));
 
     private final AccountRepos.UserRepo users; private final AccountRepos.RolePermRepo perms;
-    private final Map<String, Account> cache = new ConcurrentHashMap<>();
+    private volatile Map<String, Account> cache = new LinkedHashMap<>();
     private final Map<String, Set<String>> permCache = new ConcurrentHashMap<>();
-    private final Map<String, Account> seedById = new HashMap<>();
+    public Accounts(AccountRepos.UserRepo users, AccountRepos.RolePermRepo perms) { this.users = users; this.perms = perms; }
 
-    public Accounts(AccountRepos.UserRepo users, AccountRepos.RolePermRepo perms) {
-        this.users = users; this.perms = perms;
-        for (Account a : ALL) seedById.put(a.id(), a);
-    }
-
+    /** 기본 권한 행이 없으면 넣는다 (계정·권한 시드는 db/migration SQL 에 있다). */
     @Transactional
-    public void seedIfEmpty() {
-        if (users.count() == 0) for (Account a : ALL) {
-            UserEntity u = new UserEntity(); u.id = a.id(); u.name = a.name(); u.team = a.team(); u.role = a.role(); u.active = true; u.createdAt = Instant.now(); u.updatedAt = u.createdAt;
-            users.save(u);
-        }
+    public void ensureRoles() {
         for (String r : ROLES) if (!perms.existsById(r)) {
             RolePermEntity p = new RolePermEntity(); p.role = r; p.features = String.join(",", FEATURES.stream().filter(PDEF.get(r)::contains).toList()); perms.save(p);
         }
@@ -80,21 +51,21 @@ public class Accounts {
     }
 
     public void reload() {
-        cache.clear();
-        for (UserEntity u : users.findAll()) {
-            Account s = seedById.get(u.id);
-            cache.put(u.id, new Account(u.id, u.name, u.team, u.role, s == null ? List.of() : s.p(), s == null ? 0 : s.pr(), u.active));
+        Map<String, Account> next = new LinkedHashMap<>();
+        List<UserEntity> us = new ArrayList<>(users.findAll());
+        us.sort(Comparator.comparing((UserEntity u) -> u.sortNo == null ? Integer.MAX_VALUE : u.sortNo).thenComparing(u -> u.id));
+        for (UserEntity u : us) {
+            List<String> hab = u.seedHabits == null || u.seedHabits.isBlank() ? List.of() : List.of(u.seedHabits.split(","));
+            next.put(u.id, new Account(u.id, u.name, u.team, u.role, hab, u.seedRate == null ? 0 : u.seedRate, u.active));
         }
+        cache = next;
         permCache.clear();
         for (RolePermEntity p : perms.findAll()) permCache.put(p.role, p.features == null || p.features.isBlank() ? Set.of() : new LinkedHashSet<>(Arrays.asList(p.features.split(","))));
     }
 
-    /** 사번 순이 아니라 데모 계정 순서를 먼저, 새로 만든 사용자는 뒤에. */
+    /** 정렬 순번(sort_no) 순, 순번이 없는 새 사용자는 사번 순으로 뒤에. */
     public List<Account> all() {
-        List<Account> out = new ArrayList<>();
-        for (Account a : ALL) if (cache.containsKey(a.id())) out.add(cache.get(a.id()));
-        cache.values().stream().filter(a -> !seedById.containsKey(a.id())).sorted(Comparator.comparing(Account::id)).forEach(out::add);
-        return out;
+        return List.copyOf(cache.values());
     }
 
     public Optional<Account> byId(String id) { return Optional.ofNullable(id == null ? null : cache.get(id)); }
@@ -109,7 +80,7 @@ public class Accounts {
         var attrs = RequestContextHolder.getRequestAttributes();
         if (attrs instanceof ServletRequestAttributes s) id = s.getRequest().getHeader("X-User-Id");
         Account a = id == null ? null : cache.get(id);
-        if (a == null || !a.active()) a = cache.getOrDefault("A1021", ALL.get(0));
+        if (a == null || !a.active()) a = cache.getOrDefault("A1021", cache.values().stream().findFirst().orElseThrow(() -> ApiException.forbidden()));
         return a;
     }
 

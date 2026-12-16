@@ -21,7 +21,8 @@ cd backend
 ```
 
 브라우저에서 http://localhost:8080 을 엽니다. 빌드된 화면이 `backend/src/main/resources/static`에 들어 있어 Node 없이 바로 뜹니다.
-기본 DB는 파일형 H2(PostgreSQL 모드, `backend/data/`)이고, 첫 기동 때 지식 139건, 상담유형 135건, 채점된 과거 통화 308건을 자동으로 넣습니다.
+기본 DB는 PC 데모용 파일형 H2(PostgreSQL 모드, `backend/data/`)입니다. 운영·BMT는 PostgreSQL을 씁니다.
+스키마와 데모 데이터는 모두 Flyway SQL(`backend/src/main/resources/db/migration/`)로 들어갑니다: 계정 19명, 지식 139건, 상담유형 135개, 시연 시나리오 12개, 채점된 과거 통화 308건. 테이블 설명은 [docs/database.md](docs/database.md)에 있습니다.
 
 ### 2) 화면 개발 모드 (Node 20 이상)
 
@@ -42,6 +43,7 @@ docker compose up -d --build
 ```
 
 http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니다.
+예전 버전으로 만든 DB 볼륨이 있으면 `docker compose down -v`로 지우고 다시 올립니다 (예전 볼륨에는 Flyway 이력이 없습니다).
 
 ## 환경 변수
 

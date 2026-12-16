@@ -13,6 +13,11 @@ public class UserEntity {
     /** agent · lead · qa · admin */
     @Column(length = 10) public String role;
     public boolean active = true;
+    /** 시드 통화 생성용: 상담사의 취약 습관 코드(쉼표 구분)와 그 습관이 나올 확률. 운영 계정은 비워 둔다. */
+    @Column(length = 100) public String seedHabits;
+    public Double seedRate;
+    /** 목록 정렬 순번. */
+    public Integer sortNo;
     public Instant createdAt;
     public Instant updatedAt;
 }

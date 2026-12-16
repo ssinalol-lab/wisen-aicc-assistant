@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { Av, Chips, HeadActions } from '../../components/Ui'
 
-const TG: Record<string, string> = { kms: '지식', types: '상담유형', feedback: '추천 피드백', search: '검색 설정', qa: 'QA', rubric: '평가기준', coaching: '코칭', user: '사용자', role: '권한', call: '통화' }
+const TG: Record<string, string> = { kms: '지식', types: '상담유형', feedback: '추천 피드백', search: '검색 설정', qa: 'QA', rubric: '평가기준', coaching: '코칭', user: '사용자', role: '권한', call: '통화', scenario: '시나리오' }
 
 /** 통합 어드민 · 감사 로그: 누가 언제 무엇을 바꿨는지. */
 export default function Audit() {
@@ -12,7 +12,7 @@ export default function Audit() {
   const { data: users } = useQuery({ queryKey: ['admin-users'], queryFn: () => api<any[]>('/admin/users').catch(() => []) })
   const name = (id: string) => users?.find((u) => u.id === id)?.name || id
   const list = (rows || []).filter((r) => !q || (r.message + r.actor + name(r.actor)).includes(q))
-  const tc: Record<string, string> = { kms: 'p', types: 'p', feedback: 'p', search: 'p', qa: 'g', rubric: 'v', coaching: 'g', user: 'w', role: 'v', call: '' }
+  const tc: Record<string, string> = { kms: 'p', types: 'p', feedback: 'p', search: 'p', qa: 'g', rubric: 'v', coaching: 'g', user: 'w', role: 'v', call: '', scenario: 'p' }
   return (
     <>
       <HeadActions><input type="search" className="memo" placeholder="내용·사용자 검색" value={q} onChange={(e) => setQ(e.target.value)} /></HeadActions>

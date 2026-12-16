@@ -307,6 +307,20 @@ public class QaService {
         return () -> { h[0] += 0x6D2B79F5; int t = h[0]; t = (t ^ (t >>> 15)) * (t | 1); t ^= t + (t ^ (t >>> 7)) * (t | 61); return Integer.toUnsignedLong(t ^ (t >>> 14)) / 4294967296.0; };
     }
 
+    /** 시드 SQL 의 평가 통화 날짜를 오늘 기준 최근 영업일로 옮긴다 (데모를 언제 열어도 "최근 6영업일"이 되게). 옮긴 건수를 돌려준다. */
+    @org.springframework.transaction.annotation.Transactional
+    public int shiftSeedDates() {
+        List<CallEntity> seed = calls.findAll().stream().filter(c -> c.seed).toList();
+        List<String> have = seed.stream().map(c -> c.callDate).distinct().sorted().toList();
+        if (have.isEmpty()) return 0;
+        List<String> want = bizDays(have.size());
+        if (have.equals(want)) return 0;
+        Map<String, String> m = new HashMap<>(); for (int i = 0; i < have.size(); i++) m.put(have.get(i), want.get(i));
+        for (CallEntity c : seed) c.callDate = m.get(c.callDate);
+        calls.saveAll(seed);
+        return seed.size();
+    }
+
     static List<String> bizDays(int n) {
         List<String> out = new ArrayList<>(); LocalDate d = LocalDate.now(ZoneId.of("Asia/Seoul"));
         while (out.size() < n) { DayOfWeek w = d.getDayOfWeek(); if (w != DayOfWeek.SATURDAY && w != DayOfWeek.SUNDAY) out.add(0, d.toString()); d = d.minusDays(1); }
@@ -318,7 +332,7 @@ public class QaService {
     public int seedIfEmpty() {
         if (calls.countBySeedTrue() > 0) return 0;
         List<String> days = bizDays(6); List<Scenarios.Scenario> SC = scenarios.all(); List<String> opKeys = new ArrayList<>(Scenarios.OPN.keySet()); int n = 0;
-        for (Accounts.Account ag : Accounts.ALL) {
+        for (Accounts.Account ag : accounts.all()) {
             if (!"agent".equals(ag.role())) continue;
             for (int di = 0; di < days.size(); di++) {
                 String dy = days.get(di); int cnt = di == days.size() - 1 ? 2 : 4;

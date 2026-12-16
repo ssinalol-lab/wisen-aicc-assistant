@@ -27,25 +27,9 @@ public class KnowledgeService {
         this.kms = kms; this.types = types; this.settings = settings; this.feedback = feedback; this.engine = engine; this.audit = audit; this.json = json;
     }
 
-    /** 처음 기동 시 데모의 KMS 139건·상담유형 135개를 적재한다. */
+    /** 검색 설정 행이 없으면 만든다. KMS 139건·상담유형 135개는 db/migration 시드 SQL로 들어간다. */
     @Transactional
-    public void seedIfEmpty() throws Exception {
-        if (kms.count() > 0) return;
-        try (InputStream in = new ClassPathResource("seed/kms-types.json").getInputStream()) {
-            JsonNode root = json.readTree(in);
-            for (JsonNode t : root.get("T")) {
-                TypeEntity e = new TypeEntity(); e.code = t.get("c").asText(); e.large = t.get("l").asText(); e.middle = t.get("m").asText(); e.small = t.get("s").asText(); e.source = "원본";
-                types.save(e);
-            }
-            for (JsonNode d : root.get("K")) {
-                KmsEntity e = new KmsEntity(); e.n = d.get("n").asInt(); e.title = d.get("t").asText(); e.answer = d.get("a").asText(); e.path = d.get("p").asText();
-                e.code = d.get("c").asText(); e.channel = d.get("ch").asText(); e.conflict = d.path("x").asText(""); e.source = "원본"; e.updatedAt = Instant.now();
-                e.original = json.writeValueAsString(Map.of("t", e.title, "a", e.answer, "p", e.path, "c", e.code, "ch", e.channel, "x", e.conflict));
-                kms.save(e);
-            }
-        }
-        if (settings.count() == 0) settings.save(new SettingEntity());
-    }
+    public void ensureSetting() { if (settings.count() == 0) settings.save(new SettingEntity()); }
 
     public SettingEntity setting() { return settings.findById(1).orElseGet(() -> settings.save(new SettingEntity())); }
 
