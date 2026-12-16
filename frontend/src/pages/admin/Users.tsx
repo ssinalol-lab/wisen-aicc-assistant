@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Two } from '../../components/Split'
 import { api } from '../../lib/api'
 
 const ROLES: [string, string][] = [['agent', '상담사'], ['lead', '팀장'], ['qa', 'QA 담당자'], ['admin', '전체 관리자']]
@@ -20,7 +21,7 @@ export default function Users() {
     } catch (e: any) { setMsg(e.message) }
   }
   return (
-    <div className="page two">
+    <Two id="users" def={720}>
       <div className="card"><h2>사용자 <span className="r">{list.length} / {rows?.length ?? 0}명</span></h2>
         <div className="tb">
           <button className="pri" onClick={() => { setNew(true); setEdit({ ...blank }); setMsg('') }}>사용자 등록</button>
@@ -46,6 +47,6 @@ export default function Users() {
         </> : <p className="empty">사용자를 고르거나 새로 등록하세요. 운영에서는 SSO(IF-21) 사용자와 사번으로 맞춥니다.</p>}
         {msg && <p className="note">{msg}</p>}
       </div>
-    </div>
+    </Two>
   )
 }

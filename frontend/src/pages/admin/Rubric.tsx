@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Two } from '../../components/Split'
 import { api } from '../../lib/api'
 import type { Me } from '../../lib/types'
 
 const METHOD: Record<string, string> = { kw_all: '키워드 그룹 모두', kw_any: '키워드 하나 이상', kw_ban: '금지어 없음', order: '순서 (먼저 확인)', kms: 'KMS 근거 일치', cond: '조건 숫자 안내', pii: '개인정보 복창 없음', ipcc: 'IPCC 통계 (전사 외)' }
 const SCOPE: Record<string, string> = { all: '통화 전체', first: '앞부분', last: '끝부분' }
-const TH: [string, string][] = [['pass', '합격 기준'], ['review', '2차 검수 기준'], ['conf', 'AI 신뢰도 하한(%)'], ['S', 'S 등급'], ['A', 'A 등급'], ['B', 'B 등급'], ['C', 'C 등급']]
+const TH: [string, string, number, number, number][] = [['pass', '합격 점수', 50, 100, 1], ['review', '2차 검수 기준', 50, 100, 1], ['conf', 'AI 판단 신뢰도', 0, 100, 5], ['S', 'S 이상', 80, 100, 1], ['A', 'A 이상', 70, 100, 1], ['B', 'B 이상', 60, 100, 1], ['C', 'C 이상', 50, 100, 1]]
 
 /** 통합 어드민 · 평가기준(루브릭) 편집. 저장하면 새 판이 되고, 재채점은 따로 누른다. */
 export default function Rubric({ me }: { me: Me }) {
@@ -32,7 +33,7 @@ export default function Rubric({ me }: { me: Me }) {
   const addItem = () => { const id = 'item' + (r.items.length + 1); setR({ ...r, items: [...r.items, { id, a: '업무처리', n: '새 항목', w: 0, m: 'kw_any', s: 'all', k: 0, kw: '', tip: '', crit: false, on: true }] }); setSel(id) }
   const delItem = () => { setR({ ...r, items: r.items.filter((i: any) => i.id !== sel) }); setSel(null) }
   return (
-    <div className="page two">
+    <Two id="rubric" def={760}>
       <div className="card"><h2>{r.name} <span className="badge">{data.rubric.version}판 적용 중</span><span className="r">엔진 {data.engine === 'llm' ? `sLLM (${data.model})` : '규칙'}</span></h2>
         <div className="tw" style={{ maxHeight: 'none' }}><table className="lt"><thead><tr><th>사용</th><th>영역</th><th>항목</th><th>방식</th><th style={{ textAlign: 'right' }}>배점</th></tr></thead>
           <tbody>{r.items.map((i: any) => <tr key={i.id} data-click className={sel === i.id ? 'sel' : ''} onClick={() => setSel(i.id)}>
@@ -41,7 +42,8 @@ export default function Rubric({ me }: { me: Me }) {
             <tr><td colSpan={4}><b>사용 중 배점 합</b></td><td style={{ textAlign: 'right' }} className={sum === 100 ? 'g' : 'b'}><b>{sum}</b></td></tr></tbody></table></div>
         {can && <div className="row"><button onClick={addItem}>항목 추가</button></div>}
         <h2 style={{ marginTop: 14 }}>판정 기준</h2>
-        <div className="kpis">{TH.map(([k, n]) => <div key={k}><label className="mute" style={{ fontSize: 12.5 }}>{n}<input type="number" min={0} max={100} disabled={!can} value={r.th[k]} onChange={(e) => setR({ ...r, th: { ...r.th, [k]: +e.target.value } })} style={{ width: '100%', marginTop: 4 }} /></label></div>)}</div>
+        {TH.map(([k, n, lo, hi, st]) => <div className="fld2" key={k}><label htmlFor={'th-' + k}>{n}</label>
+          <input id={'th-' + k} type="range" min={lo} max={hi} step={st} disabled={!can} value={r.th[k]} onChange={(e) => setR({ ...r, th: { ...r.th, [k]: +e.target.value } })} /><b>{r.th[k]}</b></div>)}
         <p className="note">총점이 합격 기준 미만이면 불합격, 검수 기준 미만이거나 중대 항목이 감점되거나 AI 신뢰도가 하한보다 낮으면 2차 검수 대상이 됩니다.</p>
         {can && <>
           <input type="text" placeholder="변경 사유 (이력에 남습니다)" value={memo} onChange={(e) => setMemo(e.target.value)} style={{ width: '100%', marginTop: 10 }} />
@@ -70,6 +72,6 @@ export default function Rubric({ me }: { me: Me }) {
               <td>{can && !v.current && <button onClick={() => load(v.version)}>불러오기</button>}</td></tr>)}</tbody></table></div>
         </div>
       </div>
-    </div>
+    </Two>
   )
 }

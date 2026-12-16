@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Two } from '../components/Split'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 
@@ -22,7 +23,7 @@ export default function Coaching({ me, admin }: { me: Me; admin?: boolean }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['coachings'] })
   const act = async (kind: 'ack' | 'done', body: any) => { try { await api(`/coachings/${sel}:${kind}`, { method: 'POST', json: body }); setMsg(kind === 'ack' ? '확인했습니다' : '완료 처리했습니다'); refresh() } catch (e: any) { setMsg(e.message) } }
   return (
-    <div className="page two">
+    <Two id="coach" def={640}>
       <div className="card"><h2>{admin ? '코칭 관리' : '내 코칭'} <span className="r">{list?.length ?? 0}건</span></h2>
         <div className="tb">
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="상태"><option value="">전체 상태</option>{Object.entries(ST).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select>
@@ -40,7 +41,7 @@ export default function Coaching({ me, admin }: { me: Me; admin?: boolean }) {
           : cur ? <Detail c={cur} me={me} act={act} /> : <p className="empty">{admin ? '코칭을 고르거나 새로 등록하세요. 등록 화면에서 상담사별 취약 항목을 먼저 보여줍니다.' : '코칭을 고르면 내용과 근거 통화를 볼 수 있습니다.'}</p>}
         {msg && <p className="note">{msg}</p>}
       </div>
-    </div>
+    </Two>
   )
 }
 

@@ -22,3 +22,7 @@ header .area:hover{background:#fff2}
 #sub a{text-decoration:none}
 .dgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 @media(max-width:1000px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+/* 두 열 화면 + 경계 드래그 */
+.page.two.sp{column-gap:0;grid-template-columns:minmax(0,var(--sL,1fr)) 16px minmax(0,1fr)}
+.page.two.sp>.split{align-self:stretch;min-height:200px}
+@media(max-width:1000px){.page.two.sp{grid-template-columns:minmax(0,1fr);column-gap:14px}.page.two.sp>.split{display:none}}

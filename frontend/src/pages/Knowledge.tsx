@@ -1,3 +1,4 @@
+import { Two } from '../components/Split'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, currentUserId } from '../lib/api'
@@ -22,7 +23,7 @@ export default function Knowledge({ me }: { me: Me }) {
   }
   const act = async (path: string, method: string, done: string) => { try { await api(path, { method }); setMsg(done); setEdit(null); qc.invalidateQueries() } catch (e: any) { setMsg(e.message) } }
   return (
-    <div className="page two">
+    <Two id="kms" def={640}>
       <div className="card ck"><h2>상담지식(KMS) 관리 <span className="r">{rows.length} / {list?.length ?? 0}건</span></h2>
         <div className="tb"><ImportBox kind="kms" /><button onClick={() => setEdit({ title: '', answer: '', code: '', channel: '복지몰', conflict: '' })}>새 지식</button>
           <button onClick={async () => { const r = await fetch('/api/v1/kms:export', { headers: { 'X-User-Id': currentUserId() } }); const b = await r.blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'kms.csv'; a.click() }}>내보내기</button></div>
@@ -47,7 +48,7 @@ export default function Knowledge({ me }: { me: Me }) {
           <button onClick={() => setEdit(null)}>취소</button></div>}
         {msg && <p className="note">{msg}</p>}
       </div>
-    </div>
+    </Two>
   )
 }
 

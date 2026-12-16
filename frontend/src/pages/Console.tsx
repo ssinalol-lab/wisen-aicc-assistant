@@ -7,10 +7,12 @@ import { useCallStream } from '../lib/stomp'
 import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
+import { Splitter } from '../components/Split'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export default function Console({ me }: { me: Me }) {
+  const conRef = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [txOpen, setTxOpen] = useState(localStorage.getItem('wisen-tx') === '1')
@@ -47,7 +49,7 @@ export default function Console({ me }: { me: Me }) {
   })
 
   return (
-    <main id="con">
+    <main id="con" ref={conRef}>
       <section className="card callbar" id="cCall" aria-label="실시간 통화">
         <div className="cb1">
           <div className="cbL">
@@ -112,7 +114,7 @@ export default function Console({ me }: { me: Me }) {
         </div>
       </section>
 
-      <div className="split" role="separator" aria-orientation="vertical" />
+      <Splitter target={conRef} cssVar="--wL" side="l" def={360} min={220} max={520} storageKey="wisen-cols-conL" label="왼쪽 열 너비 조절" />
 
       <section className="col" id="colC">
         <div className="card grow">
@@ -134,9 +136,9 @@ export default function Console({ me }: { me: Me }) {
         </div>
       </section>
 
-      <div className="split" role="separator" aria-orientation="vertical" />
+      <Splitter target={conRef} cssVar="--wR" side="r" def={null} min={340} max={1100} storageKey="wisen-cols-conR" measure={colRRef} label="오른쪽 열 너비 조절" />
 
-      <section className="col" id="colR">
+      <section className="col" id="colR" ref={colRRef}>
         <div className="card grow">
           <h2>AI Summary <span className="r">{snap.summary ? `${ms(snap.summary.ms)} · ${snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}` : ''}</span></h2>
           <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">통화 종료 시 문의·처리·결과를 정형 포맷으로 요약합니다.</p>}</div>

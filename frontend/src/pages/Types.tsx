@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Two } from '../components/Split'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import ImportBox from '../components/ImportBox'
@@ -14,7 +15,7 @@ export default function Types({ me }: { me: Me }) {
   }
   const del = async () => { try { await api(`/consult-types/${edit.code}`, { method: 'DELETE' }); setMsg('삭제했습니다'); setEdit(null); qc.invalidateQueries() } catch (e: any) { setMsg(e.message) } }
   return (
-    <div className="page two">
+    <Two id="types" def={720}>
       <div className="card ct"><h2>상담유형 관리 <span className="r">{rows?.length ?? 0}개</span></h2>
         <div className="tb"><ImportBox kind="types" /><button onClick={() => { setNew(true); setEdit({ code: '', large: '', middle: '', small: '' }) }}>유형 추가</button>
           <input type="text" placeholder="코드·분류 검색" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -31,6 +32,6 @@ export default function Types({ me }: { me: Me }) {
         {edit && me.features.includes('km') && <div className="row"><button className="pri" onClick={save}>저장 후 재학습</button>{!isNew && <button onClick={del}>삭제</button>}<button onClick={() => setEdit(null)}>취소</button></div>}
         {msg && <p className="note">{msg}</p>}
       </div>
-    </div>
+    </Two>
   )
 }

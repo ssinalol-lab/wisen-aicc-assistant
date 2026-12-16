@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Two } from '../components/Split'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import { StatusBadge } from '../components/Badges'
@@ -12,7 +13,7 @@ export default function QaResults({ me }: { me: Me }) {
   const { data: rows } = useQuery({ queryKey: ['qa', me.id, agentId, status], queryFn: () => api<any[]>(`/qa/results?agentId=${agentId}&status=${status}`) })
   const title = me.features.includes('allqa') ? 'AI QA 결과' : me.role === 'lead' ? '팀 QA 결과' : '내 QA 결과'
   return (
-    <div className="page two">
+    <Two id="qa" def={640}>
       <div className="card"><h2>{title} <span className="r">{rows?.length ?? 0}건</span></h2>
         <div className="tb">
           <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="상태"><option value="">전체 상태</option><option value="review">2차 검수 대상</option><option value="appeal">이의제기</option><option value="auto">자동 확정</option><option value="confirmed">검수 완료</option></select>
@@ -23,7 +24,7 @@ export default function QaResults({ me }: { me: Me }) {
             <td>{r.date.slice(5)} {r.time}</td><td>{r.agentName}</td><td>{r.title}</td><td className="wt">{r.total} <span className={'gr ' + r.grade}>{r.grade}</span></td><td><StatusBadge s={r.status} /></td></tr>)}</tbody></table></div>
       </div>
       <div className="card">{id ? <Detail id={id} me={me} /> : <p className="empty">왼쪽에서 통화를 고르면 항목별 점수와 근거 발화를 보여줍니다.</p>}</div>
-    </div>
+    </Two>
   )
 }
 
