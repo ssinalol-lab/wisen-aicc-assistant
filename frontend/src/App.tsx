@@ -73,7 +73,7 @@ export default function App() {
       {group && group.tabs.length > 1 && (
         <nav id="sub" role="tablist">
           {group.tabs.map(([p, n]) => <NavLink key={p} to={p}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
-        </nav>}
+        </nav>
       )}
       {me && (
         <Routes>
