@@ -36,9 +36,9 @@
 | 2차 검수·이의제기 | 항목별 점수 조정·의견, 검수 확정, AI 판정으로 되돌리기, 본인 통화 이의제기, 이의 처리 완료 | rvF, 이의 박스 | `/review`, `/review:undo`, `/appeal` | ✓ API·브라우저 |
 | 다른 루브릭으로 채점 | 저장하지 않는 비교 채점 | alt 선택 | `/alt-score` | ✓ API |
 | LLM 채점(건별·일괄) | sLLM 가능 시 버튼 | 건별 버튼, sLLM 미연결 시 안내 | `/llm` | sLLM 연결 시 |
-| 코칭 현황 | 상담사별 집중 항목·평균·확인 시각, 오른쪽 오늘의 코칭·다시 생성 | `CoachStatus.tsx` (/coach) | `/coachings/acks`, qa rows | ✓ 브라우저 |
+| 코칭 현황 | 상담사별 집중 항목·평균·확인 시각, 오른쪽 오늘의 코칭·다시 생성. 팀장(팀 코칭)·QA·관리자만 | `CoachStatus.tsx` (/coach, 권한 coach) | `/coachings/acks`, qa rows | ✓ 브라우저 |
 | 평가기준(루브릭) | 루브릭 목록·새로 만들기·이름 변경·기본 지정·삭제, 적용 팀 체크, 버전 이력·불러오기, 평가 표준 설명, 채점 엔진, 판정 기준·등급 슬라이더, 항목 표·편집 창(방식별 안내), 항목 추가·기본값 복원·CSV 내보내기, 시험 채점(시나리오·응대 변형), 평가 프롬프트, 변경 이력 | `admin/Rubric.tsx` (품질 관리 탭과 어드민 양쪽) | `/rubrics*`, `/rubrics/test`, `/audit-logs?target=rubric` | ✓ 브라우저 (생성·팀 지정·항목 수정·버전 불러오기·삭제·프롬프트) |
-| 코칭 과제 | (React 추가 기능) 팀장·QA가 과제 등록, 상담사 확인·완료 | `Coaching.tsx` | `/coachings` | 유지 |
+| 코칭 과제 | (React 추가 기능) 팀장·QA가 과제 등록·지정·완료 처리. 통합 어드민에만 두고 상담사 화면에는 메뉴 없음 (상담사는 로그인 시 데일리 코칭 팝업과 내 QA 결과만) | `Coaching.tsx` (/admin/coaching, 권한 coach) | `/coachings` | ✓ 브라우저 |
 
 ## 4. 대시보드
 

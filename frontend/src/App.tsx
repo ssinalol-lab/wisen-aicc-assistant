@@ -25,7 +25,7 @@ type Menu = { n: string; feat?: string; tabs: [string, string, string?][] }
 const APP: Menu[] = [
   { n: '대시보드', tabs: [['/dash', '운영 대시보드']] },
   { n: '상담 지원', feat: 'console', tabs: [['/console', '상담 화면']] },
-  { n: '품질 관리', tabs: [['/qa', 'AI QA 결과'], ['/coach', '코칭 현황'], ['/coaching', '코칭 과제'], ['/rubric', '평가기준 (루브릭)', 'rubric']] },
+  { n: '품질 관리', tabs: [['/qa', 'AI QA 결과'], ['/coach', '코칭 현황', 'coach'], ['/rubric', '평가기준 (루브릭)', 'rubric']] },
 ]
 
 /** 통합 어드민 웹(운영·관리자 화면) */
@@ -71,8 +71,8 @@ export default function App() {
           <Route path="/console" element={<Console me={me} />} />
           <Route path="/qa" element={<QaResults me={me} />} />
           <Route path="/qa/:id" element={<QaResults me={me} />} />
-          <Route path="/coaching" element={<Coaching me={me} />} />
-          <Route path="/coach" element={<CoachStatus me={me} />} />
+          <Route path="/coaching" element={<Navigate to={can('coach') ? '/admin/coaching' : '/dash'} replace />} />
+          <Route path="/coach" element={can('coach') ? <CoachStatus me={me} /> : <Navigate to="/qa" replace />} />
           <Route path="/rubric" element={guard('rubric', <Rubric me={me} />)} />
           <Route path="/admin" element={home ? <Navigate to={home} replace /> : noAdmin} />
           <Route path="/admin/users" element={guard('users', <Users />)} />

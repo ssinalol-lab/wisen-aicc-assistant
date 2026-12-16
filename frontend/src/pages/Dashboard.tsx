@@ -75,7 +75,7 @@ function MainDash({ me, rows, stats, sets, acks, accounts, sys }: P) {
               return <tr key={a.id} data-click onClick={() => nav(`/qa?agentId=${a.id}`)}><td><b>{a.name}</b><div className="mute" style={{ fontSize: 12 }}>{a.team}</div></td><td className="wt">{x.length}</td><td className="wt">{avgOf(x) ?? '-'}</td><td className="wt">{avgOf(t) ?? '-'}</td><td className="wt">{passRate(x)}%</td>
                 <td className={'wt ' + (x.some((r) => r.status === 'review') ? 'w' : '')}>{x.filter((r) => r.status === 'review').length}</td><td style={{ fontSize: 13 }}>{c?.weak[0] ? short(c.weak[0].I.n) : <span className="g">없음</span>}</td>
                 <td>{ackOf(acks, a.id, rows) ? <b className="g">✓ 확인</b> : <span className="mute">미확인</span>}</td></tr> })}</tbody></table></div></div>
-          : <div className="card c8"><h2>오늘의 코칭 <span className="r"><button className="lnk" onClick={() => nav('/coaching')}>자세히 ›</button></span></h2>
+          : <div className="card c8"><h2>오늘의 코칭 <span className="r"><button className="lnk" onClick={() => setCoach(true)}>자세히 ›</button></span></h2>
             <CoachView agId={me.id} agName={me.name} rows={rows} rub={rubOfTeam(sets, me.team)} stamp={nowStr().slice(0, 10)} /></div>}
         {qa && <div className="card c4"><h2>지식 현황 <span className="r"><button className="lnk" onClick={() => nav('/admin/kms')}>지식 관리 ›</button></span></h2>
           <div className="kps k2"><Kpi v={k.docs ?? '-'} l="상담지식" /><Kpi v={k.types ?? '-'} l="상담유형" /><Kpi v={k.dup ?? 0} l="중복 의심" c={k.dup ? 'w' : ''} />
@@ -136,7 +136,7 @@ function LeadDash({ me, rows, stats, sets, acks, accounts }: P) {
   return (
     <main id="dash" className="page">
       <div className="dh"><div><h2 className="dt">{me.team} 팀 대시보드</h2><p className="mute" style={{ margin: '2px 0 0', fontSize: 13 }}>팀장 {me.name} · 팀원 {tAg.length}명 · {md(days[0])} ~ {md(today)} · KSQI 합격 {th.pass}점</p></div>
-        <div className="row" style={{ margin: 0 }}><button className="pri" onClick={() => nav('/qa')}>팀 QA 결과</button><button onClick={() => nav('/coaching')}>팀 코칭</button></div></div>
+        <div className="row" style={{ margin: 0 }}><button className="pri" onClick={() => nav('/qa')}>팀 QA 결과</button><button onClick={() => nav('/coach')}>팀 코칭</button></div></div>
       <div className="kps"><Kpi v={tAg.length} l="팀원" /><Kpi v={tt.length} l="오늘 평가 통화" /><Kpi v={avgOf(tr) ?? '-'} l="팀 평균 점수" sub={`센터 ${avgOf(stats) ?? '-'}`} />
         <Kpi v={passRate(tr) + '%'} l="KSQI 합격률" sub={`센터 ${passRate(stats)}%`} /><Kpi v={rv + ap} l="검수·이의 대기" c={rv + ap ? 'w' : ''} sub={`검수 ${rv} · 이의 ${ap}`} />
         <Kpi v={`${ackN}/${tAg.length}`} l="오늘 코칭 확인" c={ackN < tAg.length ? 'w' : 'g'} /></div>
@@ -149,7 +149,7 @@ function LeadDash({ me, rows, stats, sets, acks, accounts }: P) {
             return <tr key={a.id}><td><b>{a.name}</b><div className="mute" style={{ fontSize: 12 }}>{a.id}</div></td><td className="wt">{x.length}</td><td className="wt">{avgOf(x) ?? '-'}</td><td className="wt">{c?.avgT ?? '-'}</td>
               <td className={'wt ' + (d == null ? '' : d >= 0 ? 'g' : 'b')}>{d == null ? '-' : (d >= 0 ? '▲ +' : '▼ ') + d}</td><td className="wt">{passRate(x)}%</td><td className={'wt ' + (x.some((r) => r.status === 'review') ? 'w' : '')}>{x.filter((r) => r.status === 'review').length}</td>
               <td style={{ fontSize: 13 }}>{c?.weak[0] ? short(c.weak[0].I.n) : <span className="g">없음</span>}</td><td>{ackOf(acks, a.id, rows) ? <b className="g">✓ 확인</b> : <span className="w">미확인</span>}</td>
-              <td><button className="lnk" onClick={() => nav(`/coaching?agentId=${a.id}`)}>코칭 보기</button></td></tr> })}</tbody></table></div></div>
+              <td><button className="lnk" onClick={() => nav(`/coach?agentId=${a.id}`)}>코칭 보기</button></td></tr> })}</tbody></table></div></div>
         <div className="card c4"><h2>팀 미팅 주제 <span className="r">이행률 낮은 항목</span></h2>{its.map((x, i) => <div key={x.I.id} style={{ padding: '7px 0', borderTop: i ? '1px solid var(--line)' : 0 }}><b>{i + 1}. {x.I.n}</b> <span className="mute">이행률 {x.p}% · 감점 {x.m}건</span>
           <div className="say" style={{ marginTop: 4, fontSize: 13, background: 'var(--soft)', borderRadius: 8, padding: '6px 8px' }}>{x.I.tip}</div></div>)}</div>
         <div className="card c4"><h2>팀 상담유형 상위</h2><HBars rows={Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => ({ k, v }))} fmt={(v) => v + '건'} /></div>
