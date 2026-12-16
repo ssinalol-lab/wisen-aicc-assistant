@@ -47,18 +47,25 @@ export default function App() {
   const home = adminMenus[0]?.tabs[0][0]
 
   const switchUser = (id: string) => { localStorage.setItem(userKey, id); qc.clear(); nav(isAdmin ? '/admin' : '/dash') }
-  const guard = (feat: string, el: ReactElement) => (can(feat) ? el : <p className="page empty">이 화면을 볼 권한이 없습니다.</p>)
+  const ADMIN_FEATS = ADMIN.map((m) => m.feat)
+  const admins = (accounts || []).filter((a) => a.features.some((f) => ADMIN_FEATS.includes(f)))
+  const noAdmin = (
+    <div className="page"><div className="card"><h2>통합 어드민</h2>
+      <p>지금 계정({me?.name} · {me?.roleName})에는 관리 권한이 없습니다. 아래 계정으로 바꾸면 통합 어드민이 열립니다.</p>
+      <div className="row">{admins.map((a) => <button key={a.id} className={a.role === 'admin' ? 'pri' : ''} onClick={() => switchUser(a.id)}>{a.name} · {a.roleName} · {a.team}</button>)}</div>
+    </div></div>)
+  const guard = (feat: string, el: ReactElement) => (can(feat) ? el : noAdmin)
 
   return (
     <>
       <header className={isAdmin ? 'adm' : ''}>
         <h1>{isAdmin ? 'WiseN 통합 어드민' : 'WiseN AICC 상담 어시스턴트'}</h1>
-        <nav className="nav">
+        {menus.length > 0 && <nav className="nav">
           {menus.map((m) => (
             <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
           ))}
-        </nav>
-        {home && <button className="area" onClick={() => nav(isAdmin ? '/dash' : home)}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>}
+        </nav>}
+        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
         <select className="whoSel" aria-label="시연 계정" value={me?.id || ''} onChange={(e) => switchUser(e.target.value)}>
           {(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.roleName} · {a.team}</option>)}
         </select>
@@ -66,7 +73,7 @@ export default function App() {
       {group && group.tabs.length > 1 && (
         <nav id="sub" role="tablist">
           {group.tabs.map(([p, n]) => <NavLink key={p} to={p}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
-        </nav>
+        </nav>}
       )}
       {me && (
         <Routes>
@@ -76,7 +83,7 @@ export default function App() {
           <Route path="/qa" element={<QaResults me={me} />} />
           <Route path="/qa/:id" element={<QaResults me={me} />} />
           <Route path="/coaching" element={<Coaching me={me} />} />
-          <Route path="/admin" element={home ? <Navigate to={home} replace /> : <p className="page empty">통합 어드민을 쓸 권한이 없습니다.</p>} />
+          <Route path="/admin" element={home ? <Navigate to={home} replace /> : noAdmin} />
           <Route path="/admin/users" element={guard('users', <Users />)} />
           <Route path="/admin/roles" element={guard('users', <Roles />)} />
           <Route path="/admin/rubric" element={guard('rubric', <Rubric me={me} />)} />

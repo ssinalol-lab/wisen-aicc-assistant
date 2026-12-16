@@ -293,6 +293,6 @@ public class QaService {
         int n = scope.size();
         return Map.of("scope", "agent".equals(me.role()) ? "agent" : "lead".equals(me.role()) ? "team" : "center", "count", n,
                 "avg", n == 0 ? 0 : Math.round(10 * scope.stream().mapToDouble(e -> e.total).sum() / n) / 10.0,
-                "passRate", n == 0 ? 0 : Math.round(100.0 * pass / n), "review", review, "agents", agents, "items", items, "days", days, "types", topTypes);
+                "passRate", n == 0 ? 0 : Math.round(100.0 * pass / n), "review", review, "passLine", rubric.th().pass(), "agents", agents, "items", items, "days", days, "types", topTypes);
     }
 }
