@@ -6,7 +6,7 @@ import type { Snapshot } from '../lib/types'
 /** 녹취 파일 넣기: 파일 열기·끌어다 놓기·URL → 파형·재생 → 백엔드가 STT WebSocket 으로 실시간 송출 (IF-06). */
 type Clip = { name: string; dur: number; ch: number; rate: number; peaks: number[][]; blob?: Blob; url?: string; src?: string }
 
-const BARS = 160
+const BARS = 80
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /** WAV 머리글의 원래 샘플레이트 (decodeAudioData 는 브라우저 샘플레이트로 바꿔 버린다). */
@@ -102,47 +102,60 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     const c = cv.current; if (!c || !clip) return
     const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; c.width = W * dpr; c.height = H * dpr
     const g = c.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, W, H)
-    const rows = clip.peaks.length || 1, rh = H / rows, bw = W / BARS, p = clip.dur ? t / clip.dur : 0
-    const css = getComputedStyle(c), acc = css.getPropertyValue('--acc').trim() || '#e5484d', mute = css.getPropertyValue('--line').trim() || '#ddd', ag = css.getPropertyValue('--mute').trim() || '#888'
+    const bw = W / BARS, p = clip.dur ? t / clip.dur : 0, mid = H / 2
+    const css = getComputedStyle(c), acc = css.getPropertyValue('--acc').trim() || '#e5484d', line = css.getPropertyValue('--line').trim() || '#ddd', ag = css.getPropertyValue('--mute').trim() || '#888'
+    // 스테레오: 위쪽 = 첫 채널, 아래쪽 = 둘째 채널 (가운데 선 기준 대칭). 모노: 가운데 기준 위아래
+    const two = clip.peaks.length > 1
     clip.peaks.forEach((pk, r) => pk.forEach((v, i) => {
-      const h = Math.max(1.5, v * (rh - 4)), isAgent = clip.peaks.length > 1 && r === agentCh
-      g.fillStyle = i / BARS <= p ? (isAgent ? ag : acc) : mute
-      g.fillRect(i * bw + 0.5, r * rh + (rh - h) / 2, Math.max(1, bw - 1.5), h)
+      const h = Math.max(1, v * (two ? mid - 1 : H - 2)), isAgent = two && r === agentCh
+      g.fillStyle = i / BARS <= p ? (isAgent ? ag : acc) : line
+      const y = two ? (r === 0 ? mid - h : mid) : mid - h / 2
+      g.fillRect(i * bw + 0.5, y, Math.max(1, bw - 1), h)
     }))
-    if (!clip.peaks.length) { g.fillStyle = mute; g.fillRect(0, H / 2 - 1, W, 2); g.fillStyle = acc; g.fillRect(0, H / 2 - 1, W * p, 2) }
+    if (!clip.peaks.length) { g.fillStyle = line; g.fillRect(0, mid - 1, W, 2); g.fillStyle = acc; g.fillRect(0, mid - 1, W * p, 2) }
   }, [clip, t, agentCh])
 
   const seekable = !!clip?.url && !playing
-  const drop = (e: React.DragEvent) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) open(f) }
+  // 파일을 화면 어디로 끌어 와도 STT 줄 전체가 드롭존이 된다
+  useEffect(() => {
+    const has = (e: DragEvent) => Array.from(e.dataTransfer?.types || []).includes('Files')
+    const enter = (e: DragEvent) => { if (has(e) && !playing) setOver(true) }
+    const leave = (e: DragEvent) => { if (!e.relatedTarget) setOver(false) }
+    const end = (e: DragEvent) => { if (has(e)) { e.preventDefault(); setOver(false) } }
+    const over_ = (e: DragEvent) => { if (has(e)) e.preventDefault() }
+    window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave); window.addEventListener('drop', end); window.addEventListener('dragover', over_)
+    return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', end); window.removeEventListener('dragover', over_) }
+  }, [playing])
+  const drop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) open(f) }
+  const live = playing || streaming
 
   return (
-    <section className={'wrec' + (over ? ' over' : '')} aria-label="녹취 파일 넣기"
-      onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}>
-      <b className="ttl">녹취 파일</b>
+    <div className="rec" aria-label="녹취 파일">
       <input ref={fileIn} type="file" accept="audio/*,.wav,.mp3,.m4a" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = '' }} />
-      <button className="soft sm" onClick={() => fileIn.current?.click()} disabled={playing}>파일 열기</button>
-      <button className="lnk" onClick={() => setUrlOpen(!urlOpen)} disabled={playing}>URL</button>
-      {urlOpen && <form className="url" onSubmit={(e) => { e.preventDefault(); openUrl() }}><input type="url" placeholder="https://… 녹취 주소" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus /><button className="soft sm">받기</button></form>}
-      {!clip && !urlOpen && <span className="hint">WAV·MP3·M4A 파일을 여기로 끌어다 놓거나 [파일 열기]를 누르세요. 스테레오 녹취는 채널별로 상담사·고객을 나눕니다.</span>}
+      <button className="ib" onClick={() => fileIn.current?.click()} disabled={live} title="녹취 파일 열기 (WAV·MP3·M4A, 끌어다 놓아도 됩니다)" aria-label="녹취 파일 열기">
+        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 2.5a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0V5A2.5 2.5 0 0 0 10 2.5Zm-5 7.3a.75.75 0 0 1 1.5 0 3.5 3.5 0 0 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.94v1.76h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-1.76A5 5 0 0 1 5 9.8Z" fill="currentColor" /></svg>
+        {!clip && <span>녹취</span>}
+      </button>
+      <div className="urlw">
+        <button className="ib" onClick={() => setUrlOpen(!urlOpen)} disabled={live} title="녹취 주소(URL)로 받기" aria-label="녹취 URL" aria-expanded={urlOpen}>URL</button>
+        {urlOpen && <form className="pop" onSubmit={(e) => { e.preventDefault(); openUrl() }}><input type="url" placeholder="https://… 녹취 주소" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus /><button className="soft sm">받기</button></form>}
+      </div>
       {clip && <>
-        <span className="nm" title={clip.name}>{clip.name}<em>{clip.dur ? fmt(clip.dur) : '길이 미확인'}{clip.ch ? ` · ${clip.ch === 1 ? '모노' : '스테레오'}${clip.rate ? ` ${Math.round(clip.rate / 100) / 10}kHz` : ''}` : ' · 서버가 받음'}</em></span>
-        <div className="wv">
-          {clip.peaks.length > 1 && <span className="lab">{agentCh === 0 ? <>상담사<br />고객</> : <>고객<br />상담사</>}</span>}
-          <canvas ref={cv} onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; audio.current.currentTime = x; setT(x); audio.current.play() }}
-            title={seekable ? '눌러서 미리 듣기' : undefined} />
-          <span className="tm">{fmt(t)} / {clip.dur ? fmt(clip.dur) : '–'}</span>
-        </div>
-        {playing || streaming
-          ? <button className="bad sm" onClick={stop}>정지</button>
-          : <button className="pri sm" onClick={start} disabled={!!busy}>STT 송출 시작</button>}
-        <select value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="송출 속도" disabled={playing}>{[1, 1.5, 2, 4].map((v) => <option key={v} value={v}>{v}배속</option>)}</select>
-        {clip.url && <button className="lnk" onClick={() => setMuted(!muted)} aria-pressed={!muted}>{muted ? '소리 켜기' : '소리 끄기'}</button>}
+        <span className="nm" title={`${clip.name} · ${clip.dur ? fmt(clip.dur) : '길이 미확인'}${clip.ch ? ` · ${clip.ch === 1 ? '모노' : '스테레오'}${clip.rate ? ` ${Math.round(clip.rate / 100) / 10}kHz` : ''}` : ''}`}>{clip.name}</span>
+        <canvas ref={cv} className="mw" onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; audio.current.currentTime = x; setT(x); audio.current.play() }}
+          title={clip.peaks.length > 1 ? `위: ${agentCh === 0 ? '상담사' : '고객'} · 아래: ${agentCh === 0 ? '고객' : '상담사'}${seekable ? ' · 눌러서 미리 듣기' : ''}` : seekable ? '눌러서 미리 듣기' : undefined} />
+        <span className="tm">{fmt(t)}/{clip.dur ? fmt(clip.dur) : '–'}</span>
+        {live
+          ? <button className="ib bad" onClick={stop} title="송출 정지" aria-label="송출 정지"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor" /></svg></button>
+          : <button className="ib pri" onClick={start} disabled={!!busy} title="STT 송출 시작 (새 통화로 시작)" aria-label="STT 송출 시작"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path d="M6 3.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 6 3.8Z" fill="currentColor" /></svg></button>}
+        <select className="sp" value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="송출 속도" disabled={live}>{[1, 1.5, 2, 4].map((v) => <option key={v} value={v}>{v}x</option>)}</select>
+        {clip.url && <button className="ib" onClick={() => setMuted(!muted)} aria-pressed={!muted} title={muted ? '소리 켜기' : '소리 끄기'} aria-label={muted ? '소리 켜기' : '소리 끄기'}>
+          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" />{muted ? <path d="m13 7.5 4 5m0-5-4 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> : <path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />}</svg></button>}
       </>}
       {busy && <span className="badge p">{busy}</span>}
-      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : `전사 완료 · 확정 ${rec.finals ?? 0}건`}</span>}
-      <span className="mute src">{sim ? '내장 STT 시뮬레이터 (선택한 시나리오 대본을 음성 구간에 맞춰 돌려줌)' : eng?.stt ? 'WiseN STT 서버' : ''}</span>
-      {over && <div className="drop">여기에 놓으면 녹취를 엽니다</div>}
-      {clip?.url && <audio ref={audio} src={clip.url} preload="auto" onEnded={() => { /* 송출 완료는 서버 이벤트로 */ }} />}
-    </section>
+      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : 'WiseN STT 서버'}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : `확정 ${rec.finals ?? 0}건`}</span>}
+      {over && <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>여기에 놓으면 녹취를 엽니다 · WAV·MP3·M4A{sim ? ' · 내장 STT 시뮬레이터로 전사' : ''}</div>}
+      {clip?.url && <audio ref={audio} src={clip.url} preload="auto" />}
+    </div>
   )
 }

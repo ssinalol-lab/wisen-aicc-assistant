@@ -13,7 +13,7 @@ import { RecordingBar } from '../components/Recording'
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export default function Console({ me }: { me: Me }) {
-  const conRef = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null), sumRef = useRef<HTMLDivElement>(null)
+  const conRef = useRef<HTMLElement>(null), txRef = useRef<HTMLDivElement>(null), chatH = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null), sumRef = useRef<HTMLDivElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2)
@@ -21,6 +21,7 @@ export default function Console({ me }: { me: Me }) {
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [txOpen, setTxOpen] = useState(false)
   const nav = useNavigate()
   useCallStream(snap?.callId)
+  useEffect(() => { (chatH as { current: HTMLElement | null }).current = txRef.current?.querySelector('.chat') || null })
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2400) }
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
@@ -82,16 +83,17 @@ export default function Console({ me }: { me: Me }) {
       </section>
 
       <section className="wtick" aria-label="STT 전사">
-        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연에서는 시나리오 재생 또는 아래 녹취 파일 넣기로 대신합니다.</span>}</div>
-        <span className="mute src">STT: {snap.source}</span>
+        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연은 시나리오 재생 또는 오른쪽 녹취 파일로 대신합니다.</span>}</div>
+        <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
+        <span className="mute src" title={'STT 입력원: ' + snap.source}>{snap.source}</span>
         <button className="soft sm" aria-expanded={txOpen} aria-controls="wtxD" onClick={() => setTxOpen(!txOpen)}>{txOpen ? 'STT 전사 닫기' : 'STT 전사 열기'} <b>{snap.segments.length}줄</b></button>
       </section>
-      <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
       {txOpen && <section className="wtxD" id="wtxD">
-        <div className="card"><h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
+        <div className="card" ref={txRef}><h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
           <TranscriptView snap={snap} partial={partial} /></div>
         <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />
       </section>}
+      {txOpen && <HSplitter target={conRef} cssVar="--txH" measure={chatH} def={null} min={90} max={() => Math.round(window.innerHeight * 0.6)} storageKey="wisen-txH" label="STT 전사 창 높이 조절" />}
 
       <div className="wcols">
         <section className="wcol" id="wL">
