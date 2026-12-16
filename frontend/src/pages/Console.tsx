@@ -7,12 +7,12 @@ import { useCallStream } from '../lib/stomp'
 import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
-import { Splitter } from '../components/Split'
+import { HSplitter, Splitter } from '../components/Split'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export default function Console({ me }: { me: Me }) {
-  const conRef = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null)
+  const conRef = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null), sumRef = useRef<HTMLDivElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2)
@@ -148,11 +148,12 @@ export default function Console({ me }: { me: Me }) {
         <Splitter target={conRef} cssVar="--wR" side="r" def={480} min={340} max={900} storageKey="wisen-cols-conR3" measure={colRRef} label="오른쪽 열 너비 조절" />
 
         <section className="wcol" id="wR" ref={colRRef}>
-          <div className={'card sumc' + (snap.summary ? ' grow' : '')}>
-            <h2 className="ai">AI Summary <span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}</> : live ? <span className="badge w dot">통화 중</span> : ''}</span></h2>
+          <div className="card sumc" ref={sumRef}>
+            <h2 className="ai">AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}</> : live ? <span className="badge w dot">통화 중</span> : ''}</span></h2>
             <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">통화 종료 시 문의·처리·결과를 정형 포맷으로 요약합니다.</p>}</div>
           </div>
-          <div className="card grow">
+          <HSplitter target={colRRef} cssVar="--sumH" measure={sumRef} def={null} min={160} max={() => (colRRef.current?.clientHeight || 900) - 120} storageKey="wisen-sumH" label="AI Summary 높이 조절" />
+          <div className="card grow qac">
             <h2 className="c-ok">AI QA · 필수 점검 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '루브릭 실시간'}</span></h2>
             <div className="scroll"><QaNow snap={snap} /></div>
           </div>

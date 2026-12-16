@@ -46,3 +46,17 @@ header.top .whoB small{opacity:.7}
 .wbar button,.wbar .info dd,.wbar .info dt{white-space:nowrap}
 .wbar{gap:14px}
 @media(max-width:1800px){.wbar .info>div:nth-child(n+3){display:none}.wbar .scn select{max-width:180px}}
+/* 상담지원 오른쪽 열: AI Summary 높이 조절 (기본 열 높이의 64%, 경계 드래그·더블클릭 초기화) */
+#wR{gap:0}
+#wR>.sumc{flex:0 0 var(--sumH,64%);min-height:160px;display:flex;flex-direction:column}
+#wR>.sumc>.scroll{flex:1;min-height:0;overflow:auto}
+#wR>.qac{min-height:100px}
+#wR .sum textarea{field-sizing:content;min-height:64px;resize:vertical}
+.sumx{margin-left:6px;font-size:12px}
+.hsplit{flex:0 0 12px;cursor:row-resize;touch-action:none;position:relative;display:flex;align-items:center;justify-content:center}
+.hsplit::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:transparent;transition:background .12s}
+.hsplit::after{content:"";width:30px;height:6px;border-radius:6px;background:#fff radial-gradient(circle,#98a2b3 1.4px,transparent 1.6px) center/8px 6px repeat-x;border:1px solid var(--line)}
+.hsplit:hover::before,.hsplit.drag::before{background:#9db1ff}
+.hsplit:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
+@media(max-width:1099px){.hsplit{display:none}#wR>.sumc{flex:0 0 auto}}

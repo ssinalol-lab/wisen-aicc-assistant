@@ -49,3 +49,38 @@ export function Two({ id, def = 640, min = 320, max = 1200, children }: { id: st
     </div>
   )
 }
+
+/**
+ * 위아래 경계 드래그: 위 카드의 높이(px)를 CSS 변수로 바꾸고 localStorage 에 기억한다.
+ * 더블클릭하면 기본값(def=null 이면 CSS 기본), 키보드 ↑/↓ 로 20px씩.
+ */
+export function HSplitter({ target, cssVar, measure, def, min, max, storageKey, label }: {
+  target: RefObject<HTMLElement | null>; cssVar: string; measure: RefObject<HTMLElement | null>; def: number | null; min: number; max: () => number
+  storageKey: string; label: string
+}) {
+  const h = useRef<number | null>(def)
+  const apply = () => {
+    if (h.current == null) target.current?.style.removeProperty(cssVar); else target.current?.style.setProperty(cssVar, h.current + 'px')
+    try { localStorage.setItem(storageKey, JSON.stringify(h.current)) } catch { /* 저장 공간 없음 */ }
+  }
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(storageKey) || 'null'); if (typeof v === 'number') h.current = v } catch { /* 무시 */ }
+    apply()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = () => h.current ?? Math.round(measure.current?.getBoundingClientRect().height || 400)
+  const clamp = (v: number) => Math.min(max(), Math.max(min, v))
+  const down = (e: React.PointerEvent<HTMLDivElement>) => {
+    const sp = e.currentTarget; sp.setPointerCapture(e.pointerId); sp.classList.add('drag'); document.body.classList.add('rs', 'rsv')
+    const y0 = e.clientY, h0 = cur()
+    const mv = (ev: PointerEvent) => { h.current = clamp(h0 + ev.clientY - y0); apply() }
+    const up = () => { sp.classList.remove('drag'); document.body.classList.remove('rs', 'rsv'); sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up) }
+    sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up)
+  }
+  const key = (e: React.KeyboardEvent) => {
+    const d = e.key === 'ArrowUp' ? -20 : e.key === 'ArrowDown' ? 20 : 0
+    if (!d) return
+    e.preventDefault(); h.current = clamp(cur() + d); apply()
+  }
+  return <div className="hsplit" role="separator" aria-orientation="horizontal" aria-label={label} tabIndex={0}
+    title="드래그해서 높이 조절 · 더블클릭 시 기본값" onPointerDown={down} onDoubleClick={() => { h.current = def; apply() }} onKeyDown={key} />
+}
