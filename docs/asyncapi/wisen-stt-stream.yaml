@@ -11,6 +11,11 @@ servers:
     host: 'stt-host:port'
     pathname: '/설정값 (wisen.engine.stt.ws-url)'
     protocol: wss
+  simulator:
+    host: '127.0.0.1:8080'
+    pathname: '/stt-sim/stream'
+    protocol: ws
+    description: 'WiseN 내장 STT 시뮬레이터 (STT 서버 미설정 시). 같은 프로토콜, 음성 인식 없이 시나리오 문장을 돌려줌. 모노면 transcripts[].speaker 추가'
 channels:
   stream:
     address: '{ws-url}'
@@ -45,7 +50,7 @@ components:
           division: { type: string, description: '센터명 (wisen.engine.stt.division)' }
           tag1: { type: string, description: 'WiseN: 상담사 사번' }
           tag2: { type: string, description: 'WiseN: 시나리오 ID' }
-          tag3: { type: string, description: 'WiseN: bmt-recording' }
+          tag3: { type: string, description: 'WiseN: bmt-recording (모노 녹취면 bmt-recording;mono)' }
     CallStartAck:
       contentType: application/json
       summary: result=true 면 음성 수신 준비 완료. control-timeout-ms(3초) 안에 오지 않으면 실패로 본다

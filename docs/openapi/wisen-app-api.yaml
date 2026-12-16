@@ -1,45 +1,95 @@
 openapi: 3.1.0
 info:
-  title: WiseN AICC 상담 어시스턴트 API
-  description: "응용 API(화면 ↔ 백엔드)와 AI 엔진 계약. 시연 계정은 X-User-Id 헤더로 고른다 (운영: SSO 토큰)."
-  version: 0.2.0
+  title: WiseN AICC 어시스턴트 응용 API
+  version: 1.0.0-bmt
+  description: '화면(응용 앱·통합 어드민) ↔ WiseN 백엔드 REST API. 실시간 이벤트는 STOMP /ws → /topic/call/{callId}. 인증: 시연은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Authorization: Bearer). 오류 본문 {code, message, traceId}. 사람이 읽는 명세는 docs/api-reference.md.'
 servers:
 - url: http://localhost:8080
-  description: Generated server url
+  description: PC 데모
 paths:
   /api/v1/search/settings:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 검색·학습 설정 (키워드↔의미 비율, 추천 개수, 최소 적합도, 동의어, 업무용어)
+      description: '권한: 로그인'
       operationId: settings
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SettingEntity"
+                $ref: '#/components/schemas/SettingEntity'
+              example:
+                alpha: 0.5
+                id: 1
+                minScore: 0.12
+                synonyms: ''
+                terms: ''
+                topk: 3
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     put:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 검색·학습 설정 저장
+      description: '권한: km'
       operationId: saveSettings
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SettingsInput"
+              $ref: '#/components/schemas/SettingsInput'
+            example:
+              alpha: 0.5
+              topk: 3
+              minScore: 0.12
+              synonyms: ''
+              terms: ''
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/SettingEntity"
+                $ref: '#/components/schemas/SettingEntity'
+              example:
+                alpha: 0.5
+                id: 1
+                minScore: 0.12
+                synonyms: ''
+                terms: ''
+                topk: 3
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}:
     put:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 루브릭 저장 (새 버전, 재채점)
+      description: '권한: rubric'
       operationId: save
       parameters:
       - name: id
@@ -51,19 +101,136 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RubricInput"
+              $ref: '#/components/schemas/RubricInput'
+            example:
+              rubric:
+                id: default
+                name: 예시 루브릭
+                std: KSQI
+                version: 1
+                items:
+                - id: ivr
+                  a: 수신여건
+                  n: 연결 대기·IVR 안내
+                  w: 0
+                  m: ipcc
+                  s: all
+                  k: 0
+                  kw: ''
+                  tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                  crit: false
+                  'on': false
+                - … 외 8건
+                th:
+                  pass: 91.0
+                  review: 85.0
+                  conf: 60
+                  S: 95.0
+                  A: 91.0
+                  B: 85.0
+                  C: 75.0
+              memo: 판정 기준 조정
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                - id: rsmxqk2vpt
+                  name: 예시 루브릭
+                  desc: 이름·설명 변경 예시
+                  teams: []
+                  isDefault: false
+                  version: 2
+                  rubric:
+                    id: rsmxqk2vpt
+                    name: 예시 루브릭
+                    std: KSQI
+                    version: 2
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+                rescored: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     delete:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 루브릭 삭제 (기본 루브릭은 불가)
+      description: '권한: rubric'
       operationId: delete
       parameters:
       - name: id
@@ -72,17 +239,83 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}/teams:
     put:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 적용 팀 지정 (바뀐 팀 재채점)
+      description: '권한: rubric'
       operationId: teams
       parameters:
       - name: id
@@ -94,20 +327,110 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TeamsInput"
+              $ref: '#/components/schemas/TeamsInput'
+            example:
+              teams: []
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                - id: rsmxqk2vpt
+                  name: 예시 루브릭
+                  desc: 이름·설명 변경 예시
+                  teams: []
+                  isDefault: false
+                  version: 1
+                  rubric:
+                    id: default
+                    name: 예시 루브릭
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}/meta:
     put:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 루브릭 이름·설명 변경
+      description: '권한: rubric'
       operationId: rename
       parameters:
       - name: id
@@ -119,42 +442,172 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SetInput"
+              $ref: '#/components/schemas/SetInput'
+            example:
+              name: 예시 루브릭
+              desc: 이름·설명 변경 예시
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                - id: rsmxqk2vpt
+                  name: 예시 루브릭
+                  desc: 이름·설명 변경 예시
+                  teams: []
+                  isDefault: false
+                  version: 1
+                  rubric:
+                    id: default
+                    name: 예시 루브릭
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/kms/{n}:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 한 건
+      description: '권한: 로그인'
       operationId: kms
       parameters:
-      - name: "n"
+      - name: n
         in: path
         required: true
         schema:
           type: integer
           format: int32
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                n: 10
+                title: '[복지SHOP] 출고지연보상 신청 방법 문의'
+                answer: '주문완료일 + 영업일 2일 이후에도 출고가 지연될 경우 14일 이내 보상 신청이 가능합니다. : PC/MO(모바일)
+
+                  - 경로 : 복지몰 > 주문내역조회 > 보상신청/조회 > 출고지연 보상신청
+
+
+                  [답변가이드]
+
+                  1. 신…'
+                path: 혜택/보상 > 보상 > 배송지연보상
+                code: CT1700401
+                channel: 복지몰
+                conflict: 15번 문서와 출고지연 기준이 다름(2영업일 vs 3영업일)
+                date: ''
+                dup:
+                - 18
+                source: 원본
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     put:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 수정
+      description: '권한: km'
       operationId: updateKms
       parameters:
-      - name: "n"
+      - name: n
         in: path
         required: true
         schema:
@@ -164,34 +617,91 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/KmsInput"
+              $ref: '#/components/schemas/KmsInput'
+            example:
+              title: '[예시] 문서 수정 시험'
+              answer: 수정한 답변입니다.
+              code: CT1300401
+              channel: 복지몰
+              conflict: ''
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                n: 140
+                title: '[예시] 문서 수정 시험'
+                answer: 수정한 답변입니다.
+                path: 취소/환불 > 환불 > 환불문의
+                code: CT1300401
+                channel: 복지몰
+                conflict: ''
+                date: ''
+                dup: []
+                source: 신규
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     delete:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 삭제
+      description: '권한: km'
       operationId: deleteKms
       parameters:
-      - name: "n"
+      - name: n
         in: path
         required: true
         schema:
           type: integer
           format: int32
       responses:
-        "200":
+        '200':
           description: OK
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/consult-types/{code}:
     put:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 상담유형 수정
+      description: '권한: km'
       operationId: updateType
       parameters:
       - name: code
@@ -203,18 +713,47 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TypeInput"
+              $ref: '#/components/schemas/TypeInput'
+            example:
+              large: 예시
+              middle: 예시
+              small: 예시 유형 (수정)
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/TypeCode"
+                $ref: '#/components/schemas/TypeCode'
+              example:
+                c: CT9999901
+                l: 예시
+                m: 예시
+                s: 예시 유형 (수정)
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     delete:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 상담유형 삭제
+      description: '권한: km'
       operationId: deleteType
       parameters:
       - name: code
@@ -223,12 +762,32 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/summary:
     put:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: AI Summary 확정 (상담사 수정본)
+      description: '권한: console'
       operationId: summary
       parameters:
       - name: id
@@ -240,20 +799,63 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SummaryInput"
+              $ref: '#/components/schemas/SummaryInput'
+            example:
+              inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
+              action: 본인 확인 후 비밀번호 초기화 안내
+              result: 고객이 재설정 후 로그인 확인
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                callId: C20261217-B993D9
+                consultType:
+                  small: ID/PW문의
+                  middle: 사이트 로그인
+                  code: CT2000203
+                  large: 시스템문의
+                summary:
+                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
+                  action: 본인 확인 후 비밀번호 초기화 안내
+                  result: 고객이 재설정 후 로그인 확인
+                keywords:
+                - 로그인
+                - … 외 3건
+                recommendedKms:
+                - 54
+                - … 외 2건
+                agentEdited: true
+                maskedCount: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/users/{id}:
     put:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 사용자 수정 (이름·팀·역할·사용 여부)
+      description: '권한: users'
       operationId: update
       parameters:
       - name: id
@@ -265,20 +867,54 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UserInput"
+              $ref: '#/components/schemas/UserInput'
+            example:
+              name: 김하늘
+              team: 복지몰 1팀
+              role: agent
+              active: true
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021
+                name: 김하늘
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/scenarios/{id}:
     get:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 시연 시나리오 한 건 (대본 줄)
+      description: '권한: km'
       operationId: get
       parameters:
       - name: id
@@ -287,16 +923,43 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: S01
+                title: 모바일 앱 로그인 실패
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 10건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     put:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 시연 시나리오 수정
+      description: '권한: km'
       operationId: update_1
       parameters:
       - name: id
@@ -308,19 +971,53 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/In"
+              $ref: '#/components/schemas/In'
+            example:
+              title: 예시 시나리오 (수정)
+              text: '상담사: 감사합니다. 이지웰 고객센터입니다.
+
+                고객: 포인트 사용 기간이 궁금해요.
+
+                상담사: 확인해 드리겠습니다.'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: S90
+                title: 예시 시나리오 (수정)
+                lines:
+                - t: 감사합니다. 이지웰 고객센터입니다.
+                  r: a
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     delete:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 시연 시나리오 삭제
+      description: '권한: km'
       operationId: delete_1
       parameters:
       - name: id
@@ -329,17 +1026,39 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles/{role}:
     put:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 역할의 기능 권한 저장
+      description: '권한: users'
       operationId: saveRole
       parameters:
       - name: role
@@ -351,63 +1070,260 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RoleInput"
+              $ref: '#/components/schemas/RoleInput'
+            example:
+              features:
+              - console
+              - coach
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                role: lead
+                features:
+                - console
+                - coach
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/search/index:rebuild:
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 다시 학습 (재색인)
+      description: '권한: km'
       operationId: rebuild
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Stats"
+                $ref: '#/components/schemas/Stats'
+              example:
+                docs: 139
+                chunks: 354
+                vocab: 3578
+                dims: 4096
+                used: 3227
+                builtAtMillis: 1797451274395
+                buildMs: 100
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 루브릭 세트 목록과 적용 팀
+      description: '권한: 로그인'
       operationId: sets
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 새 루브릭 (현재 기준 복사)
+      description: '권한: rubric'
       operationId: create
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SetInput"
+              $ref: '#/components/schemas/SetInput'
+            example:
+              name: 예시 루브릭
+              desc: API 명세 예시
+              copyFrom: ksqi
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                def: ksqi
+                methods:
+                - cond
+                - … 외 7건
+                engine: llm
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                list:
+                - id: ksqi
+                  name: KSQI 기본안
+                  desc: 전 팀 공통 기본 기준
+                  teams: []
+                  isDefault: true
+                  version: 1
+                  rubric:
+                    id: default
+                    name: KSQI 기본안
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                - id: rsmxqk2vpt
+                  name: 예시 루브릭
+                  desc: API 명세 예시
+                  teams: []
+                  isDefault: false
+                  version: 1
+                  rubric:
+                    id: default
+                    name: 예시 루브릭
+                    std: KSQI
+                    version: 1
+                    items:
+                    - '{…}'
+                    - … 외 8건
+                    th:
+                      pass: 91.0
+                      review: 85.0
+                      conf: 60
+                      S: 95.0
+                      A: 91.0
+                      B: 85.0
+                      C: 75.0
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
+                model: ''
+                teams:
+                - 복지몰 1팀
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}/default:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 기본 루브릭 지정
+      description: '권한: rubric'
       operationId: makeDefault
       parameters:
       - name: id
@@ -416,49 +1332,165 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/test:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 시험 채점 (시나리오·응대 변형) 과 평가 프롬프트
+      description: '권한: rubric'
       operationId: test
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TestInput"
+              $ref: '#/components/schemas/TestInput'
+            example:
+              rubric:
+                id: default
+                name: 기본 루브릭 (KSQI)
+                std: KSQI
+                version: 1
+                items:
+                - id: ivr
+                  a: 수신여건
+                  n: 연결 대기·IVR 안내
+                  w: 0
+                  m: ipcc
+                  s: all
+                  k: 0
+                  kw: ''
+                  tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                  crit: false
+                  'on': false
+                - … 외 8건
+                th:
+                  pass: 91.0
+                  review: 85.0
+                  conf: 60
+                  S: 95.0
+                  A: 91.0
+                  B: 85.0
+                  C: 75.0
+              scenarioId: S01
+              variants:
+              - noVerify
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                prompt: '당신은 현대이지웰 복지몰 고객센터의 통화 품질(QA) 평가자입니다. 아래 [평가기준]만 근거로 상담사 응대를 항목별로 채점하세요.
+
+
+                  [평가기준]
+
+                  - id=greet | 영역: 맞이인사 | 항목: 첫인사 (인사·소속·…'
+                result:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 90.0
+                  conf: 92
+                  notes: []
+                  reasons:
+                  - '중대 항목 감점: 본인 확인'
+                  status: review
+                  doc: 54
+                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                  code: CT2000203
+                  type: ID/PW문의
+                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  grade: B
+                  pass: false
+                  engine: rule
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/rescore:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 전체 재채점
+      description: '권한: rubric'
       operationId: rescore
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                rescored: 319
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}/review:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 2차 검수 확정·항목 점수 조정
+      description: '권한: review'
       operationId: review
       parameters:
       - name: id
@@ -470,20 +1502,159 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ReviewInput"
+              $ref: '#/components/schemas/ReviewInput'
+            example:
+              adjust:
+                empathy: 10
+              memo: 공감 표현 확인, 만점 조정
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: confirmed
+                seed: true
+                live: false
+                pass: true
+                type: 포인트문의
+                code: CT1800201
+                path: 제도 › 포인트 › 포인트문의
+                doc: 138
+                docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                eng: rule
+                conf: 92
+                aiStatus: auto
+                items:
+                - id: greet
+                  n: 첫인사 (인사·소속·이름)
+                  a: 맞이인사
+                  w: 10
+                  sc: 10.0
+                  crit: false
+                  why: 모두 이행
+                  ev:
+                  - 0
+                  - … 외 2건
+                - … 외 7건
+                rubricId: ksqi
+                rubricVersion: 1
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 7건
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                ai:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                summary: null
+                rv:
+                  ap:
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
+                    at: 2026-12-17 05:00
+                    by: A1021
+                    byName: 김하늘
+                  cm: 공감 표현 확인, 만점 조정
+                  ok:
+                    at: 2026-12-17 05:01
+                    by: M0101
+                    byName: 한지수
+                  apDone:
+                    at: 2026-12-17 05:01
+                    by: M0101
+                    cm: 공감 표현 확인, 만점 조정
+                    byName: 한지수
+                …: 외 3개 필드
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}/review:undo:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: AI 판정으로 되돌리기
+      description: '권한: review'
       operationId: undo
       parameters:
       - name: id
@@ -492,17 +1663,147 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: auto
+                seed: true
+                live: false
+                pass: true
+                type: 포인트문의
+                code: CT1800201
+                path: 제도 › 포인트 › 포인트문의
+                doc: 138
+                docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                eng: rule
+                conf: 92
+                aiStatus: auto
+                items:
+                - id: greet
+                  n: 첫인사 (인사·소속·이름)
+                  a: 맞이인사
+                  w: 10
+                  sc: 10.0
+                  crit: false
+                  why: 모두 이행
+                  ev:
+                  - 0
+                  - … 외 2건
+                - … 외 7건
+                rubricId: ksqi
+                rubricVersion: 1
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 7건
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                ai:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                summary: null
+                rv:
+                  ap:
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
+                    at: 2026-12-17 05:00
+                    by: A1021
+                    byName: 김하늘
+                  apDone:
+                    at: 2026-12-17 05:01
+                    by: M0101
+                    cm: 공감 표현 확인, 만점 조정
+                    byName: 한지수
+                …: 외 3개 필드
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}/llm:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: AI 재채점 (AI 엔진 /qa/score 또는 sLLM)
+      description: '권한: allqa'
       operationId: llmOne
       parameters:
       - name: id
@@ -511,17 +1812,139 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: appeal
+                seed: true
+                live: false
+                pass: true
+                type: 포인트문의
+                code: CT1800201
+                path: 제도 › 포인트 › 포인트문의
+                doc: 138
+                docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                eng: llm
+                conf: 92
+                aiStatus: auto
+                items:
+                - id: greet
+                  n: 첫인사 (인사·소속·이름)
+                  a: 맞이인사
+                  w: 10
+                  sc: 10.0
+                  crit: false
+                  why: 모두 이행
+                  ev:
+                  - 0
+                - … 외 7건
+                rubricId: ksqi
+                rubricVersion: 1
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 7건
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: llm
+                ai:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: llm
+                summary: null
+                rv:
+                  ap:
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
+                    at: 2026-12-17 05:01
+                    by: A1021
+                    byName: 김하늘
+                …: 외 3개 필드
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}/appeal:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 이의제기 등록(상담사)·처리 완료(QA)
+      description: '권한: 로그인'
       operationId: appeal
       parameters:
       - name: id
@@ -533,20 +1956,147 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AppealInput"
+              $ref: '#/components/schemas/AppealInput'
+            example:
+              reason: 본인 확인은 통화 앞부분에서 했습니다
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: appeal
+                seed: true
+                live: false
+                pass: true
+                type: 포인트문의
+                code: CT1800201
+                path: 제도 › 포인트 › 포인트문의
+                doc: 138
+                docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                eng: rule
+                conf: 92
+                aiStatus: auto
+                items:
+                - id: greet
+                  n: 첫인사 (인사·소속·이름)
+                  a: 맞이인사
+                  w: 10
+                  sc: 10.0
+                  crit: false
+                  why: 모두 이행
+                  ev:
+                  - 0
+                  - … 외 2건
+                - … 외 7건
+                rubricId: ksqi
+                rubricVersion: 1
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 7건
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                ai:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                summary: null
+                rv:
+                  ap:
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
+                    at: 2026-12-17 05:01
+                    by: A1021
+                    byName: 김하늘
+                …: 외 3개 필드
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}/alt-score:
     post:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 다른 루브릭으로 채점 (저장 안 함)
+      description: '권한: allqa'
       operationId: alt
       parameters:
       - name: id
@@ -558,20 +2108,73 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AltInput"
+              $ref: '#/components/schemas/AltInput'
+            example:
+              rubricId: ksqi
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                result:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                name: KSQI 기본안
+                version: 1
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/kms:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 목록 (q 검색어, code 상담유형)
+      description: '권한: 로그인'
       operationId: kmsList
       parameters:
       - name: q
@@ -585,7 +2188,7 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -594,51 +2197,169 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - n: 48
+                title: '[주문] 휴대폰 결제 환불대기 내역 문의'
+                answer: '휴대폰 결제 후 당월내가 아닌 익월 취소/반품이 진행될 경우 계좌로 환불되며, 환불받을 계좌정보를 입력해 주셔야 합니다.
+
+                  취소/반품 완료일 기준 1개월 이내에 환불계좌정보를 미등록하거나 오등록하는 경우 적립금으로 자…'
+                path: 취소/환불 > 환불 > 환불문의
+                code: CT1300401
+                channel: 복지몰
+                conflict: ''
+                date: ''
+                dup:
+                - 92
+                source: 원본
+              - n: 65
+                title: '[환불] 결제수단별 환불기준'
+                answer: "주문취소 또는 반품 완료 후 환불은 결제수단으로 환불되며 포인트/적립금은 취소 시점 즉시 환불되고 \n개인결제 수단은 승인취소 후 반영까지 3~5영업일 소요 될 수 있습니다.\n\n[답변가이드]\n1. 환불 처리 기준\n(1…"
+                path: 취소/환불 > 환불 > 환불문의
+                code: CT1300401
+                channel: 복지몰
+                conflict: ''
+                date: ''
+                dup: []
+                source: 원본
+              - n: 92
+                title: '[주문] 휴대폰 결제 환불대기 내역 문의'
+                answer: '휴대폰 결제 후 당월내가 아닌 익월 취소/반품이 진행될 경우 계좌로 환불되며, 환불받을 계좌정보를 입력해 주셔야 합니다.
+
+                  취소/반품 완료일 기준 1개월 이내에 환불계좌정보를 미등록하거나 오등록하는 경우 적립금으로 자…'
+                path: 취소/환불 > 환불 > 환불문의
+                code: CT1300401
+                channel: 복지몰
+                conflict: ''
+                date: ''
+                dup:
+                - 48
+                source: 원본
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 신규 등록
+      description: '권한: km'
       operationId: createKms
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/KmsInput"
+              $ref: '#/components/schemas/KmsInput'
+            example:
+              title: '[예시] 문서 등록 시험'
+              answer: 예시 답변입니다.
+              code: CT1300401
+              channel: 복지몰
+              conflict: ''
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                n: 140
+                title: '[예시] 문서 등록 시험'
+                answer: 예시 답변입니다.
+                path: 취소/환불 > 환불 > 환불문의
+                code: CT1300401
+                channel: 복지몰
+                conflict: ''
+                date: ''
+                dup: []
+                source: 신규
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/kms/{n}:revert:
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 원본으로 되돌리기
+      description: '권한: km'
       operationId: revert
       parameters:
-      - name: "n"
+      - name: n
         in: path
         required: true
         schema:
           type: integer
           format: int32
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                n: 10
+                title: '[복지SHOP] 출고지연보상 신청 방법 문의'
+                answer: '주문완료일 + 영업일 2일 이후에도 출고가 지연될 경우 14일 이내 보상 신청이 가능합니다. : PC/MO(모바일)
+
+                  - 경로 : 복지몰 > 주문내역조회 > 보상신청/조회 > 출고지연 보상신청
+
+
+                  [답변가이드]
+
+                  1. 신…'
+                path: 혜택/보상 > 보상 > 배송지연보상
+                code: CT1700401
+                channel: 복지몰
+                conflict: 15번 문서와 출고지연 기준이 다름(2영업일 vs 3영업일)
+                date: ''
+                dup:
+                - 18
+                source: 원본
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/ingest/stt/{callId}/segments:
     post:
       tags:
       - STT 연동
       summary: (엔진 → WiseN) STT 전사 결과 수신
-      description: push 방식 STT 게이트웨이용. 헤더 X-Engine-Token. is_final=false 는 화면 자막만
-        갱신.
+      description: push 방식 STT 게이트웨이용. 헤더 X-Engine-Token. is_final=false 는 화면 자막만 갱신.
       operationId: ingest
       parameters:
       - name: callId
@@ -655,20 +2376,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/IngestSegment"
+              $ref: '#/components/schemas/IngestSegment'
+            example:
+              speaker: customer
+              text: 네 그럼 보상 신청은 어떻게 하나요
+              is_final: true
+              start_ms: 12400
+              end_ms: 14100
+              confidence: 0.91
+              sentiment: NEUTRAL
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+                final: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/import:preview:
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 파일 반영 미리보기 (kind = kms·type, 신규·변경·삭제)
+      description: '권한: km'
       operationId: preview
       parameters:
       - name: kind
@@ -688,16 +2440,38 @@ paths:
               required:
               - file
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Preview"
+                $ref: '#/components/schemas/Preview'
+              example:
+                id: e89a3ae5-95a8-422b-ab2f-3e69426ffd7b
+                kind: kms
+                fileName: kms.csv
+                add: []
+                chg: []
+                same: 139
+                at: 1797451273752
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/import/{id}:apply:
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 미리보기 반영 후 재색인
+      description: '권한: km'
       operationId: apply
       parameters:
       - name: id
@@ -706,20 +2480,50 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                index:
+                  docs: 139
+                  chunks: 354
+                  vocab: 3578
+                  dims: 4096
+                  used: 3227
+                  builtAtMillis: 1797451273856
+                  buildMs: 93
+                applied: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/consult-types:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 상담유형 목록 (유형별 지식 수)
+      description: '권한: 로그인'
       operationId: types
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -728,27 +2532,79 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - small: 상품문의
+                kmsCount: 16
+                middle: 상품문의
+                source: 원본
+                code: CT1000101
+                large: 주문/결제
+              - small: 상품제안
+                kmsCount: 1
+                middle: 상품문의
+                source: 원본
+                code: CT1000102
+                large: 주문/결제
+              - … 외 133건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 상담유형 추가
+      description: '권한: km'
       operationId: createType
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TypeInput"
+              $ref: '#/components/schemas/TypeInput'
+            example:
+              code: CT9999901
+              large: 예시
+              middle: 예시
+              small: 예시 유형
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/TypeCode"
+                $ref: '#/components/schemas/TypeCode'
+              example:
+                c: CT9999901
+                l: 예시
+                m: 예시
+                s: 예시 유형
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/coachings:
     get:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 코칭 과제 목록 (agentId, status)
+      description: '권한: 로그인'
       operationId: list
       parameters:
       - name: agentId
@@ -762,7 +2618,7 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -771,28 +2627,123 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: 6
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                coachId: M0101
+                coachName: 한지수
+                callId: A1021-2026-12-17-1
+                itemId: empathy
+                itemName: 공감·쿠션 표현
+                title: 공감 표현 연습
+                note: 고객 불편 직후 공감 한 문장
+                due: '2026-12-23'
+                status: open
+                statusName: 진행 중
+                agentComment: null
+                result: null
+                createdAt: '2026-12-16T20:01:15.125196Z'
+                ackAt: null
+                doneAt: null
+              - id: 5
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                coachId: M0101
+                coachName: 한지수
+                callId: A1021-2026-12-17-1
+                itemId: empathy
+                itemName: 공감·쿠션 표현
+                title: 공감 표현 연습
+                note: 고객 불편 직후 공감 한 문장
+                due: '2026-12-23'
+                status: done
+                statusName: 완료
+                agentComment: 확인했습니다
+                result: 다음 통화부터 이행 확인
+                createdAt: '2026-12-16T20:00:57.972547Z'
+                ackAt: '2026-12-16T20:00:57.980041Z'
+                doneAt: '2026-12-16T20:00:57.983946Z'
+              - … 외 4건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 코칭 과제 등록
+      description: '권한: coach'
       operationId: create_1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateInput"
+              $ref: '#/components/schemas/CreateInput'
+            example:
+              agentId: A1021
+              callId: A1021-2026-12-17-1
+              itemId: empathy
+              title: 공감 표현 연습
+              note: 고객 불편 직후 공감 한 문장
+              due: '2026-12-23'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: 6
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                coachId: M0101
+                coachName: 한지수
+                callId: A1021-2026-12-17-1
+                itemId: empathy
+                itemName: 공감·쿠션 표현
+                title: 공감 표현 연습
+                note: 고객 불편 직후 공감 한 문장
+                due: '2026-12-23'
+                status: open
+                statusName: 진행 중
+                agentComment: null
+                result: null
+                createdAt: '2026-12-16T20:01:15.125196013Z'
+                ackAt: null
+                doneAt: null
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/coachings/{id}:done:
     post:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 코칭 과제 완료
+      description: '권한: coach'
       operationId: done
       parameters:
       - name: id
@@ -805,19 +2756,61 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DoneInput"
+              $ref: '#/components/schemas/DoneInput'
+            example:
+              result: 다음 통화부터 이행 확인
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: 6
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                coachId: M0101
+                coachName: 한지수
+                callId: A1021-2026-12-17-1
+                itemId: empathy
+                itemName: 공감·쿠션 표현
+                title: 공감 표현 연습
+                note: 고객 불편 직후 공감 한 문장
+                due: '2026-12-23'
+                status: done
+                statusName: 완료
+                agentComment: 확인했습니다
+                result: 다음 통화부터 이행 확인
+                createdAt: '2026-12-16T20:01:15.125196Z'
+                ackAt: '2026-12-16T20:01:15.132232Z'
+                doneAt: '2026-12-16T20:01:15.135349385Z'
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/coachings/{id}:ack:
     post:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 코칭 과제 확인 (상담사)
+      description: '권한: 로그인'
       operationId: ack
       parameters:
       - name: id
@@ -830,22 +2823,64 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AckInput"
+              $ref: '#/components/schemas/AckInput'
+            example:
+              comment: 확인했습니다
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: 6
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                coachId: M0101
+                coachName: 한지수
+                callId: A1021-2026-12-17-1
+                itemId: empathy
+                itemName: 공감·쿠션 표현
+                title: 공감 표현 연습
+                note: 고객 불편 직후 공감 한 문장
+                due: '2026-12-23'
+                status: ack
+                statusName: 상담사 확인
+                agentComment: 확인했습니다
+                result: null
+                createdAt: '2026-12-16T20:01:15.125196Z'
+                ackAt: '2026-12-16T20:01:15.132231949Z'
+                doneAt: null
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/coachings/acks:
     get:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 오늘의 코칭 확인 시각 (상담사별)
+      description: '권한: 로그인'
       operationId: acks
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -853,18 +2888,36 @@ paths:
                 type: object
                 additionalProperties:
                   type: string
+              example:
+                A1021_2026-12-16: 2026-12-17 05:00
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - coaching-controller
+      - 코칭
+      summary: 오늘의 코칭 확인
+      description: '권한: 로그인'
       operationId: ack_1
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DailyAck"
+              $ref: '#/components/schemas/DailyAck'
+            example:
+              day: '2026-12-16'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -872,29 +2925,82 @@ paths:
                 type: object
                 additionalProperties:
                   type: string
+              example:
+                A1021_2026-12-16: 2026-12-17 05:01
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 통화 세션 만들기 (시나리오 지정)
+      description: '권한: console'
       operationId: create_2
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateInput"
+              $ref: '#/components/schemas/CreateInput'
+            example:
+              scenarioId: S01
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                callId: C20261217-B993D9
+                agentId: A1021
+                agentName: 김하늘
+                scenarioId: S01
+                title: 모바일 앱 로그인 실패
+                status: 대기
+                playing: false
+                ended: false
+                customer: '-'
+                source: 시연 대본
+                speed: 2
+                seq: 0
+                scriptLength: 11
+                position: 0
+                startedAt: 0
+                segments: []
+                analysis: null
+                summary: null
+                qa: null
+                timings: []
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}:step:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 한 줄 진행
+      description: '권한: console'
       operationId: step
       parameters:
       - name: id
@@ -903,17 +3009,39 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}:play:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 시나리오 재생 시작 (speed 1·2·4·0=즉시)
+      description: '권한: console'
       operationId: play
       parameters:
       - name: id
@@ -925,19 +3053,43 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/PlayInput"
+              $ref: '#/components/schemas/PlayInput'
+            example:
+              speed: 0
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}:pause:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 재생 일시정지
+      description: '권한: console'
       operationId: pause
       parameters:
       - name: id
@@ -946,17 +3098,39 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}:end:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 통화 종료 (요약·AI QA 채점 시작, 녹취 송출 중지)
+      description: '권한: console'
       operationId: end
       parameters:
       - name: id
@@ -965,17 +3139,39 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/utterance:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 발화 직접 입력 (r = c 고객 · a 상담사)
+      description: '권한: console'
       operationId: utterance
       parameters:
       - name: id
@@ -987,20 +3183,45 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UtteranceInput"
+              $ref: '#/components/schemas/UtteranceInput'
+            example:
+              r: c
+              t: 앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/segments:import:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 전사 텍스트·Contact Lens JSON 붙여넣기 적재
+      description: '권한: console'
       operationId: importSegments
       parameters:
       - name: id
@@ -1012,28 +3233,56 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ImportInput"
+              $ref: '#/components/schemas/ImportInput'
+            example:
+              text: '고객: 주문한 지 4일 됐는데 아직 출고가 안 됐어요
+
+                상담사: 불편을 드려 죄송합니다. 주문 내역 확인해 드리겠습니다.'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                count: 2
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/recording:
     post:
       tags:
       - STT 연동
-      summary: 녹취 WAV 를 STT 로 실시간 송출 시작
-      description: "PCM 16-bit·μ-law·A-law WAV. 스테레오는 채널별(상담사·고객) WebSocket 2개, 모노\
-        는 1개 + 화자 분리. speed 는 0.5~4배."
+      summary: 녹취 파일을 STT 로 실시간 송출 시작
+      description: '권한: console. file(multipart, WAV: PCM 16-bit·μ-law·A-law) 또는 url(http·https 로 받을 WAV) 중 하나. 스테레오는 채널별(상담사·고객) WebSocket 2개, 모노는 1개. speed 는 0.5~4배. STT 서버가 설정되지 않으면 내장 STT 시뮬레이터로 보낸다.'
       operationId: upload
       parameters:
       - name: id
         in: path
         required: true
+        schema:
+          type: string
+      - name: url
+        in: query
+        required: false
         schema:
           type: string
       - name: speed
@@ -1052,16 +3301,48 @@ paths:
                 file:
                   type: string
                   format: binary
-              required:
-              - file
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                seconds: 24.0
+                sourceRate: 16000
+                channels: 2
+                stt: 내장 STT 시뮬레이터
+                sendRate: 8000
+                payloadBytes: 3200
+                chunkMs: 200
+                speed: 4.0
+                sessions:
+                - speaker: 상담사
+                  direction: TX
+                  channel: 1
+                - speaker: 고객
+                  direction: RX
+                  channel: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/recording:stop:
     post:
       tags:
@@ -1075,17 +3356,39 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ok: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/feedback:
     post:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 추천 지식 적합(+1)·부적합(-1) 피드백
+      description: '권한: console'
       operationId: feedback
       parameters:
       - name: id
@@ -1097,10 +3400,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/FeedbackInput"
+              $ref: '#/components/schemas/FeedbackInput'
+            example:
+              kmsNo: 54
+              vote: 1
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1109,13 +3415,35 @@ paths:
                 additionalProperties:
                   type: integer
                   format: int32
+              example:
+                '54': 7
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/users:
     get:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 사용자 목록 (비활성 포함)
+      description: '권한: users'
       operationId: users
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1124,31 +3452,83 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: A1021
+                name: 김하늘
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+              - id: A1034
+                name: 박서준
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+              - … 외 17건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 사용자 추가
+      description: '권한: users'
       operationId: create_3
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/UserInput"
+              $ref: '#/components/schemas/UserInput'
+            example:
+              id: A1099
+              name: 홍상담
+              team: 복지몰 1팀
+              role: agent
+              active: true
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/scenarios:
     get:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 시연 시나리오 목록 (줄 수 포함)
+      description: '권한: km'
       operationId: list_1
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1157,37 +3537,100 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: S01
+                title: 모바일 앱 로그인 실패
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 10건
+              - id: S02
+                title: 출고지연보상 신청
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 10건
+              - … 외 10건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     post:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 시연 시나리오 추가
+      description: '권한: km'
       operationId: create_4
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/In"
+              $ref: '#/components/schemas/In'
+            example:
+              id: S90
+              title: 예시 시나리오
+              text: '상담사: 감사합니다. 이지웰 고객센터입니다.
+
+                고객: 포인트 사용 기간이 궁금해요.
+
+                상담사: 확인해 드리겠습니다.'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: S90
+                title: 예시 시나리오
+                lines:
+                - t: 감사합니다. 이지웰 고객센터입니다.
+                  r: a
+                - … 외 2건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/scenarios/parse:
     post:
       tags:
-      - scenario-controller
+      - 시연 시나리오
+      summary: 붙여넣은 전사를 대본 줄로 나누기 (저장 안 함)
+      description: '권한: km'
       operationId: parse
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/In"
+              $ref: '#/components/schemas/In'
+            example:
+              text: '상담사: 감사합니다. 이지웰 고객센터입니다.
+
+                고객: 포인트 사용 기간이 궁금해요.
+
+                상담사: 확인해 드리겠습니다.'
         required: true
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1197,6 +3640,25 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+              example:
+              - t: 감사합니다. 이지웰 고객센터입니다.
+                r: a
+              - t: 포인트 사용 기간이 궁금해요.
+                r: c
+              - t: 확인해 드리겠습니다.
+                r: a
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/kms-index:
     post:
       tags:
@@ -1207,34 +3669,95 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/IndexRequest"
+              $ref: '#/components/schemas/IndexRequest'
+            example:
+              kms_nos:
+              - 10
+              - 54
+              force: false
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/IndexAccepted"
+                $ref: '#/components/schemas/IndexAccepted'
+              example:
+                job_id: idx_20261216_11
+                total: 2
+                status: queued
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/system/status:
     get:
       tags:
-      - meta-controller
+      - 상담 지원
+      summary: 구성 요소 상태 (KMS·색인·sLLM)
+      description: '권한: 로그인'
       operationId: status
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                kms:
+                  docs: 139
+                  types: 135
+                  dup: 14
+                  conflict: 4
+                  noType: 1
+                index:
+                  docs: 139
+                  chunks: 354
+                  vocab: 3578
+                  dims: 4096
+                  used: 3227
+                  builtAtMillis: 1797451274395
+                  buildMs: 100
+                llm:
+                  model: ''
+                  enabled: false
+                stt: 시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)
+                components:
+                - - 콜 인프라 (Amazon Connect)
+                  - … 외 2건
+                - … 외 8건
+                time: '2026-12-16T20:01:15.162Z'
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/system/interfaces:
     get:
       tags:
-      - meta-controller
+      - 상담 지원
+      summary: 연동 인터페이스 목록 (IF-01~21)
+      description: '권한: 로그인'
       operationId: interfaces
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1244,6 +3767,30 @@ paths:
                   type: object
                   additionalProperties:
                     type: string
+              example:
+              - status: 구축 예정
+                flow: Amazon Connect → WiseN
+                name: 콜 이벤트
+                method: EventBridge → SQS
+                id: IF-01
+              - status: 구축 예정
+                flow: Amazon Connect → STT 게이트웨이
+                name: 실시간 통화 음성
+                method: Kinesis Video Streams
+                id: IF-02
+              - … 외 19건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/system/engines:
     get:
       tags:
@@ -1251,32 +3798,110 @@ paths:
       summary: 엔진 연결 상태
       operationId: engines
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                ai:
+                  baseUrl: http://localhost:8080/engine-api
+                  mode: remote
+                  timeoutsMs:
+                    qa: 30000
+                    summary: 5000
+                    answer: 3000
+                    ta: 1500
+                    search: 3000
+                    recommend: 1500
+                  breaker:
+                    lastAt: 1797451274484
+                    errors: 0
+                    lastError: ''
+                    name: ai-engine
+                    lastMs: 7
+                    calls: 85
+                    open: false
+                  health:
+                    status: ok
+                    llm: down
+                    index: ready
+                    kms_count: 139
+                stt:
+                  chunkMs: 200
+                  breaker:
+                    lastAt: 1797451161012
+                    errors: 0
+                    lastError: ''
+                    name: stt
+                    lastMs: 202
+                    calls: 7
+                    open: false
+                  sampleRate: 8000
+                  wsUrl: ws://127.0.0.1:8080/stt-sim/stream
+                  mode: sim
+                  agentChannel: 1
+                llm:
+                  mode: 'off'
+                  use: AI QA 채점(qa_score)·요약 대체 경로
+                  model: ''
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/search/index:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 색인 상태 (문서·조각 수)
+      description: '권한: 로그인'
       operationId: index_1
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Stats"
+                $ref: '#/components/schemas/Stats'
+              example:
+                docs: 139
+                chunks: 354
+                vocab: 3578
+                dims: 4096
+                used: 3227
+                builtAtMillis: 1797451274284
+                buildMs: 86
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/search/feedback:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 추천 피드백 누적
+      description: '권한: 로그인'
       operationId: feedback_1
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1285,20 +3910,52 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - score: 7
+                title: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                n: 54
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
     delete:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 추천 피드백 초기화
+      description: '권한: km'
       operationId: resetFeedback
       responses:
-        "200":
+        '200':
           description: OK
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/scenarios:
     get:
       tags:
-      - meta-controller
+      - 상담 지원
+      summary: 시연 시나리오 목록 (상담 화면 선택용)
+      description: '권한: 로그인'
       operationId: scenarios
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1307,10 +3964,32 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: S01
+                title: 모바일 앱 로그인 실패
+                lines: 11
+              - id: S02
+                title: 출고지연보상 신청
+                lines: 11
+              - … 외 11건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}/versions:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 버전 이력
+      description: '권한: 로그인'
       operationId: versions
       parameters:
       - name: id
@@ -1319,7 +3998,7 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1328,10 +4007,37 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - version: 1
+                at: '2026-12-16T18:33:26.130388Z'
+                by: system
+                byName: system
+                memo: KSQI 5개 차원 기본안
+                current: true
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/{id}/versions/{v}:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 지난 버전 내용
+      description: '권한: 로그인'
       operationId: version
       parameters:
       - name: id
@@ -1346,16 +4052,62 @@ paths:
           type: integer
           format: int32
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Rubric"
+                $ref: '#/components/schemas/Rubric'
+              example:
+                id: default
+                name: KSQI 기본안
+                std: KSQI
+                version: 1
+                items:
+                - id: ivr
+                  a: 수신여건
+                  n: 연결 대기·IVR 안내
+                  w: 0
+                  m: ipcc
+                  s: all
+                  k: 0
+                  kw: ''
+                  tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                  crit: false
+                  'on': false
+                - … 외 8건
+                th:
+                  pass: 91.0
+                  review: 85.0
+                  conf: 60
+                  S: 95.0
+                  A: 91.0
+                  B: 85.0
+                  C: 75.0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/mine:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 상담사에게 적용되는 루브릭
+      description: '권한: 로그인'
       operationId: mine
       parameters:
       - name: agentId
@@ -1364,42 +4116,168 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                rubric:
+                  id: default
+                  name: KSQI 기본안
+                  std: KSQI
+                  version: 1
+                  items:
+                  - id: ivr
+                    a: 수신여건
+                    n: 연결 대기·IVR 안내
+                    w: 0
+                    m: ipcc
+                    s: all
+                    k: 0
+                    kw: ''
+                    tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                    crit: false
+                    'on': false
+                  - … 외 8건
+                  th:
+                    pass: 91.0
+                    review: 85.0
+                    conf: 60
+                    S: 95.0
+                    A: 91.0
+                    B: 85.0
+                    C: 75.0
+                model: ''
+                engine: llm
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/defaults:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 기본 루브릭 (KSQI 8항목)
+      description: '권한: 로그인'
       operationId: defaults
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/Rubric"
+                $ref: '#/components/schemas/Rubric'
+              example:
+                id: default
+                name: 기본 루브릭 (KSQI)
+                std: KSQI
+                version: 1
+                items:
+                - id: ivr
+                  a: 수신여건
+                  n: 연결 대기·IVR 안내
+                  w: 0
+                  m: ipcc
+                  s: all
+                  k: 0
+                  kw: ''
+                  tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                  crit: false
+                  'on': false
+                - … 외 8건
+                th:
+                  pass: 91.0
+                  review: 85.0
+                  conf: 60
+                  S: 95.0
+                  A: 91.0
+                  B: 85.0
+                  C: 75.0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/rubrics/default:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 기본 루브릭과 채점 엔진 상태
+      description: '권한: 로그인'
       operationId: rubric
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                rubric:
+                  id: default
+                  name: KSQI 기본안
+                  std: KSQI
+                  version: 1
+                  items:
+                  - id: ivr
+                    a: 수신여건
+                    n: 연결 대기·IVR 안내
+                    w: 0
+                    m: ipcc
+                    s: all
+                    k: 0
+                    kw: ''
+                    tip: 통화 전사가 아니라 WiseN IPCC 통계(응답률·대기시간·포기호)로 따로 산출하는 KSQI 차원입니다.
+                    crit: false
+                    'on': false
+                  - … 외 8건
+                  th:
+                    pass: 91.0
+                    review: 85.0
+                    conf: 60
+                    S: 95.0
+                    A: 91.0
+                    B: 85.0
+                    C: 75.0
+                model: ''
+                engine: llm
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/weak-items:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 상담사 취약 항목 (이행률 낮은 순)
+      description: '권한: 로그인'
       operationId: weak
       parameters:
       - name: agentId
@@ -1408,7 +4286,7 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1417,13 +4295,43 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - examples:
+                - A1021-2026-12-10-2
+                - … 외 4건
+                item: empathy
+                calls: 33
+                rate: 61
+                name: 공감·쿠션 표현
+              - examples:
+                - A1021-2026-12-10-2
+                - … 외 4건
+                item: close
+                calls: 33
+                rate: 71
+                name: 추가 문의 확인·끝인사
+              - … 외 6건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/stats:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 대시보드 집계용 통화별 행 (점수·항목·유형·키워드·감정)
+      description: '권한: 로그인'
       operationId: stats
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1432,10 +4340,62 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - agentId: A1021
+                team: 복지몰 1팀
+                date: '2026-12-10'
+                total: 100.0
+                pass: true
+                status: auto
+                eng: rule
+                items:
+                - a: 맞이인사
+                  sc: 10.0
+                  w: 10
+                  id: greet
+                - … 외 7건
+                type: 택배사지연분실
+                kw:
+                - 배송완료
+                - … 외 2건
+                neg: true
+              - agentId: A1021
+                team: 복지몰 1팀
+                date: '2026-12-10'
+                total: 100.0
+                pass: true
+                status: auto
+                eng: rule
+                items:
+                - a: 맞이인사
+                  sc: 10.0
+                  w: 10
+                  id: greet
+                - … 외 7건
+                type: 배송지연보상
+                kw:
+                - 출고지연
+                - … 외 3건
+                neg: true
+              - … 외 317건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: AI QA 결과 목록 (역할별 기본 범위, full=true 면 항목 포함)
+      description: '권한: 로그인'
       operationId: results
       parameters:
       - name: agentId
@@ -1460,7 +4420,7 @@ paths:
           type: boolean
           default: false
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1469,10 +4429,54 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: appeal
+                seed: true
+                live: false
+                pass: true
+              - id: A1021-2026-12-17-0
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: 09:10
+                scenarioId: S06
+                title: 주문취소 후 쿠폰 재사용
+                total: 100.0
+                grade: S
+                status: auto
+                seed: true
+                live: false
+                pass: true
+              - … 외 31건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/qa/results/{id}:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본)
+      description: '권한: 로그인'
       operationId: detail
       parameters:
       - name: id
@@ -1481,43 +4485,205 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021-2026-12-17-1
+                agentId: A1021
+                agentName: 김하늘
+                team: 복지몰 1팀
+                date: '2026-12-17'
+                time: '11:18'
+                scenarioId: S11
+                title: H.Point 연동
+                total: 100.0
+                grade: S
+                status: appeal
+                seed: true
+                live: false
+                pass: true
+                type: 포인트문의
+                code: CT1800201
+                path: 제도 › 포인트 › 포인트문의
+                doc: 138
+                docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                eng: rule
+                conf: 92
+                aiStatus: auto
+                items:
+                - id: greet
+                  n: 첫인사 (인사·소속·이름)
+                  a: 맞이인사
+                  w: 10
+                  sc: 10.0
+                  crit: false
+                  why: 모두 이행
+                  ev:
+                  - 0
+                  - … 외 2건
+                - … 외 7건
+                rubricId: ksqi
+                rubricVersion: 1
+                lines:
+                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
+                  r: a
+                - … 외 7건
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                ai:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 10.0
+                    why: 모두 이행
+                    ev:
+                    - 0
+                    - … 외 2건
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 100.0
+                  conf: 92
+                  notes: []
+                  reasons: []
+                  status: auto
+                  doc: 138
+                  docTitle: '[복지몰] H.Point(H포인트) 이지웰 복지몰에 연동하는 방법'
+                  code: CT1800201
+                  type: 포인트문의
+                  path: 제도 › 포인트 › 포인트문의
+                  grade: S
+                  pass: true
+                  engine: rule
+                summary: null
+                rv:
+                  ap:
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
+                    at: 2026-12-17 05:00
+                    by: A1021
+                    byName: 김하늘
+                …: 외 3개 필드
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/me:
     get:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 현재 사용자와 기능 권한
+      description: '권한: 로그인'
       operationId: me
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                id: A1021
+                name: 김하늘
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/kms:export:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 내보내기 (xlsx)
+      description: '권한: km'
       operationId: export
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: string
                 format: byte
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/kms/search:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: KMS 검색 (원격 AI 엔진이면 엔진 /kms/search)
+      description: '권한: 로그인'
       operationId: search
       parameters:
       - name: q
@@ -1532,30 +4698,113 @@ paths:
           type: integer
           format: int32
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                tokens:
+                - 출고
+                - … 외 3건
+                items:
+                - n: 17
+                  title: '[복지SHOP] 출고지연보상 신청 결과 확인 방법 문의'
+                  answer: "출고지연 보상 결과는 복지몰 홈페이지 [주문내역조회] > [보상신청/조회] > [출고지연보상신청] 직접 확인 가능\n\n\n[답변가이드]\n1. 상담APP에서 출고지연 보상 결과 조회 후 안내 \n- 경로 : \n1. CCAP…"
+                  path: 혜택/보상 > 보상 > 배송지연보상
+                  code: CT1700401
+                  channel: 복지몰
+                  conflict: ''
+                  date: ''
+                  dup: []
+                  source: 원본
+                  score: 75
+                  raw: 0.75
+                  keywordScore: 0.0
+                  vectorScore: 0.0
+                  evidence: 출고지연 보상 결과는 복지몰 홈페이지 [주문내역조회] > [보상신청/조회] > [출고지연보상신청] 직접 확인 가능
+                  lead: 출고지연 보상 결과는 복지몰 홈페이지 [주문내역조회] > [보상신청/조회] > [출고지연보상신청] 직접 확인 가능
+                  related: []
+                  representative: true
+                - … 외 2건
+                ms: 4.280564
+                engine:
+                  ms: 0
+                  status: ok
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/dashboards/me:
     get:
       tags:
-      - qa-controller
+      - 평가기준
+      summary: 내 대시보드 요약
+      description: '권한: 로그인'
       operationId: dashboard
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                agents:
+                - name: 김하늘
+                  passRate: 58
+                  team: 복지몰 1팀
+                  count: 33
+                  id: A1021
+                  avg: 83.0
+                types:
+                - count: 8
+                  type: ID/PW문의
+                - … 외 5건
+                days:
+                - avg: 95.0
+                  date: '2026-12-10'
+                  count: 4
+                - … 외 5건
+                count: 33
+                avg: 83.0
+                passRate: 58
+                items:
+                - rate: 79
+                  name: 첫인사 (인사·소속·이름)
+                - … 외 7건
+                passLine: 91.0
+                review: 12
+                scope: agent
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/snapshot:
     get:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: 통화 상태 전체 (재연결 복구용)
+      description: '권한: 로그인'
       operationId: snapshot
       parameters:
       - name: id
@@ -1564,17 +4813,207 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                callId: C20261217-B993D9
+                agentId: A1021
+                agentName: 김하늘
+                scenarioId: S01
+                title: 모바일 앱 로그인 실패
+                status: 통화 종료
+                playing: false
+                ended: true
+                customer: '-'
+                source: 시연 대본
+                speed: 0
+                seq: 35
+                scriptLength: 11
+                position: 1
+                startedAt: 1797451270567
+                segments:
+                - idx: 0
+                  r: c
+                  t: 앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요
+                  maskCount: 0
+                  terms:
+                  - 로그인
+                  - … 외 3건
+                  at: 00:00
+                  src: 직접 입력
+                  sent: neg
+                analysis:
+                  classification:
+                    large: 시스템문의
+                    code: CT2000203
+                    confidence: 78
+                    small: ID/PW문의
+                    middle: 사이트 로그인
+                    alt:
+                      large: 시스템문의
+                      code: CT2000201
+                      confidence: 13
+                      small: 로그인방법문의
+                      middle: 사이트 로그인
+                  similar:
+                  - title: '[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)'
+                    n: 1
+                  - … 외 4건
+                  keywords:
+                  - 로그인
+                  - … 외 3건
+                  recommendations:
+                  - n: 54
+                    title: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                    answer: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다.
+
+                      1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내
+
+                      2. 비밀번호를 분실한 경우 :…'
+                    path: 시스템문의 > 사이트 로그인 > ID/PW문의
+                    code: CT2000203
+                    channel: 복지몰
+                    conflict: ''
+                    date: ''
+                    dup: []
+                    source: 원본
+                    score: 100
+                    raw: 1.0
+                    keywordScore: 0.0
+                    vectorScore: 0.0
+                    evidence: '1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내'
+                    lead: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다.
+
+                      1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내
+
+                      2. 비밀번호를 분실한 경우 :…'
+                  - … 외 2건
+                  nextAction:
+                    steps:
+                    - 초기비밀번호 정책 언급가능 / 실제 초기비밀번호 언급 불가
+                    - … 외 3건
+                    sourceKmsNo: 54
+                    text: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…'
+                    answer: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…'
+                    answerSources:
+                    - kms_no: 54
+                      title: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                  checks:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: null
+                    why: 통화 종료 후 채점
+                    ev: []
+                    flag: false
+                    crit: false
+                    pend: true
+                  - … 외 7건
+                  ta:
+                    emotion: neg
+                    trend:
+                    - neg
+                    negCount: 1
+                    fromStt: false
+                    intents: []
+                  maskTotal: 0
+                  timing:
+                    assistMs: 0.772084
+                    taMs: 0.780094
+                  engine:
+                    mode: remote
+                    ta:
+                      ms: 1
+                      status: ok
+                    recommend:
+                      ms: 1
+                      status: ok
+                    answer:
+                      ms: 0
+                      status: ok
+                summary:
+                  ms: 8.609206
+                  keywords:
+                  - 로그인
+                  - … 외 3건
+                  edited: false
+                  inquiry: '사이트 로그인 · ID/PW문의 — 고객: "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"'
+                  confirmed: false
+                  action: ''
+                  by: rule
+                  recommendedKms:
+                  - 54
+                  - … 외 2건
+                  result: ' (후속 조치 없음)'
+                  consultType:
+                    small: ID/PW문의
+                    middle: 사이트 로그인
+                    code: CT2000203
+                    large: 시스템문의
+                qa:
+                  items:
+                  - id: greet
+                    n: 첫인사 (인사·소속·이름)
+                    a: 맞이인사
+                    w: 10
+                    sc: 0.0
+                    why: 상담사 발화 없음
+                    ev: []
+                    flag: false
+                    crit: false
+                    pend: false
+                  - … 외 7건
+                  total: 35.0
+                  conf: 92
+                  notes: []
+                  reasons:
+                  - 총점 35점 < 검수 기준 85점
+                  - … 외 2건
+                  status: review
+                  doc: 54
+                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                  code: CT2000203
+                  type: ID/PW문의
+                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  grade: D
+                  pass: false
+                  engine: rule
+                  ms: 0.317601
+                timings:
+                - g: 3000
+                  k: '발화 #1 분류'
+                  v: 0.780094
+                - … 외 8건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/calls/{id}/ccap-preview:
     get:
       tags:
-      - call-controller
+      - 상담 지원
+      summary: CCAP 저장 데이터 미리보기
+      description: '권한: console'
       operationId: ccap
       parameters:
       - name: id
@@ -1583,17 +5022,56 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                callId: C20261217-B993D9
+                consultType:
+                  small: ID/PW문의
+                  middle: 사이트 로그인
+                  code: CT2000203
+                  large: 시스템문의
+                summary:
+                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
+                  action: 본인 확인 후 비밀번호 초기화 안내
+                  result: 고객이 재설정 후 로그인 확인
+                keywords:
+                - 로그인
+                - … 외 3건
+                recommendedKms:
+                - 54
+                - … 외 2건
+                agentEdited: true
+                maskedCount: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/audit-logs:
     get:
       tags:
-      - knowledge-controller
+      - 시스템
+      summary: 변경 이력 (target 필터)
+      description: '권한: 로그인'
       operationId: audit
       parameters:
       - name: target
@@ -1602,27 +5080,77 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/AuditEntity"
+                  $ref: '#/components/schemas/AuditEntity'
+              example:
+              - actor: M0101
+                at: '2026-12-16T20:01:14.395922Z'
+                id: 286
+                message: '다시 학습 (재색인): 조각 354개'
+                target: search
+              - actor: M0101
+                at: '2026-12-16T20:01:14.192495Z'
+                id: 285
+                message: '검색 설정 저장: 키워드↔의미 0.5, 추천 개수 3, 최소 적합도 0.12, 동의어 0줄, 업무용어 0개'
+                target: search
+              - … 외 10건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/roles:
     get:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 역할별 기능 권한표
+      description: '권한: users'
       operationId: roles
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
                 type: object
                 additionalProperties: {}
+              example:
+                features:
+                - name: 상담 화면
+                  code: console
+                - … 외 7건
+                roles:
+                - users: 14
+                  role: agent
+                  features:
+                  - console
+                  name: 상담사
+                - … 외 3건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/kms-index/{jobId}:
     get:
       tags:
@@ -1636,19 +5164,67 @@ paths:
         schema:
           type: string
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/IndexJob"
+                $ref: '#/components/schemas/IndexJob'
+              example:
+                job_id: idx_20261216_11
+                status: done
+                total: 2
+                done: 2
+                results:
+                - kms_no: 10
+                  steps:
+                  - '신청 기준 : 주문완료일 + 영업일 2일 이후에도 배송 중 상태로 변경이 안될 경우'
+                  - … 외 3건
+                  base_date: null
+                  representative: true
+                  related:
+                  - kms_no: 18
+                    relation: 중복
+                  - kms_no: 10
+                    relation: 상충
+                    note: 15번 문서와 출고지연 기준이 다름(2영업일 vs 3영업일)
+                  status: ok
+                - kms_no: 54
+                  steps:
+                  - 초기비밀번호 정책 언급가능 / 실제 초기비밀번호 언급 불가
+                  - … 외 3건
+                  base_date: null
+                  representative: true
+                  related: []
+                  status: ok
+                elapsed_ms: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/accounts:
     get:
       tags:
-      - account-controller
+      - 계정·권한
+      summary: 로그인 창의 시연 계정 목록 (활성 계정)
+      description: '권한: 없음'
       operationId: list_2
       responses:
-        "200":
+        '200':
           description: OK
           content:
             '*/*':
@@ -1657,6 +5233,36 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+              example:
+              - id: A1021
+                name: 김하늘
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+              - id: A1034
+                name: 박서준
+                team: 복지몰 1팀
+                role: agent
+                roleName: 상담사
+                active: true
+                features:
+                - console
+              - … 외 17건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   schemas:
     SettingsInput:
@@ -1701,7 +5307,7 @@ components:
           type: string
         a:
           type: string
-        "n":
+        n:
           type: string
         w:
           type: integer
@@ -1719,7 +5325,7 @@ components:
           type: string
         crit:
           type: boolean
-        "on":
+        'on':
           type: boolean
     Rubric:
       type: object
@@ -1736,14 +5342,14 @@ components:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/Item"
+            $ref: '#/components/schemas/Item'
         th:
-          $ref: "#/components/schemas/Th"
+          $ref: '#/components/schemas/Th'
     RubricInput:
       type: object
       properties:
         rubric:
-          $ref: "#/components/schemas/Rubric"
+          $ref: '#/components/schemas/Rubric'
         memo:
           type: string
     Th:
@@ -1789,7 +5395,7 @@ components:
     KmsInput:
       type: object
       properties:
-        "n":
+        n:
           type: integer
           format: int32
         title:
@@ -1858,7 +5464,7 @@ components:
         lines:
           type: array
           items:
-            $ref: "#/components/schemas/LineIn"
+            $ref: '#/components/schemas/LineIn'
     LineIn:
       type: object
       properties:
@@ -1901,7 +5507,7 @@ components:
       type: object
       properties:
         rubric:
-          $ref: "#/components/schemas/Rubric"
+          $ref: '#/components/schemas/Rubric'
         scenarioId:
           type: string
         variants:
@@ -1960,11 +5566,11 @@ components:
         add:
           type: array
           items:
-            $ref: "#/components/schemas/Item"
+            $ref: '#/components/schemas/Item'
         chg:
           type: array
           items:
-            $ref: "#/components/schemas/Item"
+            $ref: '#/components/schemas/Item'
         same:
           type: integer
           format: int32
@@ -2081,7 +5687,7 @@ components:
         results:
           type: array
           items:
-            $ref: "#/components/schemas/IndexResult"
+            $ref: '#/components/schemas/IndexResult'
         elapsed_ms:
           type: integer
           format: int64
@@ -2102,7 +5708,7 @@ components:
         related:
           type: array
           items:
-            $ref: "#/components/schemas/Related"
+            $ref: '#/components/schemas/Related'
         status:
           type: string
     Related:
@@ -2115,3 +5721,26 @@ components:
           type: string
         note:
           type: string
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+          example: forbidden
+        message:
+          type: string
+        traceId:
+          type: string
+  securitySchemes:
+    demoUser:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: '시연 계정 ID (예: A1021 상담사, M0101 QA 담당자)'
+    sso:
+      type: http
+      scheme: bearer
+      description: '운영: 발주사 SSO 액세스 토큰'
+security:
+- demoUser: []
+- sso: []

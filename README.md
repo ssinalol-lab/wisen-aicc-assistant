@@ -56,7 +56,7 @@ http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니�
 | `WISEN_AI_MODE`, `WISEN_AI_BASE_URL` | `local` | AI 엔진 서버(TA·추천·답변·요약·KMS 검색·AI QA 채점). `remote` 면 엔진 서버를 부르고 실패 시 내장 엔진으로 대체 |
 | `WISEN_STT_MODE`, `WISEN_STT_WS_URL` | `script` | `wisen` 이면 녹취를 실제 STT 서버 WebSocket 으로 송출. 그 밖에는 내장 STT 시뮬레이터로 송출 (상담 지원 > 녹취 파일) |
 
-엔진 연동 규격은 [docs/engine-integration.md](docs/engine-integration.md)에 있고, 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 API를 바로 호출해 볼 수 있습니다.
+설계서는 [docs/design.md](docs/design.md), 엔드포인트별 요청·응답 예시는 [docs/api-reference.md](docs/api-reference.md)(생성기 `tools/apidoc/gen.py`), 엔진 연동 규격은 [docs/engine-integration.md](docs/engine-integration.md)에 있고, 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 API를 바로 호출해 볼 수 있습니다.
 
 ## 데모 흐름
 
