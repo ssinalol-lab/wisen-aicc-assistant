@@ -38,6 +38,7 @@ export default function App() {
   const qc = useQueryClient()
   const loc = useLocation(), nav = useNavigate()
   const { data: me } = useQuery({ queryKey: ['me', currentUserId()], queryFn: () => api<Me>('/me') })
+  const { data: sys } = useQuery({ queryKey: ['sys-status'], queryFn: () => api<any>('/system/status') })
   const { data: accounts } = useQuery({ queryKey: ['accounts'], queryFn: () => api<Me[]>('/accounts') })
   const can = (f?: string) => !f || !!me?.features.includes(f)
   const isAdmin = loc.pathname.startsWith('/admin')
@@ -56,26 +57,7 @@ export default function App() {
     </div></div>)
   const guard = (feat: string, el: ReactElement) => (can(feat) ? el : noAdmin)
 
-  return (
-    <>
-      <header className={isAdmin ? 'adm' : ''}>
-        <h1>{isAdmin ? 'WiseN 통합 어드민' : 'WiseN AICC 상담 어시스턴트'}</h1>
-        {menus.length > 0 && <nav className="nav">
-          {menus.map((m) => (
-            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
-          ))}
-        </nav>}
-        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
-        <select className="whoSel" aria-label="시연 계정" value={me?.id || ''} onChange={(e) => switchUser(e.target.value)}>
-          {(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.roleName} · {a.team}</option>)}
-        </select>
-      </header>
-      {group && group.tabs.length > 1 && (
-        <nav id="sub" role="tablist">
-          {group.tabs.map(([p, n]) => <NavLink key={p} to={p}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
-        </nav>
-      )}
-      {me && (
+  const routes = me ? (
         <Routes>
           <Route path="/" element={<Navigate to="/dash" replace />} />
           <Route path="/dash" element={<Dashboard me={me} />} />
@@ -96,7 +78,45 @@ export default function App() {
           {['kms', 'types', 'index', 'sys'].map((p) => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="*" element={<Navigate to="/dash" replace />} />
         </Routes>
+  ) : null
+  const tab = group?.tabs.find(([p]) => loc.pathname.startsWith(p))
+  const llm = sys?.llm?.enabled
+  return (
+    <>
+      <header className="top">
+        <div className="logo"><i>W</i><span><b>WiseN</b><small>{isAdmin ? '통합 어드민' : 'AICC 상담 어시스턴트'}</small></span></div>
+        {isAdmin && <span className="adm">ADMIN</span>}
+        {!isAdmin && menus.length > 0 && <nav className="nav">
+          {menus.map((m) => (
+            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
+          ))}
+        </nav>}
+        <span className="sp" />
+        <span className="sys" title={sys?.stt}>STT · {llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
+        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
+        <div className="who"><span className="av">{me?.name?.[0] || '·'}</span>
+          <select className="whoSel" aria-label="시연 계정" value={me?.id || ''} onChange={(e) => switchUser(e.target.value)}>
+            {(accounts || []).map((a) => <option key={a.id} value={a.id}>{a.name} · {a.roleName} · {a.team}</option>)}
+          </select></div>
+      </header>
+      {!isAdmin && group && group.tabs.length > 1 && (
+        <nav id="sub" role="tablist">
+          {group.tabs.map(([p, n]) => <NavLink key={p} to={p}><button role="tab" aria-selected={loc.pathname.startsWith(p)}>{n}</button></NavLink>)}
+        </nav>
       )}
+      {me && isAdmin && adminMenus.length > 0 ? (
+        <div className="ashell">
+          <aside className="aside" aria-label="어드민 메뉴">
+            {adminMenus.map((m) => <div className="grp" key={m.n}><b>{m.n}</b>
+              {m.tabs.map(([p, n]) => <NavLink key={p} to={p} className={({ isActive }) => (isActive ? 'active' : '')}>{n}</NavLink>)}</div>)}
+            <div className="ver"><b>WiseN Admin v1.0</b>BMT 환경 · PostgreSQL</div>
+          </aside>
+          <div className="amain">
+            {group && tab && <div className="phead"><div><div className="crumb">{group.n}  ›  {tab[1]}</div><h1>{tab[1]}</h1></div></div>}
+            {routes}
+          </div>
+        </div>
+      ) : routes}
     </>
   )
 }
