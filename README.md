@@ -53,6 +53,10 @@ http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니�
 | `DB_USER`, `DB_PASSWORD` | `sa` / 빈 값 | DB 계정 |
 | `WISEN_LLM_BASE_URL` | 없음 | WiseN sLLM(OpenAI 호환 `/v1/chat/completions`) 주소. 없으면 규칙 엔진만 사용 |
 | `WISEN_LLM_MODEL`, `WISEN_LLM_API_KEY` | 없음 | sLLM 모델명과 키 |
+| `WISEN_AI_MODE`, `WISEN_AI_BASE_URL` | `local` | AI 엔진 서버(TA·추천·답변·요약·KMS 검색). `remote` 면 엔진 서버를 부르고 실패 시 내장 엔진으로 대체 |
+| `WISEN_STT_MODE`, `WISEN_STT_WS_URL` | `script` | `wisen` 이면 녹취 WAV 를 STT WebSocket 으로 실시간 송출 |
+
+엔진 연동 규격은 [docs/engine-integration.md](docs/engine-integration.md)에 있고, 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 API를 바로 호출해 볼 수 있습니다.
 
 ## 데모 흐름
 

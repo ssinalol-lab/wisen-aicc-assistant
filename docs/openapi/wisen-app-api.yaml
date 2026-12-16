@@ -1,0 +1,2117 @@
+openapi: 3.1.0
+info:
+  title: WiseN AICC 상담 어시스턴트 API
+  description: "응용 API(화면 ↔ 백엔드)와 AI 엔진 계약. 시연 계정은 X-User-Id 헤더로 고른다 (운영: SSO 토큰)."
+  version: 0.2.0
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+paths:
+  /api/v1/search/settings:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: settings
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SettingEntity"
+    put:
+      tags:
+      - knowledge-controller
+      operationId: saveSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SettingEntity"
+  /api/v1/rubrics/{id}:
+    put:
+      tags:
+      - qa-controller
+      operationId: save
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RubricInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    delete:
+      tags:
+      - qa-controller
+      operationId: delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/{id}/teams:
+    put:
+      tags:
+      - qa-controller
+      operationId: teams
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamsInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/{id}/meta:
+    put:
+      tags:
+      - qa-controller
+      operationId: rename
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/kms/{n}:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: kms
+      parameters:
+      - name: "n"
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    put:
+      tags:
+      - knowledge-controller
+      operationId: updateKms
+      parameters:
+      - name: "n"
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KmsInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    delete:
+      tags:
+      - knowledge-controller
+      operationId: deleteKms
+      parameters:
+      - name: "n"
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+  /api/v1/consult-types/{code}:
+    put:
+      tags:
+      - knowledge-controller
+      operationId: updateType
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TypeInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TypeCode"
+    delete:
+      tags:
+      - knowledge-controller
+      operationId: deleteType
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+  /api/v1/calls/{id}/summary:
+    put:
+      tags:
+      - call-controller
+      operationId: summary
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummaryInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/users/{id}:
+    put:
+      tags:
+      - account-controller
+      operationId: update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/scenarios/{id}:
+    get:
+      tags:
+      - scenario-controller
+      operationId: get
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    put:
+      tags:
+      - scenario-controller
+      operationId: update_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/In"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    delete:
+      tags:
+      - scenario-controller
+      operationId: delete_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/roles/{role}:
+    put:
+      tags:
+      - account-controller
+      operationId: saveRole
+      parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/search/index:rebuild:
+    post:
+      tags:
+      - knowledge-controller
+      operationId: rebuild
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Stats"
+  /api/v1/rubrics:
+    get:
+      tags:
+      - qa-controller
+      operationId: sets
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+    post:
+      tags:
+      - qa-controller
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/{id}/default:
+    post:
+      tags:
+      - qa-controller
+      operationId: makeDefault
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/test:
+    post:
+      tags:
+      - qa-controller
+      operationId: test
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/rescore:
+    post:
+      tags:
+      - qa-controller
+      operationId: rescore
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/results/{id}/review:
+    post:
+      tags:
+      - qa-controller
+      operationId: review
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/results/{id}/review:undo:
+    post:
+      tags:
+      - qa-controller
+      operationId: undo
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/results/{id}/llm:
+    post:
+      tags:
+      - qa-controller
+      operationId: llmOne
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/results/{id}/appeal:
+    post:
+      tags:
+      - qa-controller
+      operationId: appeal
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppealInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/results/{id}/alt-score:
+    post:
+      tags:
+      - qa-controller
+      operationId: alt
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AltInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/kms:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: kmsList
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    post:
+      tags:
+      - knowledge-controller
+      operationId: createKms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KmsInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/kms/{n}:revert:
+    post:
+      tags:
+      - knowledge-controller
+      operationId: revert
+      parameters:
+      - name: "n"
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/ingest/stt/{callId}/segments:
+    post:
+      tags:
+      - STT 연동
+      summary: (엔진 → WiseN) STT 전사 결과 수신
+      description: push 방식 STT 게이트웨이용. 헤더 X-Engine-Token. is_final=false 는 화면 자막만
+        갱신.
+      operationId: ingest
+      parameters:
+      - name: callId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Engine-Token
+        in: header
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestSegment"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/import:preview:
+    post:
+      tags:
+      - knowledge-controller
+      operationId: preview
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Preview"
+  /api/v1/import/{id}:apply:
+    post:
+      tags:
+      - knowledge-controller
+      operationId: apply
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/consult-types:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: types
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    post:
+      tags:
+      - knowledge-controller
+      operationId: createType
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TypeInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TypeCode"
+  /api/v1/coachings:
+    get:
+      tags:
+      - coaching-controller
+      operationId: list
+      parameters:
+      - name: agentId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    post:
+      tags:
+      - coaching-controller
+      operationId: create_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/coachings/{id}:done:
+    post:
+      tags:
+      - coaching-controller
+      operationId: done
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DoneInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/coachings/{id}:ack:
+    post:
+      tags:
+      - coaching-controller
+      operationId: ack
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AckInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/coachings/acks:
+    get:
+      tags:
+      - coaching-controller
+      operationId: acks
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+    post:
+      tags:
+      - coaching-controller
+      operationId: ack_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyAck"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+  /api/v1/calls:
+    post:
+      tags:
+      - call-controller
+      operationId: create_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}:step:
+    post:
+      tags:
+      - call-controller
+      operationId: step
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}:play:
+    post:
+      tags:
+      - call-controller
+      operationId: play
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}:pause:
+    post:
+      tags:
+      - call-controller
+      operationId: pause
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}:end:
+    post:
+      tags:
+      - call-controller
+      operationId: end
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/utterance:
+    post:
+      tags:
+      - call-controller
+      operationId: utterance
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UtteranceInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/segments:import:
+    post:
+      tags:
+      - call-controller
+      operationId: importSegments
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/recording:
+    post:
+      tags:
+      - STT 연동
+      summary: 녹취 WAV 를 STT 로 실시간 송출 시작
+      description: "PCM 16-bit·μ-law·A-law WAV. 스테레오는 채널별(상담사·고객) WebSocket 2개, 모노\
+        는 1개 + 화자 분리. speed 는 0.5~4배."
+      operationId: upload
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: speed
+        in: query
+        required: false
+        schema:
+          type: number
+          format: double
+          default: 1.0
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/recording:stop:
+    post:
+      tags:
+      - STT 연동
+      summary: 녹취 송출 중지
+      operationId: stop
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/feedback:
+    post:
+      tags:
+      - call-controller
+      operationId: feedback
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+                  format: int32
+  /api/v1/admin/users:
+    get:
+      tags:
+      - account-controller
+      operationId: users
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    post:
+      tags:
+      - account-controller
+      operationId: create_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/scenarios:
+    get:
+      tags:
+      - scenario-controller
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    post:
+      tags:
+      - scenario-controller
+      operationId: create_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/In"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/scenarios/parse:
+    post:
+      tags:
+      - scenario-controller
+      operationId: parse
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/In"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties:
+                    type: string
+  /api/v1/admin/kms-index:
+    post:
+      tags:
+      - 엔진 상태
+      summary: KMS 사전 처리 시작 (엔진 /kms/index)
+      operationId: index
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IndexRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/IndexAccepted"
+  /api/v1/system/status:
+    get:
+      tags:
+      - meta-controller
+      operationId: status
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/system/interfaces:
+    get:
+      tags:
+      - meta-controller
+      operationId: interfaces
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties:
+                    type: string
+  /api/v1/system/engines:
+    get:
+      tags:
+      - 엔진 상태
+      summary: 엔진 연결 상태
+      operationId: engines
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/search/index:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: index_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Stats"
+  /api/v1/search/feedback:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: feedback_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+    delete:
+      tags:
+      - knowledge-controller
+      operationId: resetFeedback
+      responses:
+        "200":
+          description: OK
+  /api/v1/scenarios:
+    get:
+      tags:
+      - meta-controller
+      operationId: scenarios
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/v1/rubrics/{id}/versions:
+    get:
+      tags:
+      - qa-controller
+      operationId: versions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/v1/rubrics/{id}/versions/{v}:
+    get:
+      tags:
+      - qa-controller
+      operationId: version
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: v
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rubric"
+  /api/v1/rubrics/mine:
+    get:
+      tags:
+      - qa-controller
+      operationId: mine
+      parameters:
+      - name: agentId
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/rubrics/defaults:
+    get:
+      tags:
+      - qa-controller
+      operationId: defaults
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Rubric"
+  /api/v1/rubrics/default:
+    get:
+      tags:
+      - qa-controller
+      operationId: rubric
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/qa/weak-items:
+    get:
+      tags:
+      - qa-controller
+      operationId: weak
+      parameters:
+      - name: agentId
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/v1/qa/stats:
+    get:
+      tags:
+      - qa-controller
+      operationId: stats
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/v1/qa/results:
+    get:
+      tags:
+      - qa-controller
+      operationId: results
+      parameters:
+      - name: agentId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: team
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: full
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/v1/qa/results/{id}:
+    get:
+      tags:
+      - qa-controller
+      operationId: detail
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/me:
+    get:
+      tags:
+      - account-controller
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/kms:export:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: export
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/v1/kms/search:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: search
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: topK
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/dashboards/me:
+    get:
+      tags:
+      - qa-controller
+      operationId: dashboard
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/snapshot:
+    get:
+      tags:
+      - call-controller
+      operationId: snapshot
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/calls/{id}/ccap-preview:
+    get:
+      tags:
+      - call-controller
+      operationId: ccap
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/audit-logs:
+    get:
+      tags:
+      - knowledge-controller
+      operationId: audit
+      parameters:
+      - name: target
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntity"
+  /api/v1/admin/roles:
+    get:
+      tags:
+      - account-controller
+      operationId: roles
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/v1/admin/kms-index/{jobId}:
+    get:
+      tags:
+      - 엔진 상태
+      summary: KMS 사전 처리 진행 확인
+      operationId: job
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/IndexJob"
+  /api/v1/accounts:
+    get:
+      tags:
+      - account-controller
+      operationId: list_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+components:
+  schemas:
+    SettingsInput:
+      type: object
+      properties:
+        alpha:
+          type: number
+          format: double
+        topk:
+          type: integer
+          format: int32
+        minScore:
+          type: number
+          format: double
+        synonyms:
+          type: string
+        terms:
+          type: string
+    SettingEntity:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        alpha:
+          type: number
+          format: double
+        topk:
+          type: integer
+          format: int32
+        minScore:
+          type: number
+          format: double
+        synonyms:
+          type: string
+        terms:
+          type: string
+    Item:
+      type: object
+      properties:
+        id:
+          type: string
+        a:
+          type: string
+        "n":
+          type: string
+        w:
+          type: integer
+          format: int32
+        m:
+          type: string
+        s:
+          type: string
+        k:
+          type: integer
+          format: int32
+        kw:
+          type: string
+        tip:
+          type: string
+        crit:
+          type: boolean
+        "on":
+          type: boolean
+    Rubric:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        std:
+          type: string
+        version:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        th:
+          $ref: "#/components/schemas/Th"
+    RubricInput:
+      type: object
+      properties:
+        rubric:
+          $ref: "#/components/schemas/Rubric"
+        memo:
+          type: string
+    Th:
+      type: object
+      properties:
+        pass:
+          type: number
+          format: double
+        review:
+          type: number
+          format: double
+        conf:
+          type: integer
+          format: int32
+        S:
+          type: number
+          format: double
+        A:
+          type: number
+          format: double
+        B:
+          type: number
+          format: double
+        C:
+          type: number
+          format: double
+    TeamsInput:
+      type: object
+      properties:
+        teams:
+          type: array
+          items:
+            type: string
+    SetInput:
+      type: object
+      properties:
+        name:
+          type: string
+        desc:
+          type: string
+        copyFrom:
+          type: string
+    KmsInput:
+      type: object
+      properties:
+        "n":
+          type: integer
+          format: int32
+        title:
+          type: string
+        answer:
+          type: string
+        code:
+          type: string
+        channel:
+          type: string
+        conflict:
+          type: string
+    TypeInput:
+      type: object
+      properties:
+        code:
+          type: string
+        large:
+          type: string
+        middle:
+          type: string
+        small:
+          type: string
+    TypeCode:
+      type: object
+      properties:
+        c:
+          type: string
+        l:
+          type: string
+        m:
+          type: string
+        s:
+          type: string
+    SummaryInput:
+      type: object
+      properties:
+        inquiry:
+          type: string
+        action:
+          type: string
+        result:
+          type: string
+    UserInput:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        team:
+          type: string
+        role:
+          type: string
+        active:
+          type: boolean
+    In:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineIn"
+    LineIn:
+      type: object
+      properties:
+        r:
+          type: string
+        t:
+          type: string
+    RoleInput:
+      type: object
+      properties:
+        features:
+          type: array
+          items:
+            type: string
+    Stats:
+      type: object
+      properties:
+        docs:
+          type: integer
+          format: int32
+        chunks:
+          type: integer
+          format: int32
+        vocab:
+          type: integer
+          format: int32
+        dims:
+          type: integer
+          format: int32
+        used:
+          type: integer
+          format: int32
+        builtAtMillis:
+          type: integer
+          format: int64
+        buildMs:
+          type: integer
+          format: int64
+    TestInput:
+      type: object
+      properties:
+        rubric:
+          $ref: "#/components/schemas/Rubric"
+        scenarioId:
+          type: string
+        variants:
+          type: array
+          items:
+            type: string
+    ReviewInput:
+      type: object
+      properties:
+        adjust:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+        memo:
+          type: string
+    AppealInput:
+      type: object
+      properties:
+        reason:
+          type: string
+    AltInput:
+      type: object
+      properties:
+        rubricId:
+          type: string
+    IngestSegment:
+      type: object
+      properties:
+        speaker:
+          type: string
+        text:
+          type: string
+        is_final:
+          type: boolean
+        start_ms:
+          type: integer
+          format: int64
+        end_ms:
+          type: integer
+          format: int64
+        confidence:
+          type: number
+          format: double
+        sentiment:
+          type: string
+    Preview:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        fileName:
+          type: string
+        add:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        chg:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        same:
+          type: integer
+          format: int32
+        at:
+          type: integer
+          format: int64
+    CreateInput:
+      type: object
+      properties:
+        agentId:
+          type: string
+        callId:
+          type: string
+        itemId:
+          type: string
+        title:
+          type: string
+        note:
+          type: string
+        due:
+          type: string
+    DoneInput:
+      type: object
+      properties:
+        result:
+          type: string
+    AckInput:
+      type: object
+      properties:
+        comment:
+          type: string
+    DailyAck:
+      type: object
+      properties:
+        day:
+          type: string
+    PlayInput:
+      type: object
+      properties:
+        speed:
+          type: integer
+          format: int32
+    UtteranceInput:
+      type: object
+      properties:
+        r:
+          type: string
+        t:
+          type: string
+    ImportInput:
+      type: object
+      properties:
+        text:
+          type: string
+    FeedbackInput:
+      type: object
+      properties:
+        kmsNo:
+          type: integer
+          format: int32
+        vote:
+          type: integer
+          format: int32
+    IndexRequest:
+      type: object
+      properties:
+        kms_nos:
+          type: array
+          items:
+            type: integer
+            format: int32
+        force:
+          type: boolean
+        model:
+          type: string
+    IndexAccepted:
+      type: object
+      properties:
+        job_id:
+          type: string
+        total:
+          type: integer
+          format: int32
+        status:
+          type: string
+    AuditEntity:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        actor:
+          type: string
+        target:
+          type: string
+        message:
+          type: string
+    IndexJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+        total:
+          type: integer
+          format: int32
+        done:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndexResult"
+        elapsed_ms:
+          type: integer
+          format: int64
+    IndexResult:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        steps:
+          type: array
+          items:
+            type: string
+        base_date:
+          type: string
+        representative:
+          type: boolean
+        related:
+          type: array
+          items:
+            $ref: "#/components/schemas/Related"
+        status:
+          type: string
+    Related:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        relation:
+          type: string
+        note:
+          type: string

@@ -1,0 +1,42 @@
+package com.gsn.wisen.integration;
+
+import com.gsn.wisen.account.Accounts;
+import com.gsn.wisen.integration.ai.AiApi;
+import com.gsn.wisen.integration.ai.AiEngines;
+import com.gsn.wisen.integration.stt.SttStreamer;
+import com.gsn.wisen.llm.LlmGateway;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** 엔진별 연결 방식·상태·최근 지연을 한눈에 (시연 전 점검), KMS 사전 처리 시작·확인. */
+@RestController
+@Tag(name = "엔진 상태")
+public class EngineStatusController {
+    private final AiEngines ai; private final SttStreamer stt; private final LlmGateway llm; private final Accounts acc;
+    public EngineStatusController(AiEngines ai, SttStreamer stt, LlmGateway llm, Accounts acc) { this.ai = ai; this.stt = stt; this.llm = llm; this.acc = acc; }
+
+    @Operation(summary = "엔진 연결 상태")
+    @GetMapping("/api/v1/system/engines")
+    public Map<String, Object> engines() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        var a = ai.config();
+        m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(),
+                "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs())));
+        var s = stt.config();
+        m.put("stt", Map.of("mode", stt.enabled() ? "wisen" : "script", "wsUrl", stt.enabled() ? s.wsUrl() : "", "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
+        m.put("llm", Map.of("mode", llm.enabled() ? "vllm" : "off", "model", llm.model(), "use", "AI QA 채점(qa_score)·요약 대체 경로"));
+        return m;
+    }
+
+    @Operation(summary = "KMS 사전 처리 시작 (엔진 /kms/index)")
+    @PostMapping("/api/v1/admin/kms-index")
+    public AiApi.IndexAccepted index(@RequestBody(required = false) AiApi.IndexRequest r) { acc.require("km"); return ai.index(r); }
+
+    @Operation(summary = "KMS 사전 처리 진행 확인")
+    @GetMapping("/api/v1/admin/kms-index/{jobId}")
+    public AiApi.IndexJob job(@PathVariable String jobId) { acc.require("km"); return ai.indexJob(jobId); }
+}

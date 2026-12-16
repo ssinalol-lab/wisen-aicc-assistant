@@ -24,6 +24,47 @@ wisen:
     base-url: ${WISEN_LLM_BASE_URL:}
     model: ${WISEN_LLM_MODEL:}
     api-key: ${WISEN_LLM_API_KEY:}
+    timeout-ms: ${WISEN_LLM_TIMEOUT_MS:30000}
+    system-as-user: ${WISEN_LLM_SYSTEM_AS_USER:false}
+  engine:
+    # WiseN AI 엔진 서버 (TA·Assist·Summary·KMS 검색). local = 백엔드 내장 규칙 엔진, remote = base-url 의 엔진 서버.
+    ai:
+      mode: ${WISEN_AI_MODE:local}
+      base-url: ${WISEN_AI_BASE_URL:}
+      api-key: ${WISEN_AI_API_KEY:}
+      ta-ms: 1500
+      recommend-ms: 1500
+      answer-ms: 3000
+      summary-ms: 5000
+      search-ms: 3000
+      index-ms: 10000
+    # WiseN STT. script = 시연 대본 재생, wisen = 녹취를 STT WebSocket 으로 실시간 송출해 전사 수신 (STT 서버 WebSocket 가이드 v2.0.3).
+    stt:
+      mode: ${WISEN_STT_MODE:script}
+      ws-url: ${WISEN_STT_WS_URL:}
+      http-url: ${WISEN_STT_HTTP_URL:}
+      api-key: ${WISEN_STT_API_KEY:}
+      sample-rate: ${WISEN_STT_SAMPLE_RATE:8000}
+      payload-bytes: ${WISEN_STT_PAYLOAD_BYTES:3200}
+      agent-channel: 1
+      con-id: IN
+      division: ${WISEN_STT_DIVISION:}
+      control-timeout-ms: 3000
+      final-timeout-ms: 10000
+    ingest:
+      token: ${WISEN_INGEST_TOKEN:}
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+  group-configs:
+    - group: app
+      display-name: WiseN 응용 API (화면 ↔ 백엔드)
+      paths-to-match: /api/**
+    - group: engine
+      display-name: WiseN AI 엔진 계약 (BMT Mock API 1차안)
+      paths-to-match: /engine-api/**
 management:
   endpoints:
     web:

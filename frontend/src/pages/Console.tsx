@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { api, ms } from '../lib/api'
+import { api, ms, currentUserId } from '../lib/api'
 import { useCall } from '../lib/session'
 import { useCallStream } from '../lib/stomp'
 import type { Me, Rec, Snapshot } from '../lib/types'
@@ -137,9 +137,9 @@ export default function Console({ me }: { me: Me }) {
             </div>
           </div>
           <div className="card">
-            <h2 className="ai">다음 할 일 · 처리 절차 <span className="r">{a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            <h2 className="ai">다음 할 일 · 처리 절차 <span className="r">{(a as any).engine && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
             {a.nextAction ? <>
-              <div className="nba"><span className="tag">지금 안내</span><p>{a.nextAction.text}</p></div>
+              <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>
               {steps.length > 0 && <ol className="steps" style={{ gridTemplateColumns: `repeat(${Math.min(steps.length, 4)},minmax(0,1fr))` }}>{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
             </> : <p className="empty">추천 지식이 정해지면 단계별 처리 절차를 보여줍니다.</p>}
           </div>
@@ -192,7 +192,13 @@ function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: strin
 }
 
 function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: () => void; onSpec: () => void; say: (m: string) => void }) {
-  const [role, setRole] = useState<'c' | 'a'>('c'), [text, setText] = useState('')
+  const [role, setRole] = useState<'c' | 'a'>('c'), [text, setText] = useState(''), [speed, setSpeed] = useState(1)
+  const { data: eng } = useQuery({ queryKey: ['engines'], queryFn: () => api<any>('/system/engines'), staleTime: 60_000 })
+  const sttOn = eng?.stt?.mode === 'wisen'
+  const send = async (f: File) => {
+    const fd = new FormData(); fd.append('file', f); fd.append('speed', String(speed))
+    try { const r = await fetch(`/api/v1/calls/${snap.callId}/recording`, { method: 'POST', body: fd, headers: { 'X-User-Id': currentUserId() } }); if (!r.ok) throw new Error((await r.json()).message || r.statusText) } catch (er: any) { say(er.message) }
+  }
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); if (!text.trim()) return
     try { await api(`/calls/${snap.callId}/utterance`, { method: 'POST', json: { r: role, t: text } }); setText(''); setRole(role === 'c' ? 'a' : 'c') } catch (er: any) { say(er.message) }
@@ -205,6 +211,12 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
         <div className="box"><input type="text" placeholder="발화를 입력하고 Enter" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /><button className="soft sm">추가</button></div>
       </form>
       <div className="dz"><button type="button" className="lnk" onClick={onPaste}>전사·Contact Lens JSON 붙여넣기</button><span>·</span><button type="button" className="lnk" onClick={onSpec}>연동 규격</button></div>
+      {sttOn && <form className="dz" onSubmit={(e) => e.preventDefault()} style={{ gap: 8, alignItems: 'center' }}>
+        <span className="mute" style={{ fontSize: 12.5 }}>녹취 WAV → STT 실시간 송출</span>
+        <input type="file" accept=".wav,audio/wav" style={{ fontSize: 12 }} onChange={(e) => { const f = e.target.files?.[0]; if (f) send(f); e.target.value = '' }} />
+        <select value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="송출 속도">{[1, 1.5, 2].map((v) => <option key={v} value={v}>{v}배속</option>)}</select>
+        {(snap as any).recording?.state === 'streaming' && <><span className="badge p">송출 {Math.round((snap as any).recording.position)}/{Math.round((snap as any).recording.seconds)}초</span><button type="button" className="sm" onClick={() => api(`/calls/${snap.callId}/recording:stop`, { method: 'POST' })}>중지</button></>}
+      </form>}
     </div>
   )
 }

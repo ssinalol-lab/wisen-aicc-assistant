@@ -1,0 +1,653 @@
+openapi: 3.1.0
+info:
+  title: WiseN AI 엔진 API
+  version: 1.0.0-draft
+  description: '현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드. 엔진 서버(sLLM·임베딩·벡터 검색·오케스트레이션)가
+    구현하고 WiseN 백엔드가 호출한다. 백엔드 내장 규칙 엔진도 같은 계약을 /engine-api 아래에 노출한다.
+
+
+    오류: {"detail": {"error_code", "message", "conversation_id"}}. sLLM 실패·시간 초과는 오류가
+    아니라 HTTP 200 + status=fallback.
+
+    error_code: CONTENT_REQUIRED(400), CONTENT_TOO_LONG(400), KMS_NOT_FOUND(404),
+    JOB_NOT_FOUND(404), INDEX_NOT_READY(409), INDEX_RUNNING(409), VALIDATION_ERROR(422),
+    INTERNAL_ERROR(500).'
+servers:
+- url: http://ai-engine:36061
+  description: AI 엔진 서버 (예시 주소)
+- url: http://localhost:8080/engine-api
+  description: WiseN 백엔드 내장 구현
+tags:
+- name: AI 엔진 계약 (내장 구현)
+  description: 현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드
+paths:
+  /ta/analyze:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: 'TA: 상담유형 분류·키워드 (고객 발화마다)'
+      operationId: ta
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /summary/consult:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: 'AI Summary: 문의·처리·결과 (통화 종료 후)'
+      operationId: sum
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummaryRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummaryResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: KMS_NOT_FOUND · JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /kms/search:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: KMS 검색
+      operationId: search
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: INDEX_NOT_READY · INDEX_RUNNING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /kms/index:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: KMS 사전 처리 시작 (처리 절차·기준일·중복·상충)
+      operationId: index
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IndexRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexAccepted'
+        '404':
+          description: KMS_NOT_FOUND · JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: INDEX_NOT_READY · INDEX_RUNNING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /assist/recommend:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: 'Assist 지식 추천: 출처·처리 절차'
+      operationId: rec
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: INDEX_NOT_READY · INDEX_RUNNING
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /assist/answer:
+    post:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: Assist 추천 답변 생성
+      operationId: ans
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResponse'
+        '400':
+          description: CONTENT_REQUIRED · CONTENT_TOO_LONG
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '404':
+          description: KMS_NOT_FOUND · JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /kms/{kmsNo}:
+    get:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: KMS 원문
+      operationId: kms
+      parameters:
+      - name: kmsNo
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KmsDoc'
+        '404':
+          description: KMS_NOT_FOUND · JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '422':
+          description: VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /kms/index/{jobId}:
+    get:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: KMS 사전 처리 진행 확인
+      operationId: job
+      parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexJob'
+        '404':
+          description: KMS_NOT_FOUND · JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /health:
+    get:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: 상태 확인
+      operationId: health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  schemas:
+    TaRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+        with_candidates:
+          type: boolean
+        model:
+          type: string
+    Candidate:
+      type: object
+      properties:
+        rank:
+          type: integer
+          format: int32
+        code:
+          type: string
+        path:
+          type: string
+        confidence:
+          type: integer
+          format: int32
+    Category:
+      type: object
+      properties:
+        code:
+          type: string
+        large:
+          type: string
+        middle:
+          type: string
+        small:
+          type: string
+    TaResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        category:
+          $ref: '#/components/schemas/Category'
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candidate'
+        keywords:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+    SummaryRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+        kms_refs:
+          type: array
+          items:
+            type: integer
+            format: int32
+        model:
+          type: string
+    SummaryResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        inquiry:
+          type: string
+        action:
+          type: string
+        result:
+          type: string
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+        timing:
+          $ref: '#/components/schemas/Timing'
+    Timing:
+      type: object
+      properties:
+        retrieval_ms:
+          type: integer
+          format: int64
+        llm_ms:
+          type: integer
+          format: int64
+    SearchRequest:
+      type: object
+      properties:
+        query:
+          type: string
+        top_k:
+          type: integer
+          format: int32
+        model:
+          type: string
+    Related:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        relation:
+          type: string
+        note:
+          type: string
+    SearchItem:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        title:
+          type: string
+        score:
+          type: number
+          format: double
+        base_date:
+          type: string
+        representative:
+          type: boolean
+        related:
+          type: array
+          items:
+            $ref: '#/components/schemas/Related'
+    SearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchItem'
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+        timing:
+          $ref: '#/components/schemas/Timing'
+    IndexRequest:
+      type: object
+      properties:
+        kms_nos:
+          type: array
+          items:
+            type: integer
+            format: int32
+        force:
+          type: boolean
+        model:
+          type: string
+    IndexAccepted:
+      type: object
+      properties:
+        job_id:
+          type: string
+        total:
+          type: integer
+          format: int32
+        status:
+          type: string
+    RecommendRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        cntnt:
+          type: string
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+        type_code:
+          type: string
+        top_k:
+          type: integer
+          format: int32
+        model:
+          type: string
+    RecommendResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        steps:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+        timing:
+          $ref: '#/components/schemas/Timing'
+    Source:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        title:
+          type: string
+    AnswerRequest:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        cntnt:
+          type: string
+        history:
+          type: array
+          items:
+            type: object
+            additionalProperties:
+              type: string
+        kms_nos:
+          type: array
+          items:
+            type: integer
+            format: int32
+        model:
+          type: string
+    AnswerResponse:
+      type: object
+      properties:
+        conversation_id:
+          type: string
+        rcmd_cntnt:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+        status:
+          type: string
+        elapsed_ms:
+          type: integer
+          format: int64
+        timing:
+          $ref: '#/components/schemas/Timing'
+    KmsDoc:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        title:
+          type: string
+        body:
+          type: string
+    IndexJob:
+      type: object
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+        total:
+          type: integer
+          format: int32
+        done:
+          type: integer
+          format: int32
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexResult'
+        elapsed_ms:
+          type: integer
+          format: int64
+    IndexResult:
+      type: object
+      properties:
+        kms_no:
+          type: integer
+          format: int32
+        steps:
+          type: array
+          items:
+            type: string
+        base_date:
+          type: string
+        representative:
+          type: boolean
+        related:
+          type: array
+          items:
+            $ref: '#/components/schemas/Related'
+        status:
+          type: string
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+        llm:
+          type: string
+        index:
+          type: string
+        kms_count:
+          type: integer
+          format: int32
+    ErrorDetail:
+      type: object
+      properties:
+        error_code:
+          type: string
+          example: CONTENT_REQUIRED
+        message:
+          type: string
+        conversation_id:
+          type:
+          - string
+          - 'null'
+    ErrorBody:
+      type: object
+      properties:
+        detail:
+          $ref: '#/components/schemas/ErrorDetail'

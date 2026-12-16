@@ -10,8 +10,8 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/calls")
 public class CallController {
-    private final CallService calls; private final KnowledgeService ks; private final Accounts acc;
-    public CallController(CallService calls, KnowledgeService ks, Accounts acc) { this.calls = calls; this.ks = ks; this.acc = acc; }
+    private final CallService calls; private final KnowledgeService ks; private final Accounts acc; private final com.gsn.wisen.integration.stt.SttStreamer stt;
+    public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt) { this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
 
     public record CreateInput(String scenarioId) {}
     public record PlayInput(Integer speed) {}
@@ -35,7 +35,7 @@ public class CallController {
     public Map<String, Object> step(@PathVariable String id) { calls.step(calls.get(id)); return Map.of("ok", true); }
 
     @PostMapping("/{id}:end")
-    public Map<String, Object> end(@PathVariable String id) { calls.end(calls.get(id)); return Map.of("ok", true); }
+    public Map<String, Object> end(@PathVariable String id) { stt.stop(id); calls.end(calls.get(id)); return Map.of("ok", true); }
 
     @PostMapping("/{id}/utterance")
     public Map<String, Object> utterance(@PathVariable String id, @RequestBody UtteranceInput in) { calls.utterance(calls.get(id), in.r(), in.t()); return Map.of("ok", true); }

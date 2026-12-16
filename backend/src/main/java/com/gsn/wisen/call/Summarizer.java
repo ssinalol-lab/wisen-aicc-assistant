@@ -29,7 +29,10 @@ public class Summarizer {
         return r.length() > 110 ? r.substring(0, 110) : r;
     }
 
-    public Summary summarize(List<Line> lines, List<Hit> rs, List<Intent> it) {
+    public Summary summarize(List<Line> lines, List<Hit> rs, List<Intent> it) { return summarize(lines, rs, it, true); }
+
+    /** useLlm=false 면 규칙 요약만 (내장 AI 엔진·대체 경로용). */
+    public Summary summarize(List<Line> lines, List<Hit> rs, List<Intent> it, boolean useLlm) {
         List<Line> body = lines.stream().filter(l -> !Text.isMeta(l.t())).toList();
         List<String> c = body.stream().filter(l -> "c".equals(l.r())).map(l -> Text.mask(l.t()).text()).toList();
         List<String> a = body.stream().filter(l -> "a".equals(l.r())).map(l -> Text.mask(l.t()).text()).toList();
@@ -38,7 +41,7 @@ public class Summarizer {
         List<String> kw = engine.terms(String.join(" ", body.stream().map(Line::t).toList()));
         List<Integer> rec = rs.stream().limit(3).map(h -> h.d().n()).toList();
 
-        if (llm.enabled()) {
+        if (useLlm && llm.enabled()) {
             StringBuilder p = new StringBuilder("아래 상담 전사를 문의 내용, 처리 내용, 상담 결과로 각각 한두 문장씩 요약하세요. 개인정보는 이미 가려져 있습니다.\n");
             p.append("JSON 으로만 답하세요: {\"inquiry\":\"...\",\"action\":\"...\",\"result\":\"...\"}\n\n");
             if (i0 != null) p.append("상담유형: ").append(i0.t().l()).append(" > ").append(i0.t().m()).append(" > ").append(i0.t().s()).append('\n');

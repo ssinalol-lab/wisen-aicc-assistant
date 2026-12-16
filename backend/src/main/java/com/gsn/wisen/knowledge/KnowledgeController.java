@@ -19,10 +19,11 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/v1")
 public class KnowledgeController {
+    private final com.gsn.wisen.integration.ai.AiEngines ai;
     private final KnowledgeService ks; private final ImportService imp; private final SearchEngine engine; private final Accounts acc; private final Audit audit;
 
-    public KnowledgeController(KnowledgeService ks, ImportService imp, SearchEngine engine, Accounts acc, Audit audit) {
-        this.ks = ks; this.imp = imp; this.engine = engine; this.acc = acc; this.audit = audit;
+    public KnowledgeController(KnowledgeService ks, ImportService imp, SearchEngine engine, Accounts acc, Audit audit, com.gsn.wisen.integration.ai.AiEngines ai) {
+        this.ks = ks; this.imp = imp; this.engine = engine; this.acc = acc; this.audit = audit; this.ai = ai;
     }
 
     // ----- 검색 -----
@@ -30,6 +31,14 @@ public class KnowledgeController {
     public Map<String, Object> search(@RequestParam String q, @RequestParam(required = false) Integer topK) {
         long t0 = System.nanoTime();
         var query = engine.qOfText(q);
+        if (ai.remote() && q != null && !q.isBlank()) {
+            // 원격 AI 엔진 /kms/search (실패하면 AiEngines 가 내장 검색으로 대체, status=fallback)
+            int k0 = topK == null ? 6 : Math.max(1, Math.min(20, topK));
+            var r = ai.search(new com.gsn.wisen.integration.ai.AiApi.SearchRequest(q.length() > 500 ? q.substring(0, 500) : q, k0, null));
+            List<Map<String, Object>> items = new java.util.ArrayList<>();
+            for (var it : r.items()) { var d = engine.doc(it.kms_no()); if (d == null) continue; var m = hit(new Hit(d, it.score(), 0, 0, ""), query, 1); m.put("score", (int) Math.round(100 * it.score())); m.put("related", it.related()); m.put("representative", it.representative()); items.add(m); }
+            return Map.of("items", items, "tokens", query.keySet(), "ms", (System.nanoTime() - t0) / 1e6, "engine", Map.of("status", r.status(), "ms", r.elapsed_ms()));
+        }
         List<Hit> rs = engine.search(query, q);
         int k = topK == null ? 6 : Math.max(1, Math.min(20, topK));
         List<Map<String, Object>> items = rs.stream().limit(k).map(r -> hit(r, query, rs.isEmpty() ? 1 : rs.get(0).s())).toList();

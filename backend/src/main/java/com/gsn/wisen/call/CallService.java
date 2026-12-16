@@ -38,9 +38,12 @@ public class CallService {
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
     private final ScheduledExecutorService timer = Executors.newScheduledThreadPool(4);
     private final ExecutorService llmPool = Executors.newFixedThreadPool(2);
+    private final ExecutorService aiPool = Executors.newFixedThreadPool(4);
+    private final com.gsn.wisen.integration.ai.AiEngines ai;
 
     public CallService(SearchEngine engine, QaScorer scorer, QaService qa, Summarizer summarizer, Scenarios scenarios, CallRepo repo,
-                       SimpMessagingTemplate ws, ObjectMapper json, Accounts accounts, Audit audit, KnowledgeController kc) {
+                       SimpMessagingTemplate ws, ObjectMapper json, Accounts accounts, Audit audit, KnowledgeController kc, com.gsn.wisen.integration.ai.AiEngines ai) {
+        this.ai = ai;
         this.engine = engine; this.scorer = scorer; this.qa = qa; this.summarizer = summarizer; this.scenarios = scenarios; this.repo = repo;
         this.ws = ws; this.json = json; this.accounts = accounts; this.audit = audit; this.kc = kc;
     }
@@ -48,7 +51,10 @@ public class CallService {
     public static final class Session {
         public String id, agentId, agentName, scenarioId, title, src = "시연 대본", status = "대기", customer = "-", lastCode = "";
         public int lastTop = 0, idx = 0, seq = 0, speed = 2; public boolean playing, ended;
-        public long startedAt;
+        public long startedAt; public double recordingSec;
+        /** 원격 AI 엔진 호출을 발화 순서대로 잇는 사슬, 상담 중 추천된 KMS 번호 (요약 kms_refs). */
+        public java.util.concurrent.CompletableFuture<Void> aiChain = java.util.concurrent.CompletableFuture.completedFuture(null);
+        public final LinkedHashSet<Integer> kmsRefs = new LinkedHashSet<>(); public long lastFinalAt;
         public List<Line> script = new ArrayList<>();
         public final List<Map<String, Object>> segments = new ArrayList<>();
         public final List<Line> lines = new ArrayList<>();
@@ -134,7 +140,11 @@ public class CallService {
     }
 
     // ---------- 세그먼트 입력 (모든 STT 소스 공통) ----------
-    public synchronized void segment(Session s, Line l, String src) {
+    public void segment(Session s, Line l, String src) { segment(s, l, src, null); }
+
+    /** STT 등 외부 엔진이 넣는 발화. extra(sttMs, audioMs, confidence, sttSentiment)는 segment 이벤트에 그대로 실린다. */
+    public synchronized void segment(Session s, Line l, String src, Map<String, Object> extra) {
+        if (extra != null && extra.get("sttSentiment") instanceof String st && "c".equals(l.r())) sttSent.put(l.t(), st.toLowerCase(Locale.ROOT).startsWith("neg") ? "neg" : st.toLowerCase(Locale.ROOT).startsWith("pos") ? "pos" : "neu");
         if (s.ended) return;
         if (s.startedAt == 0) { s.startedAt = System.currentTimeMillis(); status(s, "통화 중"); }
         var mk = Text.mask(l.t());
@@ -145,10 +155,28 @@ public class CallService {
         seg.put("idx", s.lines.size() - 1); seg.put("r", l.r()); seg.put("t", mk.text()); seg.put("maskCount", mk.count());
         seg.put("terms", engine.terms(l.t())); seg.put("at", String.format("%02d:%02d", el / 60, el % 60)); seg.put("src", src);
         String st = sttSent.remove(l.t()); seg.put("sent", "c".equals(l.r()) && !Text.isMeta(l.t()) ? (st != null ? st : sentOf(l.t())) : null); if (st != null) seg.put("sentSrc", "stt");
-        s.segments.add(seg);
+        if (extra != null) { extra.forEach((k, v) -> { if (!"sttSentiment".equals(k)) seg.put(k, v); }); }
+        s.segments.add(seg); s.lastFinalAt = System.currentTimeMillis();
         send(s, "segment", seg);
         if (!"-".equals(s.customer)) send(s, "status", Map.of("status", s.status, "playing", s.playing, "position", s.idx, "customer", s.customer, "source", s.src));
         analyze(s);
+    }
+
+    // ---------- 외부 엔진(STT) 알림 ----------
+    /** STT partial: 화면 자막만 갱신하고 분석은 하지 않는다. */
+    public void partial(Session s, String r, String text) { if (!s.ended) send(s, "partial", Map.of("r", r, "t", Text.mask(text).text())); }
+    public void engineNotice(Session s, String msg) { send(s, "notice", Map.of("level", "warn", "message", msg)); }
+    public synchronized void timing(Session s, String k, double v, int goal) { s.timings.add(Map.of("k", k, "v", v, "g", goal)); }
+    public void recordingStarted(Session s, double sec, int rate, int ch) {
+        s.src = "WiseN STT (녹취 스트리밍)"; s.playing = true; s.recordingSec = sec;
+        if (s.startedAt == 0) s.startedAt = System.currentTimeMillis();
+        status(s, "통화 중");
+        send(s, "recording", Map.of("state", "streaming", "seconds", sec, "sourceRate", rate, "channels", ch, "position", 0));
+    }
+    public void recordingProgress(Session s, double pos) { send(s, "recording", Map.of("state", "streaming", "seconds", s.recordingSec, "position", pos)); }
+    public void recordingFinished(Session s, int finals, long ms) {
+        s.playing = false; send(s, "recording", Map.of("state", "done", "seconds", s.recordingSec, "position", s.recordingSec, "finals", finals, "elapsedMs", ms));
+        status(s, s.ended ? s.status : "녹취 전사 완료");
     }
 
     public void utterance(Session s, String r, String t) {
@@ -224,8 +252,65 @@ public class CallService {
         int n = s.lines.size();
         a.put("timing", Map.of("taMs", tTA, "assistMs", tAS));
         s.timings.add(Map.of("k", "발화 #" + n + " 분류", "v", tTA, "g", 3000)); s.timings.add(Map.of("k", "발화 #" + n + " 지식 추천", "v", tAS, "g", 3000));
+        // 원격 엔진 모드: 분류·추천·답변은 엔진 결과를 유지하고 (새 결과가 오면 덮어씀), 내장 엔진은 실시간 QA·감정·마스킹만 갱신
+        if (ai.remote() && s.analysis != null && s.analysis.containsKey("engine"))
+            for (String k : List.of("classification", "keywords", "recommendations", "nextAction", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
         s.analysis = a;
         send(s, "analysis", a);
+        Line last = s.lines.get(s.lines.size() - 1);
+        if (ai.remote() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
+    }
+
+    // ---------- 원격 AI 엔진 (BMT Mock API 계약): 고객 발화마다 TA → 지식 추천 → 답변 생성 ----------
+    static List<Map<String, String>> history(List<Line> lines) {
+        return lines.stream().map(l -> Map.of("c".equals(l.r()) ? "customer" : "agent", Text.mask(l.t()).text())).toList();
+    }
+
+    /** 내장 분석을 먼저 보낸 뒤, 엔진 결과가 오는 대로 같은 analysis 이벤트를 단계별로 덮어 보낸다 (분류 → 출처·절차 → 답변). */
+    @SuppressWarnings("unchecked")
+    private void remoteAssist(Session s, int n, long finalAt) {
+        if (s.ended) return;
+        for (int k = n; k < s.lines.size(); k++) if ("c".equals(s.lines.get(k).r())) return; // 더 새 고객 발화가 들어왔으면 그쪽에서 처리
+        try {
+            List<Line> L = new ArrayList<>(s.lines.subList(0, n)); var h = history(L); String cntnt = h.get(h.size() - 1).get("customer");
+            var q = engine.qOf(L); Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "remote");
+            var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, h, true, null));
+            Map<String, Object> a = new LinkedHashMap<>(s.analysis == null ? Map.of() : s.analysis);
+            if (ta.category() != null) {
+                Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
+                        "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
+                if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
+                a.put("classification", cls);
+            }
+            if (ta.keywords() != null) a.put("keywords", ta.keywords());
+            eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+            timing(s, "엔진 TA #" + n, ta.elapsed_ms(), 1000);
+
+            var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
+            List<Map<String, Object>> recs = new ArrayList<>(); int i = 0;
+            for (var src : rec.sources()) { Doc d = engine.doc(src.kms_no()); if (d == null) continue; recs.add(kc.hit(new Hit(d, 1 - .1 * i++, 0, 0, ""), q, 1)); s.kmsRefs.add(d.n()); }
+            a = new LinkedHashMap<>(a); a.put("recommendations", recs);
+            if (!rec.sources().isEmpty()) a.put("nextAction", new LinkedHashMap<>(Map.of("text", "", "steps", rec.steps() == null ? List.of() : rec.steps(), "sourceKmsNo", rec.sources().get(0).kms_no())));
+            eng = new LinkedHashMap<>(eng); eng.put("recommend", Map.of("status", rec.status(), "ms", rec.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+            timing(s, "엔진 지식 추천 #" + n, rec.elapsed_ms(), 1500);
+            timing(s, "발화 확정 → 출처·절차 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
+
+            if (!rec.sources().isEmpty()) {
+                var ans = ai.answer(new com.gsn.wisen.integration.ai.AiApi.AnswerRequest(s.id, cntnt, h.subList(0, h.size() - 1), rec.sources().stream().limit(5).map(x -> x.kms_no()).toList(), null));
+                a = new LinkedHashMap<>(a);
+                Map<String, Object> na = new LinkedHashMap<>((Map<String, Object>) a.getOrDefault("nextAction", Map.of()));
+                if (ans.rcmd_cntnt() != null && !ans.rcmd_cntnt().isBlank()) { na.put("text", ans.rcmd_cntnt()); na.put("answer", ans.rcmd_cntnt()); }
+                else na.put("text", engine.nba(engine.doc(rec.sources().get(0).kms_no()), L));
+                na.put("answerSources", ans.sources()); a.put("nextAction", na);
+                eng = new LinkedHashMap<>(eng); eng.put("answer", Map.of("status", ans.status(), "ms", ans.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+                timing(s, "엔진 답변 생성 #" + n, ans.elapsed_ms(), 2500);
+            }
+            timing(s, "발화 확정 → 추천 답변 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
+        } catch (com.gsn.wisen.integration.ai.AiApi.EngineError e) {
+            engineNotice(s, "AI 엔진 " + e.code + ": " + e.getMessage());
+        } catch (Exception e) {
+            engineNotice(s, "AI 엔진 처리 실패: " + e.getMessage());
+        }
     }
 
     // ---------- TA 감정·의도 (데모 taX) ----------
@@ -256,7 +341,18 @@ public class CallService {
         s.ended = true; status(s, "통화 종료");
         long t0 = System.nanoTime();
         var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
-        Summarizer.Summary sm = summarizer.summarize(s.lines, rs, it);
+        Summarizer.Summary sm = null;
+        if (ai.remote()) {
+            try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
+            try {
+                var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
+                if (!"fallback".equals(r0.status())) {
+                    var b = summarizer.summarize(s.lines, rs, it, false);
+                    sm = new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), "engine");
+                }
+            } catch (Exception ex) { engineNotice(s, "AI 엔진 요약 실패, 내장 요약으로 대체: " + ex.getMessage()); }
+        }
+        if (sm == null) sm = summarizer.summarize(s.lines, rs, it);
         double tS = (System.nanoTime() - t0) / 1e6;
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) s.summary.put("consultType", sm.consultType());

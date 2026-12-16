@@ -30,6 +30,7 @@ export const useCall = create<CallState>((set, get) => ({
         const sg = e.data as Segment
         next.segments = [...s.segments, sg]
         if (sg.maskCount) lg(`개인정보 ${sg.maskCount}건 마스킹 (발화 #${sg.idx + 1})`)
+        if ((sg as any).sttMs != null) next.timings = [...s.timings, { k: `STT 확정 #${sg.idx + 1}`, v: (sg as any).sttMs, g: 1500 }] as Timing[]
         set({ partial: null, snap: next }); return
       }
       case 'analysis': {
@@ -48,6 +49,13 @@ export const useCall = create<CallState>((set, get) => ({
         next.qa = q; next.timings = [...s.timings, { k: q.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: q.ms || 0, g: q.engine === 'llm' ? 30000 : 3000 }]
         lg(`AI QA ${q.engine === 'llm' ? 'LLM ' : ''}채점 ${q.total}점 · ${q.status === 'auto' ? '자동 확정' : '2차 검수 대상'}`); break
       }
+      case 'recording': {
+        const d = e.data as any
+        if (d.state === 'done') lg(`녹취 전사 완료: 확정 ${d.finals}건 · ${(d.elapsedMs / 1000).toFixed(1)}초`)
+        else if (d.position === 0) lg(`녹취 ${d.seconds}초 · ${d.sourceRate}Hz ${d.channels}채널 → STT 스트리밍 시작`)
+        ;(next as any).recording = d; break
+      }
+      case 'notice': lg(`⚠ ${e.data.message}`); break
       case 'call_ended': next.ended = true; next.playing = false; lg('통화 종료'); break
     }
     set({ snap: next })

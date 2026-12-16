@@ -1,0 +1,102 @@
+asyncapi: 3.0.0
+info:
+  title: WiseN STT 실시간 스트리밍 (백엔드 → STT 서버)
+  version: 2.0.3-draft
+  description: |
+    BMT 구조: 녹취 WAV 를 백엔드가 채널별 PCM 으로 바꿔 STT 서버 WebSocket 에 실시간 속도로 보낸다.
+    기준: STT 서버 WebSocket 가이드 v2.0.3 (변경 가능). 방향(direction)마다 세션 1개, TX = 상담사, RX = 고객.
+    순서: 연결 → CALLSTART → CALLSTART 응답(result) → 음성 패킷 반복 + STT 결과 수신(병행) → CALLEND → CALLEND 응답 → 종료.
+servers:
+  stt:
+    host: 'stt-host:port'
+    pathname: '/설정값 (wisen.engine.stt.ws-url)'
+    protocol: wss
+channels:
+  stream:
+    address: '{ws-url}'
+    messages:
+      callStart: { $ref: '#/components/messages/CallStart' }
+      callStartAck: { $ref: '#/components/messages/CallStartAck' }
+      audioPacket: { $ref: '#/components/messages/AudioPacket' }
+      text: { $ref: '#/components/messages/Text' }
+      callEnd: { $ref: '#/components/messages/CallEnd' }
+      callEndAck: { $ref: '#/components/messages/CallEndAck' }
+operations:
+  sendCallStart: { action: send, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/callStart' } ] }
+  receiveCallStartAck: { action: receive, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/callStartAck' } ] }
+  sendAudio: { action: send, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/audioPacket' } ] }
+  receiveText: { action: receive, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/text' } ] }
+  sendCallEnd: { action: send, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/callEnd' } ] }
+  receiveCallEndAck: { action: receive, channel: { $ref: '#/channels/stream' }, messages: [ { $ref: '#/channels/stream/messages/callEndAck' } ] }
+components:
+  messages:
+    CallStart:
+      contentType: application/json
+      summary: 통화 정보 전달, 인식 핸들러 생성 요청 (TextMessage)
+      payload:
+        type: object
+        required: [requestType, uid, ext, conId, direction]
+        properties:
+          requestType: { const: CALLSTART }
+          uid: { type: string, description: 'CallID. WiseN 통화 ID (예: C20261217-AD0CC7)' }
+          ext: { type: string, description: '내선번호 또는 고유 식별자. WiseN 은 상담사 사번' }
+          conId: { enum: [IN, OUT] }
+          direction: { enum: [TX, RX], description: 'TX 상담사 · RX 고객' }
+          division: { type: string, description: '센터명 (wisen.engine.stt.division)' }
+          tag1: { type: string, description: 'WiseN: 상담사 사번' }
+          tag2: { type: string, description: 'WiseN: 시나리오 ID' }
+          tag3: { type: string, description: 'WiseN: bmt-recording' }
+    CallStartAck:
+      contentType: application/json
+      summary: result=true 면 음성 수신 준비 완료. control-timeout-ms(3초) 안에 오지 않으면 실패로 본다
+      payload:
+        type: object
+        properties:
+          responseType: { const: CALLSTART }
+          uid: { type: string }
+          direction: { enum: [TX, RX] }
+          result: { type: boolean }
+    AudioPacket:
+      contentType: application/octet-stream
+      summary: 'BinaryMessage = "PVO"(3B) + JSON 길이(4자리 ASCII, 예: 0065) + JSON + PCM'
+      description: |
+        PCM signed 16-bit little-endian, mono, 서버 설정 샘플레이트(기본 8,000Hz), WAV 헤더 없음.
+        payloadSize 기본 3,200 bytes (200ms). 세션 안에서 고정해야 하므로 마지막 패킷은 0으로 채운다.
+        실시간 속도로 보낸다 (200ms 마다 1개, 시연 배속 0.5~4).
+      payload:
+        type: object
+        description: 'JSON 부분 (metadata)'
+        properties:
+          id: { type: string, description: 'CALLSTART 의 uid 와 같은 값' }
+          direction: { enum: [TX, RX] }
+          payloadSize: { type: integer, example: 3200 }
+    Text:
+      contentType: application/json
+      summary: STT 결과 (음성 전송과 병행 수신). endPoint=false 부분 결과, true 최종 결과
+      payload:
+        type: object
+        properties:
+          uid: { type: string }
+          direction: { enum: [TX, RX] }
+          responseType: { const: TEXT }
+          transcripts:
+            type: array
+            items:
+              type: object
+              properties:
+                text: { type: string }
+                endPoint: { type: boolean }
+                startTime: { type: number, description: 초 }
+                endTime: { type: number, description: '초. WiseN 은 이 시점의 음성 패킷을 보낸 시각부터 수신까지를 STT 지연으로 잰다' }
+                words:
+                  type: array
+                  description: endPoint=true 일 때만
+                  items: { type: object, properties: { word: { type: string }, startTime: { type: number }, endTime: { type: number }, confidence: { type: string } } }
+    CallEnd:
+      contentType: application/json
+      summary: 통화 종료 통보. 이후 음성 패킷을 보내지 않는다
+      payload: { type: object, properties: { requestType: { const: CALLEND }, uid: { type: string }, direction: { enum: [TX, RX] } } }
+    CallEndAck:
+      contentType: application/json
+      summary: 서버가 미처리 결과를 모두 보낸 뒤 응답. final-timeout-ms(10초) 대기 후 닫는다
+      payload: { type: object, properties: { responseType: { const: CALLEND }, uid: { type: string }, direction: { enum: [TX, RX] }, result: { type: boolean } } }

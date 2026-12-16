@@ -1,0 +1,87 @@
+package com.gsn.wisen.integration.ai;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * WiseN AI 엔진 API 계약 (현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드).
+ * 필드 이름은 계약 그대로 snake_case 로 둔다. history 항목은 {"customer": "…"} 또는 {"agent": "…"} 하나.
+ * status: ok · fallback(sLLM 실패로 대체 결과, HTTP 200) · partial(일부 필드가 비었거나 잘림).
+ */
+public final class AiApi {
+    private AiApi() {}
+
+    public static final String OK = "ok", FALLBACK = "fallback", PARTIAL = "partial";
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Timing(Long retrieval_ms, Long llm_ms) {}
+
+    // POST /ta/analyze
+    public record TaRequest(String conversation_id, List<Map<String, String>> history, Boolean with_candidates, String model) {}
+    public record Category(String code, String large, String middle, String small) {}
+    public record Candidate(int rank, String code, String path, int confidence) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record TaResponse(String conversation_id, Category category, List<Candidate> candidates, List<String> keywords, String status, long elapsed_ms) {}
+
+    // POST /assist/recommend
+    public record RecommendRequest(String conversation_id, String cntnt, List<Map<String, String>> history, String type_code, Integer top_k, String model) {}
+    public record Source(int kms_no, String title) {}
+    public record RecommendResponse(String conversation_id, List<Source> sources, List<String> steps, String status, long elapsed_ms, Timing timing) {}
+
+    // POST /assist/answer
+    public record AnswerRequest(String conversation_id, String cntnt, List<Map<String, String>> history, List<Integer> kms_nos, String model) {}
+    public record AnswerResponse(String conversation_id, String rcmd_cntnt, List<Source> sources, String status, long elapsed_ms, Timing timing) {}
+
+    // POST /summary/consult
+    public record SummaryRequest(String conversation_id, List<Map<String, String>> history, List<Integer> kms_refs, String model) {}
+    public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) {}
+
+    // POST /kms/search
+    public record SearchRequest(String query, Integer top_k, String model) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Related(int kms_no, String relation, String note) {}
+    public record SearchItem(int kms_no, String title, double score, String base_date, boolean representative, List<Related> related) {}
+    public record SearchResponse(List<SearchItem> items, String status, long elapsed_ms, Timing timing) {}
+
+    // GET /kms/{kms_no}
+    public record KmsDoc(int kms_no, String title, String body) {}
+
+    // POST /kms/index, GET /kms/index/{job_id}
+    public record IndexRequest(List<Integer> kms_nos, Boolean force, String model) {}
+    public record IndexAccepted(String job_id, int total, String status) {}
+    public record IndexResult(int kms_no, List<String> steps, String base_date, boolean representative, List<Related> related, String status) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record IndexJob(String job_id, String status, int total, int done, List<IndexResult> results, Long elapsed_ms) {}
+
+    // GET /health
+    public record Health(String status, String llm, String index, int kms_count) {}
+
+    /** 오류 본문: {"detail": {"error_code", "message", "conversation_id"}}. */
+    public record ErrorDetail(String error_code, String message, String conversation_id) {}
+    public record ErrorBody(ErrorDetail detail) {}
+
+    /** 계약의 오류. http 상태와 error_code 를 함께 갖는다. */
+    public static class EngineError extends RuntimeException {
+        public final int http; public final String code; public final String conversationId;
+        public EngineError(int http, String code, String message, String conversationId) { super(message); this.http = http; this.code = code; this.conversationId = conversationId; }
+        public static EngineError required(String field, String cid) { return new EngineError(400, "CONTENT_REQUIRED", field + "는 필수 항목입니다.", cid); }
+        public static EngineError tooLong(String field, int max, String cid) { return new EngineError(400, "CONTENT_TOO_LONG", field + "가 " + max + "자를 넘습니다.", cid); }
+        public static EngineError kms(int n, String cid) { return new EngineError(404, "KMS_NOT_FOUND", "KMS " + n + "번이 없습니다.", cid); }
+        public static EngineError invalid(String msg, String cid) { return new EngineError(422, "VALIDATION_ERROR", msg, cid); }
+    }
+
+    /** 엔진 인터페이스. 내장(LocalAiEngine)과 원격(RemoteAiEngine)이 같은 계약을 구현한다. */
+    public interface Engine {
+        TaResponse ta(TaRequest r);
+        RecommendResponse recommend(RecommendRequest r);
+        AnswerResponse answer(AnswerRequest r);
+        SummaryResponse summary(SummaryRequest r);
+        SearchResponse search(SearchRequest r);
+        KmsDoc kms(int n);
+        IndexAccepted index(IndexRequest r);
+        IndexJob indexJob(String jobId);
+        Health health();
+    }
+}

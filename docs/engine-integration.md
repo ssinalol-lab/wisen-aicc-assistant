@@ -1,0 +1,157 @@
+# 엔진 연동 명세 (STT · AI 엔진 · sLLM)
+
+WiseN 백엔드(Spring Boot)가 실제 엔진과 붙는 경계를 정리한 문서입니다. 엔진 서버가 준비되면 설정만 바꿔 연결하고, 엔진이 없거나 실패하면 백엔드 내장 규칙 엔진으로 자동 대체합니다.
+
+| 경계 | 방향 | 방식 | 기준 문서 | 상태 |
+|---|---|---|---|---|
+| A. STT 실시간 스트리밍 (IF-06) | 백엔드 → STT 서버 | WebSocket (백엔드가 클라이언트) | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | 구현, 가짜 서버로 시험 |
+| B. AI 엔진 (TA·추천·답변·요약·KMS 검색) | 백엔드 → AI 엔진 서버 | REST JSON | 현대이지웰 BMT Mock API 명세서 1차안 | 구현, 내장 엔진으로 시험 |
+| C. sLLM 직접 호출 (AI QA 채점) | 백엔드 → vLLM | OpenAI 호환 `/v1/chat/completions` | — | 기존 구현 (시간 제한·차단기 추가) |
+| D. 화면 실시간 전달 (IF-10) | 백엔드 → 화면 | STOMP `/topic/call/{callId}` | 설계서 "실시간 스트리밍 설계" | 동작 |
+
+AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 벡터 검색, LangGraph 오케스트레이션)은 엔진 쪽 구현입니다. 백엔드는 B의 계약만 알고, 엔진 내부를 바꿔도 백엔드는 바뀌지 않습니다.
+
+계약 파일:
+- [openapi/wisen-ai-engine-api.yaml](openapi/wisen-ai-engine-api.yaml): B. AI 엔진 계약 (경로·필드가 Mock API 명세서와 같음)
+- [openapi/wisen-app-api.yaml](openapi/wisen-app-api.yaml): 화면 ↔ 백엔드 응용 API 전체
+- [asyncapi/wisen-stt-stream.yaml](asyncapi/wisen-stt-stream.yaml): A. STT WebSocket 메시지
+- 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 바로 호출해 볼 수 있습니다.
+
+## 1. BMT 실시간 흐름과 지연 측정 지점
+
+```
+녹취 WAV 업로드 ─▶ 백엔드: WAV 해석 · 채널 분리 · 8kHz 16-bit PCM 변환
+                     │  상담사 채널 ─▶ STT 세션 TX ┐  200ms 패킷을 실시간 속도로 송출   (T1 패킷 송출 시각)
+                     │  고객 채널   ─▶ STT 세션 RX ┘
+                     ◀─ STT 결과 TEXT (endPoint=false 자막 / true 확정)                  (T2 확정 수신)
+                     ├─▶ 화면 STOMP: partial · segment                                   (T3 화면 전달)
+                     ├─▶ 내장 엔진: 실시간 QA 체크 · 감정 · 마스킹 (수 ms)
+                     └─▶ (고객 발화면) AI 엔진: /ta/analyze → /assist/recommend → /assist/answer
+                            ├─ 분류·키워드 표시                                           (T4)
+                            ├─ 출처·처리 절차 표시                                        (T5)
+                            └─ 추천 답변 표시                                             (T6)
+통화 종료 ─▶ /summary/consult (상담 중 추천된 KMS 번호를 kms_refs 로) ─▶ 요약 초안      (T7)
+         └▶ AI QA 채점 (규칙 엔진 즉시, sLLM 연결 시 qa_score 로 재채점)
+```
+
+| 지표 | 계산 | 목표 | 화면·API에서 보는 곳 |
+|---|---|---|---|
+| STT 확정 지연 | T2 − (결과 endTime 에 해당하는 패킷의 T1) | 1.5초 | segment 이벤트 `sttMs`, 응답 시간 표 "STT 확정 #n" |
+| STT 연결 | 연결 시작 → CALLSTART result=true | 1초 | "STT 연결·CALLSTART (상담사/고객)" |
+| 엔진 단계별 | 각 응답의 `elapsed_ms` | TA 1초, 추천 1.5초, 답변 2.5초 | "엔진 TA·지식 추천·답변 생성 #n", analysis 이벤트 `engine` |
+| 발화 확정 → 추천 표시 | T2 → T5, T2 → T6 | 평균 3초 (RFP PER-004) | "발화 확정 → 출처·절차 표시 / 추천 답변 표시 #n" |
+| 통화 종료 → 요약 | 종료 → T7 | 5초 (RFP PER-004) | "통화 종료 → 요약" |
+
+## 2. A. STT 실시간 스트리밍
+
+백엔드가 STT 서버에 WebSocket 클라이언트로 붙습니다. 방향(direction)마다 세션을 하나씩 엽니다.
+
+| 항목 | 값 | 설정 키 (환경 변수) |
+|---|---|---|
+| 접속 주소 | `wss://host:port/경로` | `wisen.engine.stt.ws-url` (`WISEN_STT_WS_URL`) |
+| 켜기 | `wisen` = 녹취 스트리밍, `script` = 시연 대본 재생 | `wisen.engine.stt.mode` (`WISEN_STT_MODE`) |
+| 음성 | PCM signed 16-bit LE, mono, WAV 헤더 없음 | 고정 |
+| 샘플레이트 | 8,000Hz (STT 서버 설정값) | `sample-rate` (`WISEN_STT_SAMPLE_RATE`) |
+| 패킷 크기 | 3,200 bytes = 200ms, 세션 안에서 고정 (마지막 패킷은 0으로 채움) | `payload-bytes` (`WISEN_STT_PAYLOAD_BYTES`) |
+| 화자 | 스테레오 녹취의 채널 분리. 상담사 채널 → TX, 고객 채널 → RX. Amazon Connect 녹취 기준 상담사 = 채널 1 | `agent-channel` |
+| conId · division | `IN`, 센터명 | `con-id`, `division` (`WISEN_STT_DIVISION`) |
+| CALLSTART 응답 대기 | 3초. 응답이 없거나 result=false 면 그 세션 실패 | `control-timeout-ms` |
+| CALLEND 응답 대기 | 10초. 서버가 미처리 결과를 다 보낸 뒤 응답 | `final-timeout-ms` |
+| 인증 | 규격에 없음. 필요하면 `Authorization: Bearer` 헤더 | `api-key` (`WISEN_STT_API_KEY`) |
+
+메시지 순서 (자세한 필드는 AsyncAPI 파일):
+
+1. CALLSTART `{"requestType":"CALLSTART","uid":"<통화ID>","ext":"<상담사 사번>","conId":"IN","direction":"TX","division":"…","tag1":"<사번>","tag2":"<시나리오>","tag3":"bmt-recording"}`
+2. 응답 `{"responseType":"CALLSTART", …, "result":true}`
+3. 음성 패킷 반복: `"PVO"` + JSON 길이 4자리 ASCII + `{"id":"<통화ID>","direction":"TX","payloadSize":3200}` + PCM 3,200 bytes
+4. 결과 (병행 수신): `{"uid","direction","responseType":"TEXT","transcripts":[{"text","endPoint","startTime","endTime","words":[{"word","startTime","endTime","confidence"}]}]}`
+5. CALLEND `{"requestType":"CALLEND","uid","direction"}` → 응답 `{"responseType":"CALLEND", …, "result":true}` → 연결 종료
+
+| 상황 | 백엔드 처리 |
+|---|---|
+| endPoint=false | 화면 자막만 갱신 (`partial` 이벤트), 분석하지 않음 |
+| endPoint=true | 통화 발화로 넣고 분석 (`segment` 이벤트에 `sttMs`, `audioMs`, `confidence`) |
+| 종료 코드 1001 / 1002 / 1011 / 1013 | 무수신 타임아웃 / 전송 오류 / 제어 메시지 오류 / 동시 접속 한도·라이선스. 화면에 알림, 차단기에 실패로 기록 |
+| 3번 연속 실패 | 30초 동안 새 송출을 막음 (`/api/v1/system/engines` 의 `stt.breaker`) |
+| 모노 녹취 | STT 서버가 화자 분리를 하지 않으므로 RX 한 세션으로 보내고 전체를 고객 발화로 처리 (화면에 알림). BMT 녹취는 스테레오로 준비 |
+
+백엔드 API:
+
+| 메서드·경로 | 내용 |
+|---|---|
+| `POST /api/v1/calls/{id}/recording` (multipart `file`, `speed`) | 녹취 WAV(PCM·μ-law·A-law, 8k/16k, 모노·스테레오)를 받아 송출 시작. 응답: 길이, 원본 샘플레이트·채널, 세션 목록 |
+| `POST /api/v1/calls/{id}/recording:stop` | 송출 중지 (CALLEND 후 종료) |
+| `POST /api/v1/ingest/stt/{callId}/segments` | 운영에서 push 방식 게이트웨이를 쓸 때의 수신 경로. 헤더 `X-Engine-Token` |
+
+상담 화면: STT 모드가 켜져 있으면 상담 입력 카드에 "녹취 WAV → STT 실시간 송출"과 배속 선택, 송출 진행이 보입니다.
+
+## 3. B. AI 엔진 계약 (BMT Mock API 명세서 1차안)
+
+| 기능 | 메서드·경로 | 백엔드가 부르는 시점 | 시간 제한 (설정 키) |
+|---|---|---|---|
+| TA | `POST /ta/analyze` | 고객 발화가 확정될 때마다 (`with_candidates=true`) | 1.5초 (`ta-ms`) |
+| 지식 추천 (출처·절차) | `POST /assist/recommend` | TA 직후, `type_code` = TA 소분류 | 1.5초 (`recommend-ms`) |
+| 추천 답변 | `POST /assist/answer` | 추천 직후, `kms_nos` = 추천 출처 (최대 5) | 3초 (`answer-ms`) |
+| AI Summary | `POST /summary/consult` | 통화 종료 1회, `kms_refs` = 상담 중 추천된 번호 (최대 10) | 5초 (`summary-ms`) |
+| KMS 검색 | `POST /kms/search` | 상담사가 검색할 때 | 3초 (`search-ms`) |
+| KMS 원문 | `GET /kms/{kms_no}` | — | 2초 |
+| 사전 처리 | `POST /kms/index`, `GET /kms/index/{job_id}` | 운영자 (`POST /api/v1/admin/kms-index`) | 10초 (`index-ms`) |
+| 상태 | `GET /health` | 엔진 상태 화면 | 2초 |
+
+공통: `conversation_id` = WiseN 통화 ID, `history` = `[{"customer":"…"} | {"agent":"…"}]` 시간 순, 개인정보는 마스킹한 문장을 보냅니다. 오류 본문은 `{"detail":{"error_code","message","conversation_id"}}`, sLLM 실패는 HTTP 200 + `status=fallback`.
+
+화면 표시 순서: 내장 엔진 결과(실시간 QA·감정)를 먼저 보내고, 엔진 응답이 올 때마다 같은 analysis 이벤트를 덮어 보냅니다 (분류 → 출처·절차 → 추천 답변). 더 새 고객 발화가 들어오면 이전 발화의 엔진 호출은 건너뜁니다.
+
+대체 규칙 (`AiEngines`):
+
+| 원격 엔진 결과 | 백엔드 동작 |
+|---|---|
+| 200, status ok · partial · fallback | 그대로 사용 (fallback 이면 화면에 노란 배지) |
+| 연결 실패, 시간 초과, 5xx | 내장 엔진 결과를 status=fallback 으로 사용, 차단기에 실패 기록 |
+| 3번 연속 실패 | 30초 동안 원격 호출 없이 내장 엔진 사용 |
+| 4xx (CONTENT_REQUIRED, KMS_NOT_FOUND 등) | 입력 문제라 대체하지 않고 화면에 알림 |
+
+설정 스위치:
+
+| 환경 변수 | 값 |
+|---|---|
+| `WISEN_AI_MODE` | `local` (기본, 내장 엔진) · `remote` (엔진 서버) |
+| `WISEN_AI_BASE_URL` | 예: `http://ai-engine:36061`. 내장 엔진을 원격처럼 시험하려면 `http://localhost:8080/engine-api` |
+| `WISEN_AI_API_KEY` | 엔진 서버 인증 (선택, Bearer) |
+
+내장 엔진은 같은 계약을 `/engine-api/...` 로 노출합니다. 엔진 서버 개발자는 같은 요청을 양쪽에 보내 응답 형식을 비교할 수 있습니다.
+
+## 4. C. sLLM 직접 호출 (AI QA 채점)
+
+Mock API 명세서에는 AI QA 채점이 없어, 채점은 백엔드가 vLLM 을 직접 부릅니다 (`task=qa_score`, JSON 응답 `{"items":[{"id","sc","why","ev":[줄 번호]}],"conf","comment"}`). AI 엔진에 `/qa/score` 를 추가하기로 하면 이 호출을 B로 옮깁니다.
+
+| 환경 변수 | 내용 |
+|---|---|
+| `WISEN_LLM_BASE_URL`, `WISEN_LLM_MODEL`, `WISEN_LLM_API_KEY` | vLLM OpenAI 호환 서버 |
+| `WISEN_LLM_TIMEOUT_MS` | 읽기 제한 (기본 30초) |
+| `WISEN_LLM_SYSTEM_AS_USER` | `true` 면 system 메시지를 user 메시지 앞에 붙임 (system 역할을 받지 않는 챗 템플릿용) |
+
+## 5. 상태 확인과 시험
+
+- `GET /api/v1/system/engines`: AI 엔진·STT·sLLM 의 모드, 주소, 상태(`/health`), 차단기, 최근 지연·오류
+- 가짜 STT 서버: 규격대로 CALLSTART·패킷·CALLEND 를 처리하고 2초 분량마다 대본 문장을 돌려주는 Node 스크립트로 시험했습니다 (8kHz 스테레오 7초 녹취 → TX·RX 각 35패킷, 형식 오류 0, 확정 8건, STT 지연 약 120ms, 발화 확정 → 추천 답변 표시 약 50~150ms)
+- AI 엔진: `WISEN_AI_MODE=remote`, `WISEN_AI_BASE_URL=http://localhost:8080/engine-api` 로 원격 경로 전체(TA → 추천 → 답변 → 요약)를 시험했습니다
+
+## 6. 기준 문서와 기존 설계가 다른 점
+
+| 항목 | 기존 설계 | 기준 문서 | 반영 |
+|---|---|---|---|
+| STT 연결 방향 | STT 가 WiseN 으로 전사를 보냄 | 백엔드가 STT 서버에 클라이언트로 접속, 녹취를 실시간 송출 | 문서대로. push 수신 경로는 운영 대안으로 남김 |
+| STT 샘플레이트 | 16kHz | 8kHz (서버 설정) | 8kHz 기본, 설정으로 변경 |
+| 화자 분리 | STT 화자 분리 가정 | 모노만 받고 방향별 세션 (TX·RX) | 스테레오 채널 분리. 모노는 고객 한 세션 |
+| STT 오류 | 오류 메시지 | 오류 코드 없음, result 와 close code 만 | 응답 대기 타임아웃 + close code 해석 |
+| 벡터 검색 | PostgreSQL pgvector | 엔진 서버 안 (BGE-M3 + Qdrant) | WiseN DB 에는 KMS 원본만, 벡터는 엔진 쪽 |
+| 추천 흐름 | 한 번에 분류·추천·다음 할 일 | TA → 추천 → 답변 3단계 | 3단계로 나눠 화면에 순서대로 표시 |
+| 다음 할 일 문구 | 규칙 엔진의 행동 지시 | `rcmd_cntnt` 고객 안내 답변 | "추천 답변"으로 표시, 답변이 비면 행동 지시 |
+| AI QA 채점 | sLLM | 명세에 없음 | vLLM 직접 호출 유지 |
+
+## 7. 정할 것
+
+- STT: 운영 주소·포트, 인증 방식, 서버 샘플레이트·payloadSize 확정값, 녹취 채널 배치(상담사 채널 번호), 사전 배포(IF-07)·재전사(IF-08) REST 규격
+- AI 엔진: 엔드포인트별 기본 모델과 시간 제한 (GPU 사양 확정 후), 마스킹 전 원문이 필요한지 (본인 확인 판단 등), `/qa/score` 추가 여부
+- 개인정보: 엔진 서버로 보내는 문장의 마스킹 범위
