@@ -17,7 +17,7 @@ export default function Console({ me }: { me: Me }) {
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2)
   const [tab, setTab] = useState<'k' | 't' | 'a'>('k'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
-  const [toast, setToast] = useState(''), [clock, setClock] = useState(0)
+  const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [txOpen, setTxOpen] = useState(false)
   const nav = useNavigate()
   useCallStream(snap?.callId)
 
@@ -51,6 +51,7 @@ export default function Console({ me }: { me: Me }) {
   const live = snap.status === '통화 중'
   const shown = snap.ended ? clock : snap.startedAt ? clock : 0
   const steps = a.nextAction?.steps || []
+  const last = snap.segments[snap.segments.length - 1]
 
   return (
     <main id="wcon" ref={conRef}>
@@ -78,45 +79,62 @@ export default function Console({ me }: { me: Me }) {
         <div className="seg" role="group" aria-label="재생 속도">{[[1, '1x'], [2, '2x'], [4, '4x'], [0, '즉시']].map(([v, n]) => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(+v)}>{n}</button>)}</div>
       </section>
 
+      <section className="wtick" aria-label="STT 전사">
+        <div className="tk" aria-live="polite">{last ? <><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b><span className="at">{last.at}</span><Utter t={last.t} terms={last.terms} /></> : partial ? <><b className={partial.r}>{partial.r === 'c' ? '고객' : '상담사'}</b><span className="mute">{partial.t}…</span></> : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연에서는 시나리오 재생으로 대신합니다.</span>}</div>
+        <span className="mute src">STT: {snap.source}</span>
+        <button className="soft sm" aria-expanded={txOpen} aria-controls="wtxD" onClick={() => setTxOpen(!txOpen)}>{txOpen ? 'STT 전사 닫기' : 'STT 전사 열기'} <b>{snap.segments.length}줄</b></button>
+      </section>
+      {txOpen && <section className="wtxD" id="wtxD">
+        <div className="card"><h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
+          <TranscriptView snap={snap} partial={partial} /></div>
+        <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />
+      </section>}
+
       <div className="wcols">
         <section className="wcol" id="wL">
           <div className="card">
-            <h2 className="c-vio">고객 정보 <span className="r">{snap.title}</span></h2>
-            <div className="cust"><span className="av">{(snap.customer || '고')[0]}</span><div><b>{snap.customer || '고객'} 고객님</b><small>1588-**** · {cls?.large || '일반상담'}</small></div></div>
-            <dl className="kvs">
-              <div><dt>Call ID</dt><dd>{id}</dd></div>
-              <div><dt>상담유형 코드</dt><dd>{cls?.code || '-'}</dd></div>
-              <div><dt>개인정보 마스킹</dt><dd className={a.maskTotal ? 'w' : ''}>{a.maskTotal || 0}건</dd></div>
-              <div><dt>STT 소스</dt><dd>{snap.source}</dd></div>
-            </dl>
-          </div>
-          <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />
-          <div className="card">
-            <h2 className="c-ok">필수 점검 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>AI QA 상세 ›</button> : '루브릭 실시간'}</span></h2>
-            <QaNow snap={snap} />
+            <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
+            {cls ? <div className="cls">
+              <div className="path">{cls.large}<em>›</em>{cls.middle}<em>›</em>{cls.small}</div>
+              <div className="cf"><span>{cls.code}</span><div className="bar6"><i style={{ width: `${cls.confidence}%` }} /></div><b>{cls.confidence}%</b></div>
+              {cls.alt && <div className="ta2">2순위 {cls.alt.large} › {cls.alt.middle} › {cls.alt.small} · {cls.alt.confidence}%</div>}
+              {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
+            </div> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
+            {a.ta && <dl className="taR">
+              <dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{EMO[a.ta.emotion]}</span>{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
+                <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={EMO[x]} />)}</div></dd>
+              {a.ta.fromStt && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: Contact Lens 제공</dd></>}
+              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">분석 중</span>}</dd>
+            </dl>}
           </div>
           <div className="card grow">
             <div className="ptabs" role="tablist">
               <button role="tab" aria-selected={tab === 'k'} onClick={() => setTab('k')}>KMS 검색</button>
-              <button role="tab" aria-selected={tab === 't'} onClick={() => setTab('t')}>응답 성능</button>
+              <button role="tab" aria-selected={tab === 't'} onClick={() => setTab('t')}>응답시간</button>
               <button role="tab" aria-selected={tab === 'a'} onClick={() => setTab('a')}>처리 이력</button>
             </div>
             {tab === 'k' && <KmsSearch code={cls?.code} />}
-            {tab === 't' && <div className="scroll">{snap.timings.length ? snap.timings.slice(-8).map((r, i) => {
-              const max = Math.max(...snap.timings.slice(-8).map((x) => Math.max(x.v, x.g)))
-              return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
-            }) : <p className="empty">분석할 때마다 서버 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
-              <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다.</p></div>}
+            {tab === 't' && <div className="scroll">{snap.timings.length ? <>
+              <p className="mute" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{teleSum(snap.timings)}</p>
+              {snap.timings.slice(-10).map((r, i) => {
+                const max = Math.max(...snap.timings.slice(-10).map((x) => Math.max(x.v, x.g)))
+                return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
+              })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
+              <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다. BMT 당일에는 WiseN AICC(STT·sLLM) 구간별 지연이 같은 자리에 표시됩니다.</p></div>}
             {tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
           </div>
         </section>
 
-        <Splitter target={conRef} cssVar="--wL" side="l" def={340} min={260} max={520} storageKey="wisen-cols-conL2" label="왼쪽 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wL" side="l" def={360} min={260} max={560} storageKey="wisen-cols-conL3" label="왼쪽 열 너비 조절" />
 
         <section className="wcol" id="wC">
           <div className="card grow">
-            <h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
-            <TranscriptView snap={snap} partial={partial} />
+            <h2 className="ai">Agent Assist · 추천 지식 <span className="sub">근거 문단 포함</span><span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
+            <div className="scroll recs">
+              {recs.length ? recs.map((r, i) => <RecCard key={r.n} r={r} top={i === 0} callId={id} words={qWords} say={say} />) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
+              {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
+                <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
+            </div>
           </div>
           <div className="card">
             <h2 className="ai">다음 할 일 · 처리 절차 <span className="r">{a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
@@ -127,29 +145,16 @@ export default function Console({ me }: { me: Me }) {
           </div>
         </section>
 
-        <Splitter target={conRef} cssVar="--wR" side="r" def={520} min={360} max={1000} storageKey="wisen-cols-conR2" measure={colRRef} label="오른쪽 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wR" side="r" def={480} min={340} max={900} storageKey="wisen-cols-conR3" measure={colRRef} label="오른쪽 열 너비 조절" />
 
         <section className="wcol" id="wR" ref={colRRef}>
-          <div className="card">
-            <h2 className="ai">상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
-            {cls ? <div className="cls">
-              <div className="path">{cls.large}<em>›</em>{cls.middle}<em>›</em>{cls.small}</div>
-              <div className="cf"><span>{cls.code}</span><div className="bar6"><i style={{ width: `${cls.confidence}%` }} /></div><b>{cls.confidence}%</b></div>
-              {cls.alt && <div className="ta2">2순위 {cls.alt.large} › {cls.alt.middle} › {cls.alt.small} · {cls.alt.confidence}%</div>}
-              {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
-            </div> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드를 분석합니다.</p>}
-          </div>
-          <div className="card grow">
-            <h2 className="ai">추천 지식 <span className="sub">근거 문단 포함</span><span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
-            <div className="scroll recs">
-              {recs.length ? recs.map((r, i) => <RecCard key={r.n} r={r} top={i === 0} callId={id} words={qWords} say={say} />) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
-              {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
-                <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
-            </div>
-          </div>
           <div className={'card sumc' + (snap.summary ? ' grow' : '')}>
             <h2 className="ai">AI Summary <span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}</> : live ? <span className="badge w dot">통화 중</span> : ''}</span></h2>
             <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">통화 종료 시 문의·처리·결과를 정형 포맷으로 요약합니다.</p>}</div>
+          </div>
+          <div className="card grow">
+            <h2 className="c-ok">AI QA · 필수 점검 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '루브릭 실시간'}</span></h2>
+            <div className="scroll"><QaNow snap={snap} /></div>
           </div>
         </section>
       </div>
@@ -160,6 +165,14 @@ export default function Console({ me }: { me: Me }) {
       {toast && <div className="toast">{toast}</div>}
     </main>
   )
+}
+
+const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }
+function teleSum(t: { k: string; v: number; g: number }[]) {
+  const by = (re: RegExp) => t.filter((x) => re.test(x.k)).map((x) => x.v)
+  const p = (a: number[]) => a.length ? ms(a.reduce((s, x) => s + x, 0) / a.length) : '-'
+  const ok = t.filter((x) => x.v <= x.g).length
+  return `분류 평균 ${p(by(/분류/))} · 추천 평균 ${p(by(/추천/))}${by(/요약/).length ? ` · 요약 ${p(by(/요약/))}` : ''} · 목표 이내 ${ok}/${t.length}건`
 }
 
 const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))

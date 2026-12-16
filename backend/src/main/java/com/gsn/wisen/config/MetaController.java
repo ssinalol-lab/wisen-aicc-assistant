@@ -24,8 +24,26 @@ public class MetaController {
     @GetMapping("/system/status")
     public Map<String, Object> status() {
         var st = engine.stats();
-        return Map.of("index", st == null ? Map.of() : st, "llm", Map.of("enabled", llm.enabled(), "model", llm.model()),
-                "stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)", "time", new Date());
+        Map<String, Object> kms = new LinkedHashMap<>();
+        if (st != null) {
+            var docs = engine.docs();
+            kms.put("docs", docs.size()); kms.put("types", engine.typeCount());
+            kms.put("dup", docs.stream().filter(d -> d.dup() != null && !d.dup().isEmpty()).count());
+            kms.put("conflict", docs.stream().filter(d -> d.x() != null && !d.x().isBlank()).count());
+            kms.put("noType", docs.stream().filter(d -> d.c() == null || d.c().isBlank()).count());
+        }
+        return Map.of("index", st == null ? Map.of() : st, "llm", Map.of("enabled", llm.enabled(), "model", llm.model() == null ? "" : llm.model()),
+                "stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)", "time", new Date(), "kms", kms,
+                "components", List.of(
+                        List.of("콜 인프라 (Amazon Connect)", "plan", "시나리오 재생으로 통화 대체 · IF-01~05"),
+                        List.of("STT (WiseN STT 서버)", "plan", "시연 대본 · 전사 붙여넣기 · IF-06~08"),
+                        List.of("TA · 상담유형 분류", "ok", "WiseN 서버 엔진 (키워드+벡터) · IF-10"),
+                        List.of("Agent Assist · KMS 검색", "ok", "BM25 + 해시 벡터 " + (st == null ? 0 : st.chunks()) + "조각 · IF-11·19"),
+                        List.of("AI Summary", llm.enabled() ? "ok" : "ok", llm.enabled() ? "sLLM 요약" : "규칙 기반 정형 요약 · IF-12"),
+                        List.of("AI QA · 코칭", "ok", llm.enabled() ? "sLLM 채점 (" + llm.model() + ")" : "규칙 엔진 채점 · IF-15·16"),
+                        List.of("WiseN sLLM", llm.enabled() ? "ok" : "warn", llm.enabled() ? "연결됨 · " + llm.model() : "설정 안 됨 (WISEN_LLM_BASE_URL)"),
+                        List.of("CCAP 상담이력 저장", "plan", "요약 확정 → 전송 미리보기 · IF-20"),
+                        List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21")));
     }
 
     @GetMapping("/system/interfaces")

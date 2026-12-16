@@ -1,6 +1,7 @@
 // 서버 REST API 호출. 시연 계정은 X-User-Id 헤더로 보낸다 (운영: SSO 토큰).
 export const userKey = 'wisen-user'
 export const currentUserId = () => localStorage.getItem(userKey) || 'A1021'
+export const loggedIn = () => !!localStorage.getItem(userKey)
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }

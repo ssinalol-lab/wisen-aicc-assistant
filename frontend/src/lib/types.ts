@@ -1,5 +1,5 @@
 export interface Me { id: string; name: string; team: string; role: string; roleName: string; features: string[] }
-export interface Segment { idx: number; r: 'c' | 'a'; t: string; maskCount: number; terms: string[]; at: string; src: string }
+export interface Segment { idx: number; r: 'c' | 'a'; t: string; maskCount: number; terms: string[]; at: string; src: string; sent?: string | null }
 export interface TypeRef { code: string; large: string; middle: string; small: string; confidence?: number }
 export interface Rec {
   n: number; title: string; answer: string; path: string; code: string; channel: string; conflict: string; date: string
@@ -12,6 +12,7 @@ export interface Analysis {
   nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
   similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number
   timing?: { taMs: number; assistMs: number }
+  ta?: { emotion: 'neg' | 'pos' | 'neu'; trend: ('neg' | 'pos' | 'neu')[]; negCount: number; fromStt: boolean; intents: string[] } | null
 }
 export interface Summary {
   inquiry: string; action: string; result: string; keywords: string[]; recommendedKms: number[]

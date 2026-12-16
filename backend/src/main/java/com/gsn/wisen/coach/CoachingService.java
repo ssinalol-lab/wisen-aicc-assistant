@@ -12,8 +12,24 @@ import java.util.*;
 
 @Service
 public class CoachingService {
-    private final CoachingRepo repo; private final Accounts accounts; private final Audit audit; private final QaService qa;
-    public CoachingService(CoachingRepo repo, Accounts accounts, Audit audit, QaService qa) { this.repo = repo; this.accounts = accounts; this.audit = audit; this.qa = qa; }
+    private final CoachingRepo repo; private final Accounts accounts; private final Audit audit; private final QaService qa; private final CoachAckRepo acks;
+    public CoachingService(CoachingRepo repo, Accounts accounts, Audit audit, QaService qa, CoachAckRepo acks) { this.repo = repo; this.accounts = accounts; this.audit = audit; this.qa = qa; this.acks = acks; }
+
+    /** 오늘의 코칭 확인 현황 (키: 상담사ID_일자, 값: 확인 시각). */
+    public Map<String, String> ackMap() { Map<String, String> m = new LinkedHashMap<>(); for (var a : acks.findAll()) m.put(a.id, a.at); return m; }
+
+    public record DailyAck(String day) {}
+
+    @Transactional
+    public Map<String, String> ackDaily(DailyAck in) {
+        var me = accounts.me();
+        if (!"agent".equals(me.role())) throw ApiException.bad("상담사만 오늘의 코칭을 확인할 수 있습니다");
+        if (in.day() == null || !in.day().matches("\\d{4}-\\d{2}-\\d{2}")) throw ApiException.bad("일자 형식이 올바르지 않습니다");
+        CoachAckEntity a = new CoachAckEntity(); a.id = me.id() + "_" + in.day(); a.agentId = me.id(); a.day = in.day();
+        var t = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul")); a.at = String.format("%d-%02d-%02d %02d:%02d", t.getYear(), t.getMonthValue(), t.getDayOfMonth(), t.getHour(), t.getMinute()); a.createdAt = Instant.now();
+        acks.save(a); audit.log(me.id(), "coaching", "오늘의 코칭 확인: " + in.day());
+        return ackMap();
+    }
 
     public static final Map<String, String> STATUS = Map.of("open", "진행 중", "ack", "상담사 확인", "done", "완료");
 
@@ -38,7 +54,7 @@ public class CoachingService {
         m.put("id", c.id); m.put("agentId", c.agentId); m.put("agentName", ag == null ? c.agentId : ag.name()); m.put("team", ag == null ? "" : ag.team());
         m.put("coachId", c.coachId); m.put("coachName", co == null ? c.coachId : co.name());
         m.put("callId", c.callId); m.put("itemId", c.itemId);
-        m.put("itemName", c.itemId == null ? null : qa.rubric().items().stream().filter(i -> i.id().equals(c.itemId)).map(i -> i.n()).findFirst().orElse(c.itemId));
+        m.put("itemName", c.itemId == null ? null : qa.rubricFor(c.agentId).items().stream().filter(i -> i.id().equals(c.itemId)).map(i -> i.n()).findFirst().orElse(c.itemId));
         m.put("title", c.title); m.put("note", c.note); m.put("due", c.due); m.put("status", c.status); m.put("statusName", STATUS.get(c.status));
         m.put("agentComment", c.agentComment); m.put("result", c.result); m.put("createdAt", c.createdAt); m.put("ackAt", c.ackAt); m.put("doneAt", c.doneAt);
         return m;

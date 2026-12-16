@@ -12,6 +12,12 @@ public class CoachingController {
     @GetMapping
     public List<Map<String, Object>> list(@RequestParam(required = false) String agentId, @RequestParam(required = false) String status) { return svc.list(agentId, status); }
 
+    @GetMapping("/acks")
+    public Map<String, String> acks() { return svc.ackMap(); }
+
+    @PostMapping("/acks")
+    public Map<String, String> ack(@RequestBody CoachingService.DailyAck in) { return svc.ackDaily(in); }
+
     @PostMapping
     public Map<String, Object> create(@RequestBody CoachingService.CreateInput in) { return svc.create(in); }
 

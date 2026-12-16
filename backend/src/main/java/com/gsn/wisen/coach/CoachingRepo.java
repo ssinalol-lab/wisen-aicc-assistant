@@ -6,3 +6,5 @@ import java.util.List;
 public interface CoachingRepo extends JpaRepository<CoachingEntity, Long> {
     List<CoachingEntity> findAllByOrderByIdDesc();
 }
+
+interface CoachAckRepo extends JpaRepository<CoachAckEntity, String> {}

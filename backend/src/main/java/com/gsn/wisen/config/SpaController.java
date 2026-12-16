@@ -6,6 +6,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 /** React 빌드(static/index.html)를 같은 서버에서 제공할 때, 화면 경로를 index.html 로 넘긴다. */
 @Controller
 public class SpaController {
-    @GetMapping({"/", "/dash", "/console", "/qa", "/qa/**", "/kms", "/types", "/index", "/sys", "/acct", "/coaching", "/admin", "/admin/**"})
+    @GetMapping({"/", "/dash", "/console", "/qa", "/qa/**", "/kms", "/types", "/index", "/sys", "/acct", "/coaching", "/coach", "/rubric", "/guide", "/admin", "/admin/**"})
     public String index() { return "forward:/index.html"; }
 }

@@ -75,6 +75,7 @@ public class SearchEngine {
     public List<Doc> docs() { return idx.docs; }
     public Doc doc(int n) { return idx.byN.get(n); }
     public TypeCode type(String c) { return idx.byC.get(c); }
+    public int typeCount() { return idx == null ? 0 : idx.types.size(); }
     public Settings settings() { return idx.settings; }
 
     private List<Text.Syn> syns() { return idx.syn.stream().map(s -> new Text.Syn(s.re(), s.to())).toList(); }
