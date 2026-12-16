@@ -4,8 +4,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Two } from '../components/Split'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
+import { Av, Chips, HeadActions } from '../components/Ui'
 
-const ST: Record<string, [string, string]> = { open: ['진행 중', 'w'], ack: ['상담사 확인', ''], done: ['완료', 'g'] }
+const ST: Record<string, [string, string]> = { open: ['진행 중', 'p'], ack: ['상담사 확인', 'v'], done: ['완료', 'g'] }
 
 /**
  * 코칭. 상담 앱(/coaching)에서는 상담사가 받은 코칭을 보고 확인하고,
@@ -22,26 +23,40 @@ export default function Coaching({ me, admin }: { me: Me; admin?: boolean }) {
   const cur = list?.find((c) => c.id === sel)
   const refresh = () => qc.invalidateQueries({ queryKey: ['coachings'] })
   const act = async (kind: 'ack' | 'done', body: any) => { try { await api(`/coachings/${sel}:${kind}`, { method: 'POST', json: body }); setMsg(kind === 'ack' ? '확인했습니다' : '완료 처리했습니다'); refresh() } catch (e: any) { setMsg(e.message) } }
+  const { data: dash } = useQuery({ enabled: !!admin, queryKey: ['dash', me.id], queryFn: () => api('/dashboards/me') })
+  const weak = [...(dash?.items || [])].sort((x: any, y: any) => x.rate - y.rate).slice(0, 4)
+  const [pre, setPre] = useState('')
+  const cnt = (k: string) => (list || []).filter((c) => c.status === k).length
   return (
-    <Two id="coach" def={640}>
-      <div className="card"><h2>{admin ? '코칭 관리' : '내 코칭'} <span className="r">{list?.length ?? 0}건</span></h2>
-        <div className="tb">
-          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="상태"><option value="">전체 상태</option>{Object.entries(ST).map(([k, [n]]) => <option key={k} value={k}>{n}</option>)}</select>
-          {admin && <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="상담사"><option value="">전체 상담사</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.team}</option>)}</select>}
-          {admin && canCoach && <button className="pri" onClick={() => { setSel(-1); setMsg('') }}>코칭 등록</button>}
+    <>
+      {admin && canCoach && <HeadActions><span className="badge p dot">진행 {cnt('open')}건</span><button className="pri" onClick={() => { setPre(''); setSel(-1); setMsg('') }}>+ 코칭 등록</button></HeadActions>}
+      {!admin && <div className="page" style={{ paddingBottom: 0 }}><div className="phead"><div><div className="crumb">품질 관리  ›  내 코칭</div><h1>내 코칭</h1></div></div></div>}
+      {admin && weak.length > 0 && <div className="page" style={{ paddingBottom: 0 }}><div className="card">
+        <h2 className="ai">코칭이 필요한 항목 <span className="sub">AI QA 항목별 이행률 낮은 순 · 누르면 그 항목으로 코칭을 채웁니다</span></h2>
+        <div className="weak">{weak.map((w: any, i: number) => <button key={w.name} className={'wk' + (i === 0 ? ' lo' : '') + (w.rate < 85 ? ' w' : '')} onClick={() => { setPre(w.name); setSel(-1); setMsg('') }}>
+          <span className="t">{w.name}{i === 0 && <span className="badge w">가장 낮음</span>}</span>
+          <b>{w.rate}<small>% 이행</small></b><div className={'bar6' + (w.rate < 85 ? ' lo' : '')}><i style={{ width: `${w.rate}%` }} /></div></button>)}</div>
+      </div></div>}
+      <Two id="coach2" def={1000} min={560} max={1400}>
+        <div className="card">
+          <h2 className="c-none">{admin ? '코칭 목록' : '받은 코칭'} <span className="sub">{list?.length ?? 0}건</span>
+            <span className="r"><Chips value={status} onChange={setStatus} options={[['', '전체'], ...Object.entries(ST).map(([k, [n]]) => [k, n] as [string, string])]} />
+              {admin && <select className="sm" value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="상담사"><option value="">전체 상담사</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.team}</option>)}</select>}</span></h2>
+          {list?.length ? <div className="tw" style={{ maxHeight: 'none' }}><table className="lt"><thead><tr><th>등록일</th>{admin && <th>상담사</th>}<th>제목</th><th>평가 항목</th><th>기한</th><th>상태</th></tr></thead>
+            <tbody>{list.map((c) => { const late = c.status !== 'done' && c.due && c.due < new Date().toISOString().slice(0, 10)
+              return <tr key={c.id} data-click className={sel === c.id ? 'sel' : ''} onClick={() => { setSel(c.id); setMsg('') }}>
+              <td className="mute" style={{ whiteSpace: 'nowrap' }}>{c.createdAt?.slice(5, 10).replace('-', '/')}</td>{admin && <td style={{ whiteSpace: 'nowrap' }}><Av name={c.agentName} /><b>{c.agentName}</b></td>}<td><b>{c.title}</b></td><td>{c.itemName ? <span className="badge">{c.itemName}</span> : <span className="mute">-</span>}</td>
+              <td className={late ? 'b' : 'mute'} style={{ whiteSpace: 'nowrap', fontWeight: late ? 700 : 400 }}>{c.due?.slice(5).replace('-', '/') || '-'}</td>
+              <td>{late ? <span className="badge b dot">기한 지남</span> : <span className={'badge dot ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span>}</td></tr> })}</tbody></table></div>
+            : <p className="empty">{admin ? '등록된 코칭이 없습니다.' : '받은 코칭이 없습니다.'}</p>}
         </div>
-        {list?.length ? <div className="tw"><table className="lt"><thead><tr><th>등록일</th>{admin && <th>상담사</th>}<th>제목</th><th>항목</th><th>기한</th><th>상태</th></tr></thead>
-          <tbody>{list.map((c) => <tr key={c.id} data-click className={sel === c.id ? 'sel' : ''} onClick={() => { setSel(c.id); setMsg('') }}>
-            <td style={{ whiteSpace: 'nowrap' }}>{c.createdAt?.slice(5, 10)}</td>{admin && <td>{c.agentName}</td>}<td><b>{c.title}</b></td><td className="mute">{c.itemName || '-'}</td><td>{c.due?.slice(5) || '-'}</td>
-            <td><span className={'badge ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span></td></tr>)}</tbody></table></div>
-          : <p className="empty">{admin ? '등록된 코칭이 없습니다.' : '받은 코칭이 없습니다.'}</p>}
-      </div>
-      <div className="card">
-        {sel === -1 ? <NewCoaching me={me} agents={agents} onDone={(id) => { refresh(); setSel(id); setMsg('코칭을 등록했습니다. 상담사 화면의 [내 코칭]에 바로 보입니다.') }} />
-          : cur ? <Detail c={cur} me={me} act={act} /> : <p className="empty">{admin ? '코칭을 고르거나 새로 등록하세요. 등록 화면에서 상담사별 취약 항목을 먼저 보여줍니다.' : '코칭을 고르면 내용과 근거 통화를 볼 수 있습니다.'}</p>}
-        {msg && <p className="note">{msg}</p>}
-      </div>
-    </Two>
+        <div className="card">
+          {sel === -1 ? <NewCoaching me={me} agents={agents} preItem={pre} onDone={(id) => { refresh(); setSel(id); setMsg('코칭을 등록했습니다. 상담사 화면의 [내 코칭]에 바로 보입니다.') }} />
+            : cur ? <Detail c={cur} me={me} act={act} /> : <><h2 className="c-vio">코칭 상세</h2><p className="empty">{admin ? '코칭을 고르거나 새로 등록하세요. 위의 취약 항목을 누르면 그 항목으로 바로 채웁니다.' : '코칭을 고르면 내용과 근거 통화를 볼 수 있습니다.'}</p></>}
+          {msg && <div className="flash" style={{ marginTop: 12 }}>{msg}</div>}
+        </div>
+      </Two>
+    </>
   )
 }
 
@@ -49,24 +64,27 @@ function Detail({ c, me, act }: { c: any; me: Me; act: (k: 'ack' | 'done', b: an
   const [text, setText] = useState('')
   useEffect(() => setText(''), [c.id])
   const mine = c.agentId === me.id, coach = c.coachId === me.id || me.features.includes('coach')
+  const step = c.status === 'done' ? 2 : c.status === 'ack' ? 1 : 0
   return <>
-    <h2>{c.title} <span className="r">{c.coachName} → {c.agentName}</span></h2>
-    <dl className="kv">
-      <dt>상태</dt><dd><span className={'badge ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span></dd>
-      {c.itemName && <><dt>평가 항목</dt><dd>{c.itemName}</dd></>}
-      {c.callId && <><dt>근거 통화</dt><dd><Link to={`/qa/${c.callId}`}>{c.callId}</Link></dd></>}
-      <dt>기한</dt><dd>{c.due || '-'}</dd>
-      <dt>등록</dt><dd>{new Date(c.createdAt).toLocaleString('ko-KR')}</dd>
+    <h2 className="c-vio">코칭 상세 <span className="r"><span className={'badge dot ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span></span></h2>
+    <div className="ctitle">{c.title}</div>
+    <ol className="cstep">{[['등록', c.createdAt?.slice(5, 10).replace('-', '/')], ['상담사 확인', step >= 1 ? '확인함' : '대기'], ['완료', c.due ? '기한 ' + c.due.slice(5).replace('-', '/') : '']].map(([n, s], i) =>
+      <li key={n} className={i < step || step === 2 ? 'done' : i === step ? 'now' : ''}><i>{i + 1}</i><div><b>{n}</b><small>{s}</small></div></li>)}</ol>
+    <dl className="kvs box">
+      <div><dt>상담사</dt><dd>{c.agentName}</dd></div>
+      {c.itemName && <div><dt>평가 항목</dt><dd><span className="badge w">{c.itemName}</span></dd></div>}
+      <div><dt>등록</dt><dd>{c.coachName} · {new Date(c.createdAt).toLocaleDateString('ko-KR')}</dd></div>
+      {c.callId && <div><dt>근거 통화</dt><dd><Link to={`/qa/${c.callId}`}>{c.callId} ›</Link></dd></div>}
     </dl>
-    {c.note && <p style={{ whiteSpace: 'pre-wrap' }}>{c.note}</p>}
+    {c.note && <div className="say"><b>코칭 내용</b><p>{c.note}</p></div>}
     {c.agentComment && <p className="note">상담사 의견: {c.agentComment}</p>}
     {c.result && <p className="note">완료 메모: {c.result}</p>}
-    {mine && c.status === 'open' && <><textarea style={{ width: '100%', marginTop: 8 }} placeholder="확인 의견 (선택)" value={text} onChange={(e) => setText(e.target.value)} /><div className="row"><button className="pri" onClick={() => act('ack', { comment: text })}>확인했습니다</button></div></>}
-    {!mine && coach && c.status !== 'done' && <><textarea style={{ width: '100%', marginTop: 8 }} placeholder="완료 메모 (개선 결과)" value={text} onChange={(e) => setText(e.target.value)} /><div className="row"><button className="pri" onClick={() => act('done', { result: text })}>완료 처리</button></div></>}
+    {mine && c.status === 'open' && <><textarea style={{ width: '100%', marginTop: 12 }} placeholder="확인 의견 (선택)" value={text} onChange={(e) => setText(e.target.value)} /><div className="row end"><button className="pri" onClick={() => act('ack', { comment: text })}>확인했습니다</button></div></>}
+    {!mine && coach && c.status !== 'done' && <><textarea style={{ width: '100%', marginTop: 12 }} placeholder="완료 메모 (개선 결과)" value={text} onChange={(e) => setText(e.target.value)} /><div className="row end"><span className="note" style={{ flex: 1 }}>상담사 화면 [내 코칭]에 표시 중</span><button className="pri" onClick={() => act('done', { result: text })}>완료 처리</button></div></>}
   </>
 }
 
-function NewCoaching({ me, agents, onDone }: { me: Me; agents: any[]; onDone: (id: number) => void }) {
+function NewCoaching({ me, agents, preItem, onDone }: { me: Me; agents: any[]; preItem?: string; onDone: (id: number) => void }) {
   const [sp] = useSearchParams()
   const [f, setF] = useState({ agentId: sp.get('agentId') || '', callId: sp.get('callId') || '', itemId: sp.get('itemId') || '', title: '', note: '', due: '' })
   const [err, setErr] = useState('')
@@ -75,9 +93,10 @@ function NewCoaching({ me, agents, onDone }: { me: Me; agents: any[]; onDone: (i
   const items = (rub?.rubric.items || []).filter((i: any) => i.on && i.w > 0)
   const pick = (id: string, ex?: string) => { const it = items.find((i: any) => i.id === id); setF({ ...f, itemId: id, callId: ex || f.callId, title: f.title || (it ? `${it.n} 개선` : ''), note: f.note || it?.tip || '' }) }
   useEffect(() => { if (f.itemId && !f.title && items.length) pick(f.itemId) }, [items.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const it = preItem && items.find((i: any) => i.n === preItem); if (it) setF((o) => ({ ...o, itemId: it.id, title: `${it.n} 개선`, note: it.tip || '' })) }, [preItem, items.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => { try { const c = await api('/coachings', { method: 'POST', json: f }); onDone(c.id) } catch (e: any) { setErr(e.message) } }
   return <>
-    <h2>코칭 등록 <span className="r">{me.name}</span></h2>
+    <h2 className="c-vio">코칭 등록 <span className="r">{me.name}</span></h2>
     <div className="fld2" style={{ gridTemplateColumns: '90px minmax(0,1fr)' }}>
       <label>상담사</label><select value={f.agentId} onChange={(e) => setF({ ...f, agentId: e.target.value })}><option value="">고르세요</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.team}</option>)}</select>
     </div>

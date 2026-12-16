@@ -15,7 +15,7 @@ export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null), colRRef = useRef<HTMLElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
-  const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [txOpen, setTxOpen] = useState(localStorage.getItem('wisen-tx') === '1')
+  const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2)
   const [tab, setTab] = useState<'k' | 't' | 'a'>('k'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0)
   const nav = useNavigate()
@@ -48,106 +48,111 @@ export default function Console({ me }: { me: Me }) {
     await api(`/calls/${id}:play`, { method: 'POST', json: { speed } }); useCall.getState().addLog('재생 시작')
   })
 
+  const live = snap.status === '통화 중'
+  const shown = snap.ended ? clock : snap.startedAt ? clock : 0
+  const steps = a.nextAction?.steps || []
+
   return (
-    <main id="con" ref={conRef}>
-      <section className="card callbar" id="cCall" aria-label="실시간 통화">
-        <div className="cb1">
-          <div className="cbL">
-            <span className="cbT">실시간 통화</span>
-            <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
-              {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
-            </select>
-            <div className="cbBtn">
-              <button className="pri" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
-              <button onClick={() => run(() => api(`/calls/${id}:step`, { method: 'POST' }))} disabled={snap.playing}>한 줄</button>
-              <button onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
-              <button onClick={() => run(() => load(scn))}>초기화</button>
+    <main id="wcon" ref={conRef}>
+      <section className="wbar" aria-label="실시간 통화">
+        <div className="live"><span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span><span className="clock">{fmt(shown)}</span></div>
+        <div className={'wave' + (snap.playing ? ' on' : '')} aria-hidden="true">{WAVE.map((h, i) => <i key={i} style={{ height: h, animationDelay: `${(i % 9) * 90}ms` }} className={i < (snap.scriptLength ? Math.round(WAVE.length * snap.position / snap.scriptLength) : 0) ? 'p' : ''} />)}</div>
+        <span className="vr" />
+        <dl className="info">
+          <div><dt>Call ID</dt><dd>{id}</dd></div>
+          <div><dt>인입</dt><dd>1588-**** · {cls?.large || '일반상담'}</dd></div>
+          <div><dt>고객</dt><dd>{snap.customer}</dd></div>
+          <div><dt>마스킹</dt><dd>{a.maskTotal || 0}건</dd></div>
+        </dl>
+        <span className="sp" />
+        <label className="scn"><span>시나리오</span>
+          <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
+            {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
+          </select></label>
+        <div className="ctl">
+          <button className="pri" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
+          <button onClick={() => run(() => api(`/calls/${id}:step`, { method: 'POST' }))} disabled={snap.playing}>한 줄</button>
+          <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
+          <button onClick={() => run(() => load(scn))}>초기화</button>
+        </div>
+        <div className="seg" role="group" aria-label="재생 속도">{[[1, '1x'], [2, '2x'], [4, '4x'], [0, '즉시']].map(([v, n]) => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(+v)}>{n}</button>)}</div>
+      </section>
+
+      <div className="wcols">
+        <section className="wcol" id="wL">
+          <div className="card">
+            <h2 className="c-vio">고객 정보 <span className="r">{snap.title}</span></h2>
+            <div className="cust"><span className="av">{(snap.customer || '고')[0]}</span><div><b>{snap.customer || '고객'} 고객님</b><small>1588-**** · {cls?.large || '일반상담'}</small></div></div>
+            <dl className="kvs">
+              <div><dt>Call ID</dt><dd>{id}</dd></div>
+              <div><dt>상담유형 코드</dt><dd>{cls?.code || '-'}</dd></div>
+              <div><dt>개인정보 마스킹</dt><dd className={a.maskTotal ? 'w' : ''}>{a.maskTotal || 0}건</dd></div>
+              <div><dt>STT 소스</dt><dd>{snap.source}</dd></div>
+            </dl>
+          </div>
+          <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />
+          <div className="card">
+            <h2 className="c-ok">필수 점검 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>AI QA 상세 ›</button> : '루브릭 실시간'}</span></h2>
+            <QaNow snap={snap} />
+          </div>
+          <div className="card grow">
+            <div className="ptabs" role="tablist">
+              <button role="tab" aria-selected={tab === 'k'} onClick={() => setTab('k')}>KMS 검색</button>
+              <button role="tab" aria-selected={tab === 't'} onClick={() => setTab('t')}>응답 성능</button>
+              <button role="tab" aria-selected={tab === 'a'} onClick={() => setTab('a')}>처리 이력</button>
             </div>
-            <select aria-label="재생 속도" value={speed} onChange={(e) => setSpeed(+e.target.value)}>
-              <option value={1}>1배</option><option value={2}>2배</option><option value={4}>4배</option><option value={0}>즉시</option>
-            </select>
-            <span className={'badge' + (snap.status === '통화 중' ? ' live' : '')}>{snap.status}</span>
+            {tab === 'k' && <KmsSearch code={cls?.code} />}
+            {tab === 't' && <div className="scroll">{snap.timings.length ? snap.timings.slice(-8).map((r, i) => {
+              const max = Math.max(...snap.timings.slice(-8).map((x) => Math.max(x.v, x.g)))
+              return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
+            }) : <p className="empty">분석할 때마다 서버 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
+              <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다.</p></div>}
+            {tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
           </div>
-          <div className="cbM"><span id="clock">{fmt(snap.ended ? clock : snap.startedAt ? clock : 0)}</span></div>
-          <dl className="kv cbK">
-            <dt>Call ID</dt><dd>{id}</dd>
-            <dt>인입</dt><dd><span>1588-****</span> · <span>{cls?.large || '일반상담'}</span></dd>
-            <dt>고객</dt><dd>{snap.customer}</dd>
-            <dt>마스킹</dt><dd>{a.maskTotal || 0}건</dd>
-          </dl>
-          <button className="txT" aria-expanded={txOpen} onClick={() => { setTxOpen(!txOpen); localStorage.setItem('wisen-tx', txOpen ? '0' : '1') }}>
-            STT 전사 {txOpen ? '닫기' : '열기'} <span>{snap.segments.length}줄</span>
-          </button>
-        </div>
-        <div className="tick" aria-live="polite">
-          {partial ? <span className={partial.r === 'a' ? 'ag' : ''}><b>{partial.r === 'c' ? '고객' : '상담사'} 입력 중</b>{partial.t}</span>
-            : snap.segments.length ? (() => { const l = snap.segments[snap.segments.length - 1]; return <span className={l.r === 'a' ? 'ag' : ''}><b>{l.r === 'c' ? '고객' : '상담사'} {l.at}</b>{l.t}</span> })()
-              : <span className="mute">통화가 연결되면 WiseN STT 서버에서 화자별 전사가 실시간으로 들어옵니다. 시연에서는 서버의 시나리오 재생이 STT 결과를 대신 보냅니다.</span>}
-        </div>
-        {txOpen && <Transcript snap={snap} partial={partial} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
-      </section>
+        </section>
 
-      <section className="col" id="colL">
-        <div className="card">
-          <h2>TA 분석 · 상담유형 분류 <span className="r">{a.timing ? ms(a.timing.taMs) : ''}</span></h2>
-          {cls ? <div>
-            <div className="code">{cls.code} · 확신도 {cls.confidence}%</div>
-            <div className="path">{cls.large} › {cls.middle} › {cls.small}</div>
-            <div className="conf"><i style={{ width: `${cls.confidence}%` }} /></div>
-            {cls.alt && <div className="ta2">2순위 {cls.alt.large} › {cls.alt.middle} › {cls.alt.small} · {cls.alt.code} · {cls.alt.confidence}%</div>}
-            <div style={{ marginTop: 8 }}>{kw.map((k) => <span key={k} className="chip">{k}</span>)}</div>
-          </div> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드를 분석합니다.</p>}
-        </div>
-        <div className="card grow">
-          <div className="ptabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'k'} onClick={() => setTab('k')}>KMS 검색</button>
-            <button role="tab" aria-selected={tab === 't'} onClick={() => setTab('t')}>응답시간</button>
-            <button role="tab" aria-selected={tab === 'a'} onClick={() => setTab('a')}>처리 이력</button>
+        <Splitter target={conRef} cssVar="--wL" side="l" def={340} min={260} max={520} storageKey="wisen-cols-conL2" label="왼쪽 열 너비 조절" />
+
+        <section className="wcol" id="wC">
+          <div className="card grow">
+            <h2 className="c-bad">실시간 전사 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">업무용어 밑줄 · 개인정보 가림 · {snap.segments.length}줄</span></h2>
+            <TranscriptView snap={snap} partial={partial} />
           </div>
-          {tab === 'k' && <KmsSearch code={cls?.code} />}
-          {tab === 't' && <div className="scroll">{snap.timings.length ? snap.timings.slice(-8).map((r, i) => {
-            const max = Math.max(...snap.timings.slice(-8).map((x) => Math.max(x.v, x.g)))
-            return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
-          }) : <p className="empty">분석할 때마다 서버 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
-            <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다.</p></div>}
-          {tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
-        </div>
-      </section>
-
-      <Splitter target={conRef} cssVar="--wL" side="l" def={360} min={220} max={520} storageKey="wisen-cols-conL" label="왼쪽 열 너비 조절" />
-
-      <section className="col" id="colC">
-        <div className="card grow">
-          <h2>Agent Assist · 추천 지식 <span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
-          <div className="scroll">
-            {recs.length ? recs.map((r) => <RecCard key={r.n} r={r} callId={id} words={qWords} say={say} />) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
-            <details className="more"><summary>같은 유형의 다른 지식</summary>
-              <div style={{ marginTop: 6 }}>{a.similar?.length ? <ul className="sim" style={{ paddingLeft: 18, margin: 0 }}>{a.similar.map((d) => <li key={d.n}><b style={{ color: 'var(--acc)' }}>#{d.n}</b> {d.title}</li>)}</ul> : <p className="empty">아직 없음</p>}</div>
-            </details>
+          <div className="card">
+            <h2 className="ai">다음 할 일 · 처리 절차 <span className="r">{a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            {a.nextAction ? <>
+              <div className="nba"><span className="tag">지금 안내</span><p>{a.nextAction.text}</p></div>
+              {steps.length > 0 && <ol className="steps" style={{ gridTemplateColumns: `repeat(${Math.min(steps.length, 4)},minmax(0,1fr))` }}>{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+            </> : <p className="empty">추천 지식이 정해지면 단계별 처리 절차를 보여줍니다.</p>}
           </div>
-        </div>
-        <div className="card grow">
-          <h2>다음 할 일 · 처리 절차 <span className="r">{a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-          <div className="scroll">
-            {a.nextAction ? <><div className="nba"><b>다음 할 일</b> · {a.nextAction.text}</div>
-              {a.nextAction.steps.length > 0 && <ol className="todo">{a.nextAction.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}</>
-              : <p className="empty">추천 지식이 정해지면 단계별 처리 절차를 보여줍니다.</p>}
+        </section>
+
+        <Splitter target={conRef} cssVar="--wR" side="r" def={520} min={360} max={1000} storageKey="wisen-cols-conR2" measure={colRRef} label="오른쪽 열 너비 조절" />
+
+        <section className="wcol" id="wR" ref={colRRef}>
+          <div className="card">
+            <h2 className="ai">상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
+            {cls ? <div className="cls">
+              <div className="path">{cls.large}<em>›</em>{cls.middle}<em>›</em>{cls.small}</div>
+              <div className="cf"><span>{cls.code}</span><div className="bar6"><i style={{ width: `${cls.confidence}%` }} /></div><b>{cls.confidence}%</b></div>
+              {cls.alt && <div className="ta2">2순위 {cls.alt.large} › {cls.alt.middle} › {cls.alt.small} · {cls.alt.confidence}%</div>}
+              {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
+            </div> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드를 분석합니다.</p>}
           </div>
-        </div>
-      </section>
-
-      <Splitter target={conRef} cssVar="--wR" side="r" def={null} min={340} max={1100} storageKey="wisen-cols-conR" measure={colRRef} label="오른쪽 열 너비 조절" />
-
-      <section className="col" id="colR" ref={colRRef}>
-        <div className="card grow">
-          <h2>AI Summary <span className="r">{snap.summary ? `${ms(snap.summary.ms)} · ${snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}` : ''}</span></h2>
-          <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">통화 종료 시 문의·처리·결과를 정형 포맷으로 요약합니다.</p>}</div>
-        </div>
-        <div className="card grow">
-          <h2>AI QA <span className="r">{snap.qa ? (snap.qa.engine === 'llm' ? 'LLM ' : '규칙 엔진 ') + ms(snap.qa.ms) : ''} {snap.qa && <button className="lnk" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button>}</span></h2>
-          <div className="scroll"><QaNow snap={snap} /></div>
-        </div>
-      </section>
+          <div className="card grow">
+            <h2 className="ai">추천 지식 <span className="sub">근거 문단 포함</span><span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
+            <div className="scroll recs">
+              {recs.length ? recs.map((r, i) => <RecCard key={r.n} r={r} top={i === 0} callId={id} words={qWords} say={say} />) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
+              {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
+                <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
+            </div>
+          </div>
+          <div className={'card sumc' + (snap.summary ? ' grow' : '')}>
+            <h2 className="ai">AI Summary <span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}</> : live ? <span className="badge w dot">통화 중</span> : ''}</span></h2>
+            <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">통화 종료 시 문의·처리·결과를 정형 포맷으로 요약합니다.</p>}</div>
+          </div>
+        </section>
+      </div>
 
       {dlg === 'paste' && <PasteDialog callId={id} onClose={() => setDlg(null)} say={say} speed={speed} />}
       {dlg === 'ccap' && <CcapDialog callId={id} onClose={() => setDlg(null)} />}
@@ -157,32 +162,35 @@ export default function Console({ me }: { me: Me }) {
   )
 }
 
-function Transcript({ snap, partial, onPaste, onSpec, say }: { snap: Snapshot; partial: { r: string; t: string } | null; onPaste: () => void; onSpec: () => void; say: (m: string) => void }) {
+const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))
+
+function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string } | null }) {
   const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
+  const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
+  return (
+    <div className="scroll chat" ref={ref}>
+      {snap.segments.length === 0 && !partial && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
+      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r}><span className="av">{l.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(l.r)}</b>{l.at}</div><div className="bub"><Utter t={l.t} terms={l.terms} /></div></div></div>)}
+      {partial && <div className={'m typing ' + partial.r}><span className="av">{partial.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(partial.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{partial.t}</div></div></div>}
+    </div>
+  )
+}
+
+function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: () => void; onSpec: () => void; say: (m: string) => void }) {
   const [role, setRole] = useState<'c' | 'a'>('c'), [text, setText] = useState('')
-  useEffect(() => { ref.current?.scrollTo(0, 1e9) }, [snap.segments.length, partial])
   const add = async (e: React.FormEvent) => {
     e.preventDefault(); if (!text.trim()) return
     try { await api(`/calls/${snap.callId}/utterance`, { method: 'POST', json: { r: role, t: text } }); setText(''); setRole(role === 'c' ? 'a' : 'c') } catch (er: any) { say(er.message) }
   }
   return (
-    <div className="txD">
-      <div className="scroll" id="tx" ref={ref}>
-        {snap.segments.length === 0 && !partial && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
-        {snap.segments.map((l) => <div key={l.idx} className={'u ' + l.r}><div className="who"><b>{l.r === 'c' ? '고객' : '상담사'}</b>{l.at}</div><div className="txt"><Utter t={l.t} terms={l.terms} /></div></div>)}
-        {partial && <div className={'u typing ' + partial.r}><div className="who"><b>{partial.r === 'c' ? '고객' : '상담사'}</b></div><div className="txt">{partial.t}</div></div>}
-      </div>
-      <div className="txF">
-        <form className="inp" onSubmit={add}>
-          <select aria-label="화자" value={role} onChange={(e) => setRole(e.target.value as 'c' | 'a')}><option value="c">고객</option><option value="a">상담사</option></select>
-          <input type="text" placeholder="발화 입력 후 Enter" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
-          <button className="pri">추가</button>
-        </form>
-        <div className="sttS"><b>STT: {snap.source}</b>
-          <button type="button" className="lnk" onClick={onPaste}>전사·Contact Lens JSON 붙여넣기</button>
-          <button type="button" className="lnk" onClick={onSpec}>연동 규격</button>
-        </div>
-      </div>
+    <div className="card">
+      <h2>상담 입력 <span className="r">STT: {snap.source}</span></h2>
+      <form className="inp2" onSubmit={add}>
+        <div className="seg" role="group" aria-label="화자"><button type="button" aria-pressed={role === 'c'} onClick={() => setRole('c')}>고객</button><button type="button" aria-pressed={role === 'a'} onClick={() => setRole('a')}>상담사</button></div>
+        <div className="box"><input type="text" placeholder="발화를 입력하고 Enter" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /><button className="soft sm">추가</button></div>
+      </form>
+      <div className="dz"><button type="button" className="lnk" onClick={onPaste}>전사·Contact Lens JSON 붙여넣기</button><span>·</span><button type="button" className="lnk" onClick={onSpec}>연동 규격</button></div>
     </div>
   )
 }
@@ -215,21 +223,20 @@ function KmsSearch({ code }: { code?: string }) {
   )
 }
 
-function RecCard({ r, callId, words, say }: { r: Rec; callId: string; words: string[]; say: (m: string) => void }) {
+function RecCard({ r, top, callId, words, say }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void }) {
   const qc = useQueryClient()
-  const [fb, setFb] = useState(0), [cp, setCp] = useState('안내문 복사')
+  const [fb, setFb] = useState(0), [cp, setCp] = useState('상담에 활용')
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
   return (
-    <div className="kc">
-      <div className="hd"><span className="no">KMS #{r.n}</span><span className="tt">{r.title}</span><span className="sc">적합도 {r.score}</span></div>
-      <div className="src">{r.path} · {r.channel}{r.code ? ' · ' + r.code : ''}</div>
-      <div className="tags"><DocBadges d={r} /></div>
+    <div className={'kc2' + (top ? ' top' : '')}>
+      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span><span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
+      {(r.dup?.length || r.conflict || r.date) ? <div className="tags"><DocBadges d={r} /></div> : null}
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
       <details><summary>원문 보기</summary><pre>{r.answer.replace(/\n{2,}/g, '\n')}</pre></details>
-      <div className="act">
-        <button onClick={() => vote(1).catch((e) => say(e.message))}>{fb > 0 ? '적합 반영' : '적합'}</button>
-        <button onClick={() => vote(-1).catch((e) => say(e.message))}>{fb < 0 ? '부적합 반영' : '부적합'}</button>
-        <button onClick={async () => { try { await navigator.clipboard.writeText(r.lead); setCp('복사됨') } catch { setCp('복사 실패') } }}>{cp}</button>
+      <div className="ft"><span className="src">{r.path} · {r.channel}</span>
+        <button className="ghost sm" onClick={() => vote(1).catch((e) => say(e.message))} aria-pressed={fb > 0}>{fb > 0 ? '적합 반영' : '적합'}</button>
+        <button className="ghost sm" onClick={() => vote(-1).catch((e) => say(e.message))} aria-pressed={fb < 0}>{fb < 0 ? '부적합 반영' : '부적합'}</button>
+        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { try { await navigator.clipboard.writeText(r.lead); setCp('복사됨') } catch { setCp('복사 실패') } }}>{cp}</button>
       </div>
     </div>
   )
@@ -266,12 +273,15 @@ function QaNow({ snap }: { snap: Snapshot }) {
   }
   const checks = (snap.analysis?.checks || []).filter((x) => x.w > 0)
   if (!checks.length) return <p className="empty">통화가 시작되면 평가기준(루브릭) 항목을 실시간으로 점검하고, 끝나면 자동 채점해 2차 검수 여부를 판정합니다.</p>
+  const st = (x: typeof checks[number]) => x.pend ? ['now', '진행 중'] : x.flag ? ['bad', '감지'] : (x.sc ?? 0) >= x.w ? ['done', '이행'] : (x.sc ?? 0) > 0 ? ['part', '부분'] : ['miss', '미이행']
+  const done = checks.filter((x) => st(x)[0] === 'done').length
   return <>
-    <p className="mute" style={{ margin: '0 0 4px', fontSize: 12.5 }}>통화 중 실시간 점검 · 업무 정확성 항목은 종료 후 채점</p>
-    <ul className="chk">
-      {checks.map((x) => <li key={x.id} title={x.why}>{x.n.replace(/\s*\(.*\)/, '')} {x.pend ? <b className="mute">진행 중</b> : x.flag ? <b className="b">감지</b> : (x.sc ?? 0) >= x.w ? <b className="g">이행</b> : (x.sc ?? 0) > 0 ? <b className="w">부분</b> : <b className="w">미이행</b>}</li>)}
-      <li>개인정보 마스킹 <b className="g">{snap.analysis?.maskTotal || 0}건</b></li>
+    <div className="ckp"><div className="bar6 ok"><i style={{ width: `${100 * done / checks.length}%` }} /></div><b>{done} / {checks.length}</b></div>
+    <ul className="ckl">
+      {checks.map((x) => { const [c, n] = st(x); return <li key={x.id} className={c} title={x.why}><i />{x.n.replace(/\s*\(.*\)/, '')}<b>{n}</b></li> })}
+      <li className="done"><i />개인정보 마스킹<b>{snap.analysis?.maskTotal || 0}건</b></li>
     </ul>
+    <p className="note">업무 정확성 항목은 통화 종료 후 채점합니다.</p>
   </>
 }
 
