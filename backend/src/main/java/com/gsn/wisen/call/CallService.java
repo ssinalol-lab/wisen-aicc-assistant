@@ -232,7 +232,7 @@ public class CallService {
     private final Map<String, String> sttSent = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.regex.Pattern NEG = java.util.regex.Pattern.compile("안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|불이익|잃어버|없어요|결제됐"),
         POS = java.util.regex.Pattern.compile("감사|고맙|좋네|좋아요|이제 (들어|되)|알겠습니다|그럼 그렇게|쓸게요|등록할게요");
-    static String sentOf(String t) { return NEG.matcher(t).find() ? "neg" : POS.matcher(t).find() ? "pos" : "neu"; }
+    public static String sentOf(String t) { return NEG.matcher(t).find() ? "neg" : POS.matcher(t).find() ? "pos" : "neu"; }
     private Map<String, Object> ta(Session s) {
         List<String> e = s.segments.stream().map(x -> (String) x.get("sent")).filter(java.util.Objects::nonNull).toList();
         if (e.isEmpty()) return null;

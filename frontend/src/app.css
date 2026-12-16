@@ -60,3 +60,13 @@ header.top .whoB small{opacity:.7}
 .hsplit:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 @media(max-width:1099px){.hsplit{display:none}#wR>.sumc{flex:0 0 auto}}
+/* VOC 키워드 통계 */
+.voc .vr{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) 92px 64px 48px;gap:10px;align-items:center;font-size:13px;padding:5px 0}
+.voc .vr .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.voc .trk{position:relative;height:10px;background:var(--soft);border-radius:5px}
+.voc .trk i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:#9db1ff}.voc .trk i.ng{background:#f04438;opacity:.75}
+.voc .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.voc .neg{font-size:12px;color:var(--mute)}.voc .neg.hi{color:var(--bad);font-weight:700}
+.voc .d{font-size:12px;font-weight:700;text-align:right;color:var(--faint)}.voc .d.up{color:var(--bad)}.voc .d.dn{color:var(--ok)}
+.dash .phead .seg button{white-space:nowrap}
+.drow+.drow{margin-top:16px}

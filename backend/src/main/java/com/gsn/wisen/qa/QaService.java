@@ -458,6 +458,16 @@ public class QaService {
     }
 
     /** 대시보드·코칭용: 상담사 팀 비교를 위해 센터 전체 결과를 점수만 내려준다 (전사·근거 없음). */
+    /** VOC: 고객 발화의 업무 키워드(최대 8개)와 불만 감정 여부. 전사는 바뀌지 않으므로 통화별로 캐시한다. */
+    record Voc(List<String> kw, boolean neg) {}
+    private final Map<String, Voc> vocCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private Voc voc(CallEntity e) {
+        List<Line> c = lines(e).stream().filter(l -> "c".equals(l.r()) && !Text.isMeta(l.t())).toList();
+        List<String> kw = engine.terms(String.join(" ", c.stream().map(Line::t).toList())).stream().distinct().limit(8).toList();
+        boolean neg = c.stream().anyMatch(l -> "neg".equals(com.gsn.wisen.call.CallService.sentOf(l.t())));
+        return new Voc(kw, neg);
+    }
+
     public List<Map<String, Object>> stats() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (CallEntity e : calls.findAll()) {
@@ -466,6 +476,8 @@ public class QaService {
             Map<String, Object> m = new LinkedHashMap<>(); m.put("agentId", e.agentId); m.put("team", ag == null ? "" : ag.team()); m.put("date", e.callDate);
             m.put("total", e.total); m.put("pass", e.total >= rubricFor(e.agentId).th().pass()); m.put("status", e.status); m.put("eng", r.engine());
             m.put("items", r.items().stream().map(x -> Map.of("id", x.id(), "a", x.a() == null ? "" : x.a(), "w", x.w(), "sc", x.sc() == null ? 0 : x.sc())).toList());
+            m.put("type", r.type() == null ? "" : r.type());
+            Voc v = vocCache.computeIfAbsent(e.id, k -> voc(e)); m.put("kw", v.kw()); m.put("neg", v.neg());
             out.add(m);
         }
         return out;

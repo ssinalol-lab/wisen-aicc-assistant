@@ -5,7 +5,7 @@ export interface QRow {
   total: number; grade: string; status: string; live: boolean; pass: boolean; type?: string; code?: string; path?: string
   doc?: number | null; docTitle?: string; eng?: string; conf?: number; aiStatus?: string; items: QItem[]; rubricId?: string; rubricVersion?: number
 }
-export interface StatRow { agentId: string; team: string; date: string; total: number; pass: boolean; status: string; eng: string; items: { id: string; a: string; w: number; sc: number }[] }
+export interface StatRow { agentId: string; team: string; date: string; total: number; pass: boolean; status: string; eng: string; items: { id: string; a: string; w: number; sc: number }[]; type?: string; kw?: string[]; neg?: boolean }
 export interface RItem { id: string; a: string; n: string; w: number; m: string; s: string; k: number; kw: string; tip: string; crit: boolean; on: boolean }
 export interface Th { pass: number; review: number; conf: number; S: number; A: number; B: number; C: number }
 export interface Rub { id: string; name: string; std: string; version: number; items: RItem[]; th: Th }
