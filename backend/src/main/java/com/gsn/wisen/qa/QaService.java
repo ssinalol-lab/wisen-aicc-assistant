@@ -403,7 +403,7 @@ public class QaService {
     private final com.gsn.wisen.integration.ai.AiEngines ai;
 
     /** AI 채점을 쓸 수 있는지: AI 엔진 서버(/qa/score) 또는 vLLM 직접 호출. */
-    public boolean aiScoring() { return ai.remote() || llm.enabled(); }
+    public boolean aiScoring() { return ai.qaRemote() || llm.enabled(); }
 
     /**
      * AI 채점. AI 엔진 서버가 있으면 /qa/score (개인정보·IPCC 항목은 빼고 보냄), 엔진이 실패해 fallback 이면 vLLM 직접 호출, 둘 다 없으면 null.
@@ -411,12 +411,13 @@ public class QaService {
      */
     public QaScorer.Result llmScore(String callId, List<Line> lines, QaScorer.Result base, Rubric rub) {
         JsonNode L = null; String by = null;
-        if (ai.remote()) {
+        if (ai.qaRemote()) {
             try {
                 var items = rub.items().stream().filter(i -> i.on() && !"pii".equals(i.m()) && !"ipcc".equals(i.m()))
                         .map(i -> new com.gsn.wisen.integration.ai.AiApi.RubricItem(i.id(), i.a(), i.n(), i.w(), i.m(), i.s(), i.k(), i.kw(), i.tip(), i.crit())).toList();
                 var refs = base.doc() == null ? List.<Integer>of() : List.of(base.doc());
-                var rule = base.items().stream().map(x -> new com.gsn.wisen.integration.ai.AiApi.ItemScore(x.id(), x.sc(), x.why(), x.ev())).toList();
+                var sent = items.stream().map(com.gsn.wisen.integration.ai.AiApi.RubricItem::id).collect(java.util.stream.Collectors.toSet());
+                var rule = base.items().stream().filter(x -> sent.contains(x.id())).map(x -> new com.gsn.wisen.integration.ai.AiApi.ItemScore(x.id(), x.sc(), x.why(), x.ev())).toList();
                 var r = ai.qaScore(new com.gsn.wisen.integration.ai.AiApi.QaScoreRequest(callId == null ? "qa" : callId, com.gsn.wisen.call.CallService.history(lines),
                         new com.gsn.wisen.integration.ai.AiApi.RubricSpec(rub.id(), rub.version(), items), refs, rule, null));
                 if (!"fallback".equals(r.status())) {
@@ -432,9 +433,11 @@ public class QaService {
         List<QaScorer.ItemScore> items = new ArrayList<>();
         for (QaScorer.ItemScore x : base.items()) {
             JsonNode y = null; for (JsonNode z : L.get("items")) if (x.id().equals(z.path("id").asText())) y = z;
-            if (y == null || "pii".equals(x.id())) { items.add(x); continue; }
+            // 엔진이 판단하지 못한 항목(score null, status=partial)은 규칙 채점 결과를 그대로 둔다.
+            if (y == null || "pii".equals(x.id()) || y.path("sc").isMissingNode() || y.path("sc").isNull()) { items.add(x); continue; }
             double sc = Math.max(0, Math.min(x.w(), Text.r5(y.path("sc").asDouble(0))));
-            List<Integer> ev = new ArrayList<>(); for (JsonNode v : y.path("ev")) if (v.canConvertToInt() && v.asInt() >= 0 && v.asInt() < lines.size()) ev.add(v.asInt());
+            List<Integer> ev = new ArrayList<>(); for (JsonNode v : y.path("ev")) if (v.canConvertToInt() && v.asInt() >= 0 && v.asInt() < lines.size() && !ev.contains(v.asInt())) ev.add(v.asInt());
+            java.util.Collections.sort(ev); if (ev.size() > 8) ev = new ArrayList<>(ev.subList(0, 8));
             String why = y.path("why").asText(""); if (why.length() > 200) why = why.substring(0, 200);
             items.add(new QaScorer.ItemScore(x.id(), x.n(), x.a(), x.w(), sc, why, ev, x.flag() && sc == 0, x.crit(), false));
         }

@@ -920,6 +920,9 @@ components:
         kms_count:
           type: integer
           format: int32
+        model:
+          type: string
+          description: 기본 LLM 모델 이름 (AutoQA 명세서 v1.0.0). 내장 엔진은 local-rule
     ErrorDetail:
       type: object
       properties:

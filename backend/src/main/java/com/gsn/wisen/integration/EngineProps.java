@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record EngineProps(Stt stt, Ai ai, Ingest ingest) {
     public EngineProps {
         stt = stt == null ? new Stt("script", "", "", "", 8000, 3200, 1, "IN", "", 3000, 10_000) : stt;
-        ai = ai == null ? new Ai("local", "", "", 1500, 1500, 3000, 5000, 30_000, 3000, 10_000) : ai;
+        ai = ai == null ? new Ai("local", "", "", 1500, 1500, 3000, 5000, 30_000, 3000, 10_000, "") : ai;
         ingest = ingest == null ? new Ingest("") : ingest;
     }
 
@@ -20,8 +20,11 @@ public record EngineProps(Stt stt, Ai ai, Ingest ingest) {
      * mode: local(백엔드 내장 규칙 엔진, 같은 계약을 /engine-api 로도 노출) | remote(baseUrl 의 엔진 서버 호출, 실패하면 내장 엔진으로 대체).
      * 시간 제한은 엔드포인트별(ms): ta, recommend, answer, summary, qa(채점, 통화 종료 뒤 비동기), search, index.
      */
-    public record Ai(String mode, String baseUrl, String apiKey, int taMs, int recommendMs, int answerMs, int summaryMs, int qaMs, int searchMs, int indexMs) {
+    public record Ai(String mode, String baseUrl, String apiKey, int taMs, int recommendMs, int answerMs, int summaryMs, int qaMs, int searchMs, int indexMs, String qaBaseUrl) {
         public boolean remote() { return "remote".equals(mode) && baseUrl != null && !baseUrl.isBlank(); }
+        /** AI QA 채점 서버(AutoQA)를 따로 둘 때의 주소. 비어 있으면 remote 일 때 baseUrl 을 쓴다. */
+        public boolean qaSeparate() { return qaBaseUrl != null && !qaBaseUrl.isBlank(); }
+        public String qaUrl() { return qaSeparate() ? qaBaseUrl : remote() ? baseUrl : ""; }
     }
 
     /**

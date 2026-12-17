@@ -37,4 +37,7 @@ public class EngineApiController {
 
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorBody> bad(Exception x) { return ResponseEntity.status(422).body(new ErrorBody(new ErrorDetail("VALIDATION_ERROR", "요청 본문 형식이 잘못됐습니다", null))); }
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<ErrorBody> internal(RuntimeException x) { return ResponseEntity.status(500).body(new ErrorBody(new ErrorDetail("INTERNAL_ERROR", "서버 내부 오류: " + x.getClass().getSimpleName(), null))); }
 }

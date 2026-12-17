@@ -121,28 +121,53 @@ public class LocalAiEngine implements Engine {
     }
 
     /** 규칙 엔진 채점: 요청의 평가기준으로 Rubric 을 만들어 QaScorer 로 채점한다. */
+    /**
+     * 규칙 엔진 채점: 요청의 평가기준으로 Rubric 을 만들어 QaScorer 로 채점한다.
+     * 검사 순서는 AI QA 채점 API v1.0.0 과 같다: 형식(422) → 발화 유무(400) → 길이(400) → 평가 항목 유무(422) → KMS(404).
+     */
     @Override public QaScoreResponse qaScore(QaScoreRequest r) {
-        long t0 = System.nanoTime(); String cid = r.conversation_id(); List<Line> L = lines(r.history());
+        long t0 = System.nanoTime(); String cid = r.conversation_id();
+        // 1. 형식 (422)
+        if (cid == null || cid.isBlank()) throw EngineError.invalid("conversation_id는 필수 항목입니다.", null);
+        if (cid.length() > 100) throw EngineError.invalid("conversation_id는 100자 이하입니다.", cid);
+        if (r.history() == null) throw EngineError.invalid("history는 필수 항목입니다.", cid);
+        if (r.rubric() == null) throw EngineError.invalid("rubric은 필수 항목입니다.", cid);
+        Set<String> methods = Set.of("kw_all", "kw_any", "kw_ban", "order", "kms", "cond"), scopes = Set.of("all", "first", "last");
+        List<RubricItem> ri = r.rubric().items() == null ? List.of() : r.rubric().items();
+        for (int k = 0; k < ri.size(); k++) {
+            RubricItem i = ri.get(k); String at = "rubric.items." + k + ".";
+            if (i.id() == null || !i.id().matches("[A-Za-z0-9_-]{1,50}")) throw EngineError.invalid(at + "id: [A-Za-z0-9_-] 1~50자", cid);
+            if (i.weight() < 0 || i.weight() > 100) throw EngineError.invalid(at + "weight: 0~100", cid);
+            if (i.method() != null && !methods.contains(i.method())) throw EngineError.invalid(at + "method: Input should be 'kw_all', 'kw_any', 'kw_ban', 'order', 'kms' or 'cond'", cid);
+            if (i.scope() != null && !scopes.contains(i.scope())) throw EngineError.invalid(at + "scope: Input should be 'all', 'first' or 'last'", cid);
+            if (i.scope_count() != null && i.scope_count() < 0) throw EngineError.invalid(at + "scope_count: 0 이상", cid);
+        }
+        // 2~3. 발화 유무·길이 (400)
+        List<Line> L = lines(r.history());
         if (L.stream().noneMatch(l -> "c".equals(l.r())) || L.stream().noneMatch(l -> "a".equals(l.r()))) throw EngineError.required("history(고객·상담사 발화)", cid);
         if (String.join("", L.stream().map(Line::t).toList()).length() > 20_000) throw EngineError.tooLong("history", 20_000, cid);
-        if (r.rubric() == null || r.rubric().items() == null || r.rubric().items().isEmpty()) throw EngineError.required("rubric.items", cid);
+        // 4. 평가 항목 유무 (422)
+        if (ri.isEmpty()) throw EngineError.invalid("rubric.items는 필수 항목입니다.", cid);
+        // 5. KMS (404)
         if (r.kms_refs() != null) for (int n : r.kms_refs()) if (engine.doc(n) == null) throw EngineError.kms(n, cid);
-        Set<String> methods = Set.of("kw_all", "kw_any", "kw_ban", "order", "kms", "cond");
         List<com.gsn.wisen.qa.Rubric.Item> items = new ArrayList<>();
-        for (RubricItem i : r.rubric().items()) {
-            if (i.id() == null || i.id().isBlank() || i.weight() < 0) throw EngineError.invalid("평가 항목 id·weight 가 잘못됐습니다", cid);
-            if (i.method() != null && !methods.contains(i.method())) throw EngineError.invalid("method 는 " + methods + " 중 하나입니다: " + i.method(), cid);
+        for (RubricItem i : ri)
             items.add(new com.gsn.wisen.qa.Rubric.Item(i.id(), nz(i.area()), nz(i.name()), i.weight(), i.method() == null ? "kw_any" : i.method(), i.scope() == null ? "all" : i.scope(),
                     i.scope_count() == null ? 0 : i.scope_count(), nz(i.keywords()), nz(i.tip()), Boolean.TRUE.equals(i.critical()), true));
-        }
         var def = com.gsn.wisen.qa.Rubric.defaults();
         var rub = new com.gsn.wisen.qa.Rubric(nz(r.rubric().id()), "", def.std(), r.rubric().version() == null ? 1 : r.rubric().version(), items, def.th());
         var res = scorer.score(L, rub, null, null);
-        List<ItemScore> out = res.items().stream().map(x -> new ItemScore(x.id(), x.sc(), x.why(), x.ev() == null ? null : x.ev().stream().distinct().toList())).toList();
+        // 3.4 점수 보정: 0.5점 단위·0~배점, 근거는 범위 안·중복 제거·오름차순·최대 8개, 사유·총평 200자
+        Map<String, Integer> w = new HashMap<>(); for (var i : items) w.put(i.id(), i.w());
+        List<ItemScore> out = res.items().stream().map(x -> {
+            Double sc = x.sc() == null ? null : Math.max(0, Math.min(w.getOrDefault(x.id(), 0), Math.round(x.sc() * 2) / 2.0));
+            List<Integer> ev = x.ev() == null ? List.of() : x.ev().stream().filter(v -> v != null && v >= 0 && v < L.size()).distinct().sorted().limit(8).toList();
+            return new ItemScore(x.id(), sc, cut(x.why(), 200), ev);
+        }).toList();
         double tw = Math.max(1, items.stream().mapToInt(com.gsn.wisen.qa.Rubric.Item::w).sum());
         double total = Math.round(10 * out.stream().mapToDouble(x -> x.score() == null ? 0 : x.score()).sum() * 100 / tw) / 10.0;
         boolean pend = out.stream().anyMatch(x -> x.score() == null);
-        return new QaScoreResponse(cid, out, total, res.conf(), String.join(" ", res.notes()), pend ? AiApi.PARTIAL : AiApi.OK, ms(t0), new Timing(null, 0L));
+        return new QaScoreResponse(cid, out, total, Math.max(0, Math.min(100, res.conf())), cut(String.join(" ", res.notes()), 200), pend ? AiApi.PARTIAL : AiApi.OK, ms(t0), new Timing(null, 0L));
     }
 
     private static String nz(String s) { return s == null ? "" : s; }
@@ -182,5 +207,5 @@ public class LocalAiEngine implements Engine {
 
     @Override public IndexJob indexJob(String jobId) { IndexJob j = jobs.get(jobId); if (j == null) throw new EngineError(404, "JOB_NOT_FOUND", "작업 " + jobId + "이 없습니다.", null); return j; }
 
-    @Override public Health health() { var st = engine.stats(); return new Health("ok", "down", st == null ? "not_ready" : "ready", st == null ? 0 : st.docs()); }
+    @Override public Health health() { var st = engine.stats(); return new Health("ok", "down", st == null ? "not_ready" : "ready", st == null ? 0 : st.docs(), "local-rule"); }
 }

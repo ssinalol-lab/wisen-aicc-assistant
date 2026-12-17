@@ -175,9 +175,12 @@ public class CallService {
         send(s, "recording", Map.of("state", "streaming", "seconds", sec, "sourceRate", rate, "channels", ch, "position", 0));
     }
     public void recordingProgress(Session s, double pos) { send(s, "recording", Map.of("state", "streaming", "seconds", s.recordingSec, "position", pos)); }
-    public void recordingFinished(Session s, int finals, long ms) {
-        s.playing = false; send(s, "recording", Map.of("state", "done", "seconds", s.recordingSec, "position", s.recordingSec, "finals", finals, "elapsedMs", ms));
-        status(s, s.ended ? s.status : "녹취 전사 완료");
+    public void recordingFinished(Session s, int finals, long ms) { recordingFinished(s, finals, ms, false, -1); }
+    /** stopped=true 면 position 은 정지 시점까지 보낸 위치(초). */
+    public void recordingFinished(Session s, int finals, long ms, boolean stopped, double position) {
+        double pos = stopped && position >= 0 ? Math.min(position, s.recordingSec) : s.recordingSec;
+        s.playing = false; send(s, "recording", Map.of("state", "done", "seconds", s.recordingSec, "position", pos, "stopped", stopped, "finals", finals, "elapsedMs", ms));
+        status(s, s.ended ? s.status : stopped ? "녹취 송출 정지" : "녹취 전사 완료");
     }
 
     public void utterance(Session s, String r, String t) {

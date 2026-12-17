@@ -65,7 +65,10 @@ public final class AiApi {
     public record IndexJob(String job_id, String status, int total, int done, List<IndexResult> results, Long elapsed_ms) {}
 
     // GET /health
-    public record Health(String status, String llm, String index, int kms_count) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Health(String status, String llm, String index, int kms_count, String model) {
+        public Health(String status, String llm, String index, int kms_count) { this(status, llm, index, kms_count, null); }
+    }
 
     /** 오류 본문: {"detail": {"error_code", "message", "conversation_id"}}. */
     public record ErrorDetail(String error_code, String message, String conversation_id) {}
@@ -76,7 +79,7 @@ public final class AiApi {
         public final int http; public final String code; public final String conversationId;
         public EngineError(int http, String code, String message, String conversationId) { super(message); this.http = http; this.code = code; this.conversationId = conversationId; }
         public static EngineError required(String field, String cid) { return new EngineError(400, "CONTENT_REQUIRED", field + "는 필수 항목입니다.", cid); }
-        public static EngineError tooLong(String field, int max, String cid) { return new EngineError(400, "CONTENT_TOO_LONG", field + "가 " + max + "자를 넘습니다.", cid); }
+        public static EngineError tooLong(String field, int max, String cid) { return new EngineError(400, "CONTENT_TOO_LONG", field + "가 " + String.format("%,d", max) + "자를 넘습니다.", cid); }
         public static EngineError kms(int n, String cid) { return new EngineError(404, "KMS_NOT_FOUND", "KMS " + n + "번이 없습니다.", cid); }
         public static EngineError invalid(String msg, String cid) { return new EngineError(422, "VALIDATION_ERROR", msg, cid); }
     }

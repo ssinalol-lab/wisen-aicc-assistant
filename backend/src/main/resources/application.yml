@@ -37,6 +37,8 @@ wisen:
       answer-ms: 3000
       summary-ms: 5000
       qa-ms: 30000
+      # AI QA 채점 서버(AutoQA, POST /qa/score·GET /health)를 AI 엔진과 따로 둘 때 주소. 비우면 remote 모드의 base-url 을 쓴다.
+      qa-base-url: ${WISEN_AI_QA_BASE_URL:}
       search-ms: 3000
       index-ms: 10000
     # WiseN STT. script = 시연 대본 재생, wisen = 녹취를 STT WebSocket 으로 실시간 송출해 전사 수신 (STT 서버 WebSocket 가이드 v2.0.3).

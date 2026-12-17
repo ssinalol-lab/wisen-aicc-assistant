@@ -119,6 +119,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | `WISEN_AI_MODE` | `local` (기본, 내장 엔진) · `remote` (엔진 서버) |
 | `WISEN_AI_BASE_URL` | 예: `http://ai-engine:36061`. 내장 엔진을 원격처럼 시험하려면 `http://localhost:8080/engine-api` |
 | `WISEN_AI_API_KEY` | 엔진 서버 인증 (선택, Bearer) |
+| `WISEN_AI_QA_BASE_URL` | AI QA 채점 서버(AutoQA)를 따로 둘 때 주소. 예: `http://<AutoQA 호스트>:36063`. 설정하면 `/qa/score` 만 이 서버로 보내고, 나머지 엔진은 `WISEN_AI_MODE` 를 따릅니다 (별도 차단기 `ai-qa`). 비우면 remote 모드의 `WISEN_AI_BASE_URL` 을 씁니다 |
 
 내장 엔진은 같은 계약을 `/engine-api/...` 로 노출합니다. 엔진 서버 개발자는 같은 요청을 양쪽에 보내 응답 형식을 비교할 수 있습니다.
 
@@ -174,6 +175,28 @@ sLLM 직접 호출 설정:
 | `WISEN_LLM_BASE_URL`, `WISEN_LLM_MODEL`, `WISEN_LLM_API_KEY` | vLLM OpenAI 호환 서버 |
 | `WISEN_LLM_TIMEOUT_MS` | 읽기 제한 (기본 30초) |
 | `WISEN_LLM_SYSTEM_AS_USER` | `true` 면 system 메시지를 user 메시지 앞에 붙임 (system 역할을 받지 않는 챗 템플릿용) |
+
+### 4.x AutoQA 채점 API 명세서 v1.0.0 (2026-12-17) 정합
+
+자체 LLM 기반 AI QA 채점 서버(AutoQA, vLLM + Gemma 4 26B-A4B) 명세서와 대조한 결과입니다. 요청·응답 필드(conversation_id, history, rubric{id, version, items[RubricItem]}, kms_refs, rule_scores, model / items[ItemScore], total, confidence, comment, status, elapsed_ms, timing.llm_ms)는 처음부터 같았고, 아래 차이를 명세서 기준으로 맞췄습니다.
+
+| 구분 | 명세서 v1.0.0 | 이전 백엔드 | 맞춘 내용 |
+|---|---|---|---|
+| 서버 위치 | AutoQA 는 `/qa/score`·`/health` 만 제공하는 별도 서버 (포트 36063) | AI QA 채점도 AI 엔진 서버(`WISEN_AI_BASE_URL`) 하나로만 보냄 | `WISEN_AI_QA_BASE_URL` 추가. 채점만 AutoQA 로 보내고 TA·추천·요약은 그대로. 상태 화면 `aiQa` 에 주소·상태·차단기 표시 |
+| rubric.items 없음 | 422 VALIDATION_ERROR | 400 CONTENT_REQUIRED | 422 로 변경 |
+| 검사 순서 | 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404) | 발화 → 길이 → 항목 → KMS, 형식은 항목별로 늦게 | 명세서 순서로 변경. id `[A-Za-z0-9_-]` 50자, weight 0~100, scope all·first·last, scope_count ≥ 0, conversation_id 100자 검사 추가 |
+| 오류 메시지 | `history가 20,000자를 넘습니다.` | `20000자` | 천 단위 쉼표 |
+| 500 | INTERNAL_ERROR | 스프링 기본 오류 본문 | `{"detail":{"error_code":"INTERNAL_ERROR",…}}` |
+| status=partial (score null) | 판단 못 한 항목은 score null | null 을 0점으로 처리 | null 항목은 규칙 채점 점수를 그대로 둠 |
+| evidence | 범위 안·중복 제거·오름차순·최대 8개 | 범위·중복만 | 정렬·8개 제한 추가 (백엔드 수신·내장 엔진 양쪽) |
+| score·reason·comment | 0.5점 단위·0~배점, 200자 | 내장 엔진은 보정 없음 | 내장 엔진도 같은 보정 |
+| rule_scores | 보낸 평가 항목의 규칙 점수 | 개인정보 항목까지 전부 보냄 | 보낸 항목만 |
+| GET /health | `model` 필드 추가 | 없음 | `model` 받음 (내장 엔진은 `local-rule`) |
+| 인증 | 없음 (사내망·포트 제어) | `WISEN_AI_API_KEY` 있으면 Bearer | 그대로 (비우면 헤더 없음) |
+| 시간 제한 | 호출 측 30초 | qa-ms 30000 | 같음 |
+| fallback | LLM 실패 시 200 + status=fallback, 백엔드는 쓰지 않음 | 같음 | 같음 (sLLM 직접 호출 → 규칙 채점 순) |
+
+BMT 연결: `WISEN_AI_QA_BASE_URL=http://<AutoQA 호스트>:36063` 만 넣고 띄우면 통화 종료 후 비동기 채점과 품질관리 재채점이 AutoQA 로 갑니다.
 
 ## 5. 상태 확인과 시험
 

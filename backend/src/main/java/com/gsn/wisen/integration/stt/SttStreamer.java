@@ -206,7 +206,11 @@ public class SttStreamer {
     }
 
     private void maybeFinish(Run run) {
-        if (run.streams.stream().allMatch(x -> x.done) && runs.remove(run.s.id, run)) calls.recordingFinished(run.s, run.finals, System.currentTimeMillis() - run.t0);
+        if (run.streams.stream().allMatch(x -> x.done) && runs.remove(run.s.id, run)) {
+            // 정지했으면 실제로 보낸 위치까지만 (파형·시간이 끝까지 차지 않도록)
+            double pos = run.streams.stream().mapToInt(x -> x.idx).max().orElse(0) * cfg.chunkMs() / 1000.0;
+            calls.recordingFinished(run.s, run.finals, System.currentTimeMillis() - run.t0, run.stopped, run.stopped ? pos : -1);
+        }
     }
 
     public void stop(String callId) {

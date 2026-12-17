@@ -14,7 +14,11 @@ import tools.jackson.databind.ObjectMapper;
 public class RemoteAiEngine implements Engine {
     private final RestClient ta, rec, ans, sum, qa, search, index, quick; private final ObjectMapper json;
 
-    public RemoteAiEngine(EngineProps.Ai c, ObjectMapper json) {
+    public RemoteAiEngine(EngineProps.Ai c, ObjectMapper json) { this(c, c.baseUrl(), json); }
+
+    /** baseUrl 을 따로 주면 같은 계약의 다른 서버(예: AI QA 채점 서버)를 부른다. */
+    public RemoteAiEngine(EngineProps.Ai c0, String baseUrl, ObjectMapper json) {
+        var c = new EngineProps.Ai(c0.mode(), baseUrl, c0.apiKey(), c0.taMs(), c0.recommendMs(), c0.answerMs(), c0.summaryMs(), c0.qaMs(), c0.searchMs(), c0.indexMs(), c0.qaBaseUrl());
         this.json = json;
         ta = Http.client(c.baseUrl(), c.apiKey(), c.taMs()); rec = Http.client(c.baseUrl(), c.apiKey(), c.recommendMs());
         ans = Http.client(c.baseUrl(), c.apiKey(), c.answerMs()); sum = Http.client(c.baseUrl(), c.apiKey(), c.summaryMs());

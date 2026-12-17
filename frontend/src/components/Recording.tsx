@@ -41,8 +41,9 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
   const [clip, setClip] = useState<Clip | null>(null), [busy, setBusy] = useState(''), [speed, setSpeed] = useState(1)
   const [t, setT] = useState(0), [playing, setPlaying] = useState(false), [muted, setMuted] = useState(false), [urlOpen, setUrlOpen] = useState(false), [url, setUrl] = useState('')
   const [over, setOver] = useState(false)
+  const stopping = useRef(false)
   const audio = useRef<HTMLAudioElement>(null), cv = useRef<HTMLCanvasElement>(null), fileIn = useRef<HTMLInputElement>(null)
-  const rec = (snap as any).recording as undefined | { state: string; seconds: number; position: number; finals?: number }
+  const rec = (snap as any).recording as undefined | { state: string; seconds: number; position: number; finals?: number; stopped?: boolean }
   const sim = eng?.stt?.mode === 'sim', agentCh = eng?.stt?.agentChannel ?? 1
   const streaming = rec?.state === 'streaming'
 
@@ -73,6 +74,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     if (!clip) return
     setBusy('STT 연결 중…')
     try {
+      stopping.current = false; setT(0)
       const s = await fresh()
       const fd = new FormData(); fd.append('speed', String(speed))
       if (clip.blob) fd.append('file', clip.blob, clip.name.replace(/\.[^.]+$/, '') + '.wav'); else fd.append('url', clip.src!)
@@ -85,7 +87,8 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     } catch (e: any) { say(e.message) } finally { setBusy('') }
   }
   const stop = async () => {
-    audio.current?.pause(); setPlaying(false)
+    const el = audio.current; if (el && clip?.url) { el.pause(); setT(el.currentTime) } else setT(rec?.position ?? 0)
+    stopping.current = true; setPlaying(false)
     try { await api(`/calls/${snap.callId}/recording:stop`, { method: 'POST' }) } catch { /* 이미 끝남 */ }
   }
 
@@ -95,7 +98,16 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     let raf = 0; const tick = () => { const el = audio.current; setT(el && clip?.url && !el.paused ? el.currentTime : rec?.position ?? 0); raf = requestAnimationFrame(tick) }
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf)
   }, [playing, clip, rec?.position])
-  useEffect(() => { if (rec?.state === 'done') { setPlaying(false); setT(rec.seconds) } }, [rec?.state]) // eslint-disable-line
+  // 송출이 끝나면(끝까지·정지·통화 종료) 소리도 멈춘다. 정지면 멈춘 시점의 파형·시간을 그대로 둔다.
+  useEffect(() => {
+    if (rec?.state !== 'done') return
+    const el = audio.current; const wasStop = rec.stopped || stopping.current
+    if (el && !el.paused) { if (wasStop) el.pause(); }
+    setPlaying(false)
+    if (wasStop) { if (!(el && clip?.url)) setT(rec.position) } else if (!(el && clip?.url && !el.paused)) setT(rec.seconds)
+  }, [rec?.state]) // eslint-disable-line
+  // 송출은 끝났는데 소리가 남아 있으면(버퍼 차이) 소리 끝까지 시간을 따라간다
+  useEffect(() => { const el = audio.current; if (!el) return; const tu = () => { if (!playing && !el.paused) setT(el.currentTime) }; el.addEventListener('timeupdate', tu); return () => el.removeEventListener('timeupdate', tu) }, [playing, clip])
   useEffect(() => { if (audio.current) audio.current.muted = muted }, [muted])
 
   useEffect(() => {
@@ -147,13 +159,13 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
         <span className="tm">{fmt(t)}/{clip.dur ? fmt(clip.dur) : '–'}</span>
         {live
           ? <button className="ib bad" onClick={stop} title="송출 정지" aria-label="송출 정지"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor" /></svg></button>
-          : <button className="ib pri" onClick={start} disabled={!!busy} title="STT 송출 시작 (새 통화로 시작)" aria-label="STT 송출 시작"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path d="M6 3.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 6 3.8Z" fill="currentColor" /></svg></button>}
+          : <button className="ib pri" onClick={start} disabled={!!busy} title={rec?.stopped ? "처음부터 다시 송출 (STT 는 이어 보내기가 없어 새 통화로 시작합니다)" : "STT 송출 시작 (새 통화로 시작)"} aria-label="STT 송출 시작"><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path d="M6 3.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 6 3.8Z" fill="currentColor" /></svg></button>}
         <select className="sp" value={speed} onChange={(e) => setSpeed(+e.target.value)} aria-label="송출 속도" disabled={live}>{[1, 1.5, 2, 4].map((v) => <option key={v} value={v}>{v}x</option>)}</select>
         {clip.url && <button className="ib" onClick={() => setMuted(!muted)} aria-pressed={!muted} title={muted ? '소리 켜기' : '소리 끄기'} aria-label={muted ? '소리 켜기' : '소리 끄기'}>
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" />{muted ? <path d="m13 7.5 4 5m0-5-4 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> : <path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />}</svg></button>}
       </>}
       {busy && <span className="badge p">{busy}</span>}
-      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : 'WiseN STT 서버'}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : `확정 ${rec.finals ?? 0}건`}</span>}
+      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : 'WiseN STT 서버'}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : rec.stopped ? `정지 ${Math.floor(rec.position)}초 · 확정 ${rec.finals ?? 0}건` : `확정 ${rec.finals ?? 0}건`}</span>}
       {over && <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>여기에 놓으면 녹취를 엽니다 · WAV·MP3·M4A{sim ? ' · 내장 STT 시뮬레이터로 전사' : ''}</div>}
       {clip?.url && <audio ref={audio} src={clip.url} preload="auto" />}
     </div>
