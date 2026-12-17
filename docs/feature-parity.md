@@ -25,7 +25,7 @@
 | 추천 지식 피드백·복사·원문 | 적합/부적합, 상담에 활용, 같은 유형 다른 지식 | RecCard | `POST /calls/{id}/feedback` | ✓ 브라우저 |
 | AI Summary 확정·CCAP 미리보기 | 문의·처리·결과 편집 후 확정 | SummaryEditor, CcapDialog | `PUT /summary`, `GET /ccap-preview` | ✓ 브라우저 |
 | AI QA 실시간 점검 | 통화 중 루브릭 항목 점검, 종료 후 채점·상세 보기 | QaNow | `analysis.checks`, `qa` | ✓ 브라우저 |
-| 녹취 파일 넣기·파형 | 브라우저에서 오디오 재생 | `components/Recording.tsx`: STT 줄 아래 [파일 열기]·끌어다 놓기·URL, 채널별 파형(상담사·고객), 재생 위치, STT 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 바꿔 `POST /calls/{id}/recording` | ✓ 브라우저 |
+| 녹취 파일 넣기·파형 | 브라우저에서 오디오 재생 | `components/Recording.tsx`: STT 한 줄 바 안에 [파일 열기]·끌어다 놓기·URL, 채널별 파형(상담사·고객), 재생 위치, STT 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 바꿔 `POST /calls/{id}/recording` | ✓ 브라우저 |
 
 ## 3. 품질 관리
 

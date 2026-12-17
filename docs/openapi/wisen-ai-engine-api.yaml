@@ -2,8 +2,8 @@ openapi: 3.1.0
 info:
   title: WiseN AI 엔진 API (TA·Assist·Summary·QA·KMS)
   version: 1.0.0-draft
-  description: 현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드 (snake_case). /qa/score 는 WiseN 제안 추가안. WiseN 백엔드가 클라이언트(WISEN_AI_MODE=remote, WISEN_AI_BASE_URL). 백엔드 내장 구현은 /engine-api 아래에 같은 계약으로 열려 있음. 오류 본문 {"detail":{"error_code","message","conversation_id"}},
-    sLLM 실패는 HTTP 200 + status=fallback.
+  description: 현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드 (snake_case). /qa/score·/health 는 AutoQA 채점 API 명세서 v1.0.0(2026-12-17)과 같고, AI QA 채점 서버를 따로 두면 WISEN_AI_QA_BASE_URL 로 그 서버만 부른다. WiseN 백엔드가 클라이언트(WISEN_AI_MODE=remote,
+    WISEN_AI_BASE_URL). 백엔드 내장 구현은 /engine-api 아래에 같은 계약으로 열려 있음. 오류 본문 {"detail":{"error_code","message","conversation_id"}}, sLLM 실패는 HTTP 200 + status=fallback.
 servers:
 - url: http://ai-engine:36061
   description: AI 엔진 서버 (예시)
@@ -213,7 +213,7 @@ paths:
                 action: ''
                 result: 주문 완료 후 2영업일이 지나 출고지연 보상 신청이 가능합니다. (후속 조치 없음)
                 status: partial
-                elapsed_ms: 2
+                elapsed_ms: 1
                 timing:
                   llm_ms: 0
         '400':
@@ -233,8 +233,10 @@ paths:
       tags:
       - AI 엔진 계약 (내장 구현)
       summary: 'AI QA 채점: 루브릭 항목별 점수·사유·근거 발화 (통화 종료 후·재채점)'
-      description: 'WiseN 제안 추가안. 통화 종료 후 백엔드가 규칙 채점(rule_scores)과 함께 보낸다. 엔진은 항목별 score(0~weight)·reason·evidence(history 순번)를 돌려준다. 개인정보(pii)·IPCC 연동 항목은 백엔드가 직접 판정하므로 보내지 않는다. score 가 null 인 항목이 있으면
-        status=partial. keywords 는 줄바꿈(\n)으로 그룹을, ''|'' 로 같은 그룹의 대체 표현을 나눈다 (kw_all = 모든 그룹 충족). method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (scope_count = 범위 발화 수). 기본 시간 제한 30초(qa-ms).'
+      description: 'AutoQA 채점 API 명세서 v1.0.0 과 같은 계약 (채점 전용 서버는 WISEN_AI_QA_BASE_URL). 통화 종료 후 백엔드가 규칙 채점(rule_scores)과 함께 보낸다. 엔진은 항목별 score(0~weight)·reason·evidence(history 순번)를 돌려준다. 개인정보(pii)·IPCC
+        연동 항목은 백엔드가 직접 판정하므로 보내지 않는다. score 가 null 인 항목이 있으면 status=partial. keywords 는 줄바꿈(\n)으로 그룹을, ''|'' 로 같은 그룹의 대체 표현을 나눈다 (kw_all = 모든 그룹 충족). method: kw_all·kw_any·kw_ban·order·kms·cond, scope:
+        all·first·last (scope_count = 범위 발화 수). 검사 순서: 형식(422) → 발화 유무(400) → 길이 20,000자(400) → 평가 항목 유무(422) → KMS(404). 보정: score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자,
+        total = Σscore×100÷Σweight. LLM 실패는 200 + status=fallback (백엔드는 쓰지 않고 sLLM 직접 호출·규칙 채점으로 넘어감). 기본 시간 제한 30초(qa-ms).'
       operationId: qa
       requestBody:
         content:
@@ -291,7 +293,7 @@ paths:
                 confidence: 92
                 comment: ''
                 status: ok
-                elapsed_ms: 1
+                elapsed_ms: 2
                 timing:
                   llm_ms: 0
         '400':
@@ -344,9 +346,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 0
+                elapsed_ms: 1
                 timing:
-                  retrieval_ms: 0
+                  retrieval_ms: 1
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED
@@ -419,7 +421,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexAccepted'
               example:
-                job_id: idx_20261216_12
+                job_id: idx_20261217_02
                 total: 1
                 status: queued
         '422':
@@ -448,7 +450,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexJob'
               example:
-                job_id: idx_20261216_12
+                job_id: idx_20261217_02
                 status: done
                 total: 1
                 done: 1
@@ -491,6 +493,7 @@ paths:
                 llm: down
                 index: ready
                 kms_count: 139
+                model: local-rule
 components:
   schemas:
     TaRequest:
@@ -922,7 +925,6 @@ components:
           format: int32
         model:
           type: string
-          description: 기본 LLM 모델 이름 (AutoQA 명세서 v1.0.0). 내장 엔진은 local-rule
     ErrorDetail:
       type: object
       properties:

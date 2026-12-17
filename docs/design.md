@@ -1,8 +1,23 @@
 # WiseN 상담 어시스턴트 설계서 (React · Spring Boot)
 
-기준: main 저장소 현재 코드 (2026-12-16). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md), [기능 대조표](feature-parity.md)에 있습니다.
+기준: main 저장소 현재 코드 (2026-12-17). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md), [기능 대조표](feature-parity.md)에 있습니다.
 
 ## 0. 이번 판에서 바뀐 점
+
+### 0.1 2026-12-17 판 (직전 판 대비)
+
+| 항목 | 직전 판 (2026-12-16) | 이번 판 |
+|---|---|---|
+| STT 창 구성 | STT 한 줄 아래에 녹취 파일 줄을 따로 두고, 펼친 대화록 높이 고정 | 녹취 컨트롤(파일 열기·URL·미니 파형·재생·정지·속도·소리)을 STT 한 줄 바 안에 통합. 파일을 끌어오면 바 전체가 놓는 곳이 됨. 펼친 대화록은 기본 150px, 아래 경계를 끌어 높이 조절(기억, 더블클릭 초기화) |
+| 인식 중(partial) 표시 | 한 칸만 두어 두 화자가 동시에 말하면 덮어씀. 확정 발화가 있으면 한 줄 바에 안 보임 | 화자별로 따로 표시하고 확정되면 그 화자 것만 지움. 한 줄 바는 인식 중 자막을 먼저 보여 줌 |
+| 녹취 정지·재시작 | 정지해도 서버가 끝 위치를 보내 파형·시간이 끝까지 채워짐. 통화 종료 때 소리가 계속 남 | 정지 시점에서 파형·시간 고정, recording 이벤트에 stopped·position(실제 보낸 위치). 통화 종료·정지 시 소리도 멈춤. 다시 시작하면 처음부터 새 통화로 송출(STT 는 이어 보내기 없음) |
+| AI QA 채점 서버 | AI 엔진 서버 하나로만 /qa/score 호출 | AutoQA 채점 API 명세서 v1.0.0 기준. 채점 전용 서버 주소 WISEN_AI_QA_BASE_URL(별도 차단기 ai-qa), 상태 화면 aiQa |
+| AI QA 입력 검사 | 발화 → 길이 → 항목 → KMS, rubric.items 없음은 400 | 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). id·배점·scope 형식 검사, 500 INTERNAL_ERROR 본문 |
+| AI QA 결과 처리 | score null 을 0점으로 처리, 근거 번호 정렬·개수 제한 없음 | null(status=partial) 항목은 규칙 채점 점수 유지. 근거 발화는 범위 안·중복 제거·오름차순·최대 8개, 사유·총평 200자, 0.5점 단위. rule_scores 는 보낸 항목만 |
+| /health | status·llm·index·kms_count | model 추가 |
+| 화면 브랜드 | 파랑·보라 계열 | 현대이지웰 사이트 브랜드 컬러(청록 그린 #0A9882 계열, 주색 #08806D, 보조 #0196FF). 헤더 WiseN 옆에 현대이지웰 로고를 은은하게 공동 표기 |
+
+### 0.2 전환 전 목표 설계 대비
 
 지난판은 전환 전에 잡은 목표 설계였고, 이번 판은 실제로 만든 코드에 맞춰 다시 썼습니다. 달라진 것은 다음과 같습니다.
 
@@ -16,7 +31,7 @@
 | 화면 | 데모 메뉴 5개를 응용 앱에 그대로 | 응용 앱(대시보드·상담 지원·품질 관리)과 통합 어드민(/admin: 사용자·권한, 평가기준, 코칭 과제, 지식 관리, 시연 시나리오, 시스템)으로 분리 |
 | 대시보드 | 데모 구성 | 새 디자인 구성 + 팀별 비교(일자별 점수·KSQI 이행률) + VOC 키워드 통계 |
 | 시연 데이터 | 코드에 고정된 대본 | 시나리오·계정·KMS·상담유형·평가 통화 308건 모두 DB. 시나리오는 통합 어드민에서 편집 |
-| 녹취 | 없음 | 상담 지원 STT 줄 아래 녹취 파일 넣기(파일 열기·끌어다 놓기·URL, 파형, 송출). STT 서버가 없으면 내장 STT 시뮬레이터 |
+| 녹취 | 없음 | 상담 지원 STT 한 줄 바 안의 녹취 컨트롤(파일 열기·끌어다 놓기·URL, 미니 파형, 송출·정지). STT 서버가 없으면 내장 STT 시뮬레이터 |
 
 ## 1. 개요
 
@@ -71,6 +86,8 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 
 ## 4. 화면 설계
 
+화면 공통 디자인: 현대이지웰 사이트의 브랜드 컬러(청록 그린 #0A9882)를 기준으로 주색 #08806D(흰 글자 대비 확보), 진한 색 #066356, 보조·차트 색 #0196FF, 상단 바 #0B2A27 을 씁니다(theme.css 변수). 헤더의 WiseN 로고 옆에 현대이지웰 로고(public/brand/hyundaiezwel.png)를 흐리게 공동 표기하고, 1280px 보다 좁으면 숨깁니다.
+
 ### 4.1 라우트와 권한
 
 | 영역 | 경로 | 화면 | 필요한 기능 키 |
@@ -100,13 +117,13 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 
 ### 4.2 상담 지원
 
-화면은 위에서 아래로 실시간 통화 바, STT 한 줄 표시, 녹취 파일 줄, 3단 열입니다. 왼쪽은 TA 분석·상담유형 분류와 KMS 검색/응답시간/처리 이력 탭, 가운데는 Agent Assist·추천 지식과 다음 할 일·처리 절차, 오른쪽은 AI Summary 와 AI QA 입니다. 열 경계는 끌어서 폭을 바꾸고 더블클릭하면 기본값으로 돌아갑니다. 처음 열면 가운데와 오른쪽 열이 같은 폭이고, AI Summary 와 AI QA 사이 경계는 위아래로 끌어 높이를 바꿉니다.
+화면은 위에서 아래로 실시간 통화 바, STT 한 줄 바(녹취 컨트롤 포함), 펼침 대화록(선택), 3단 열입니다. 3단 열은 대화록을 접으면 1440·1920px 모두 위에서 약 190px 부터 시작합니다. 왼쪽은 TA 분석·상담유형 분류와 KMS 검색/응답시간/처리 이력 탭, 가운데는 Agent Assist·추천 지식과 다음 할 일·처리 절차, 오른쪽은 AI Summary 와 AI QA 입니다. 열 경계는 끌어서 폭을 바꾸고 더블클릭하면 기본값으로 돌아갑니다. 처음 열면 가운데와 오른쪽 열이 같은 폭이고, AI Summary 와 AI QA 사이 경계는 위아래로 끌어 높이를 바꿉니다.
 
 | 기능 | 동작 | 화면 | API · 이벤트 |
 |---|---|---|---|
 | 실시간 통화 바 | 시나리오 선택, 재생·일시정지·한 줄·통화 종료·초기화, 속도 1x/2x/4x/즉시, 파형, Call ID·인입·고객·마스킹 건수 | Console.tsx | POST /calls, :play·:pause·:step·:end |
-| STT 한 줄 표시 | 최근 발화를 화자·시각과 한 줄로, 인식 중이면 부분 결과. [STT 전사 열기 N줄]로 전체 대화록·발화 입력·전사 붙여넣기·연동 규격 | wtick · wtxD | segment·partial, POST /utterance, /segments:import |
-| 녹취 파일 넣기 | [파일 열기]·끌어다 놓기·URL. 채널별 파형(상담사·고객), 재생 위치, [STT 송출 시작]·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 송출 진행·확정 건수 표시 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
+| STT 한 줄 바 | 인식 중 자막(배지 "인식 중")이 있으면 먼저, 없으면 최근 확정 발화를 화자·시각과 한 줄로. [STT 전사 열기 N줄]로 대화록·발화 입력·전사 붙여넣기·연동 규격. 대화록은 화자별 인식 중 말풍선을 따로 두고, 높이를 끌어서 조절(기본 150px, 최대 화면 60%) | wtick · wtxD · HSplitter(wisen-txH) | segment·partial(화자별), POST /utterance, /segments:import |
+| 녹취 컨트롤 (STT 한 줄 바 안) | 마이크 버튼(파일 열기)·화면 어디로든 끌어다 놓기·URL. 미니 파형(스테레오는 위아래 대칭, 상담사 채널은 회색), 재생 위치, 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 배지: 송출 n/m초 → 확정 N건, 정지하면 "정지 n초 · 확정 N건"과 멈춘 지점의 파형. 재시작은 처음부터 새 통화 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
 | 상담유형 분류 | 대·중·소분류 경로, 유형 코드, 신뢰도, 2순위, 키워드 | 왼쪽 TA 카드 | analysis.classification·keywords |
 | 감정·의도 | 고객 감정(불만·긍정·중립), 발화별 감정 흐름, 불만 N회 → 해소, 문의 의도 최대 3개 | 왼쪽 TA 카드 | analysis.ta |
 | KMS 검색 · 응답시간 · 처리 이력 | 직접 검색(원격 엔진이면 엔진 /kms/search), 발화별 처리시간 막대와 목표선(STT 1.5초, 추천 3초, 요약 5초), 조작 기록 | 왼쪽 아래 탭 | GET /kms/search, snapshot.timings |
@@ -205,6 +222,8 @@ BMT 와 1차 구축은 Spring Boot 애플리케이션 하나(wisen-api)로 운�
 | Amazon Connect → STT (운영) | IF-01~02 | 통화 이벤트·화자별 음성 → STT 게이트웨이 → 같은 STT 계약 또는 push 수신 | — |
 | 백엔드 → 상담 화면 | IF-10 | STOMP `/topic/call/{callId}`, 이벤트 봉투 {type, callId, seq, at, data} | 발화→전사 1초, 발화→추천 3초 |
 
+STT 결과의 endPoint=false 는 partial(화면 자막만, 화자별, 마스킹 적용), endPoint=true 는 segment(확정 발화)로 보내고, 분류·추천·실시간 QA 와 STT 지연·신뢰도 기록은 확정 발화로만 돌립니다. 녹취 송출 상태는 recording 이벤트(streaming → done, done 에 stopped·position·finals)로 보냅니다.
+
 이벤트 종류는 status, partial, segment, analysis, notice, recording, summary_draft, qa_result, call_ended 입니다 (필드와 예시는 API 명세서 3장). seq 는 통화 안에서 1씩 늘어 빠진 이벤트를 알아채고, 다시 연결하면 `GET /calls/{id}/snapshot` 으로 상태를 채웁니다. 다중 서버 운영에서는 STOMP 브로커를 Redis·RabbitMQ 중계로 바꿉니다.
 
 장애 대응: STT 연결 실패·CALLSTART 실패·비정상 종료(close code 1001·1002·1011·1013)는 화면 알림(`notice`)으로 보이고 차단기에 기록됩니다. 3번 연속 실패하면 30초 동안 연결을 막습니다. 운영에서는 통화 후 녹취 재전사(IF-08)로 빈 구간을 메웁니다.
@@ -217,6 +236,7 @@ BMT 와 1차 구축은 Spring Boot 애플리케이션 하나(wisen-api)로 운�
 |---|---|---|---|---|
 | STT 실시간 스트리밍 (IF-06) | 백엔드가 WebSocket 클라이언트. CALLSTART → "PVO"+JSON 길이+JSON+PCM 패킷(8kHz 16-bit mono, 3,200바이트=200ms 고정, 마지막 0 채움) → TEXT(endPoint false/true) → CALLEND | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | WISEN_STT_MODE=wisen, WISEN_STT_WS_URL, 샘플레이트·패킷 크기·상담사 채널 | 내장 STT 시뮬레이터 /stt-sim/stream: 같은 프로토콜, 음량으로 발화 구간을 나눠 시나리오 문장을 돌려줌 (음성 인식 없음) |
 | AI 엔진 (TA·지식 추천·추천 답변·요약·QA 채점·KMS 검색·사전 처리) | REST JSON, snake_case, 오류 {"detail":{error_code, message, conversation_id}}, sLLM 실패는 200 + status=fallback | 현대이지웰 BMT Mock API 명세서 1차안 (경로·필드 동일). /qa/score 는 같은 형식의 WiseN 제안 | WISEN_AI_MODE=local·remote, WISEN_AI_BASE_URL, 엔드포인트별 시간 제한 | LocalAiEngine (같은 계약을 /engine-api 로 노출) |
+| AI QA 채점 서버 (AutoQA) | POST /qa/score, GET /health (같은 AI 엔진 계약). 인증 없음(사내망), 30초 | AutoQA 채점 API 명세서 v1.0.0 (2026-12-17) | WISEN_AI_QA_BASE_URL (비우면 remote 모드의 WISEN_AI_BASE_URL), 차단기 ai-qa | 실패·fallback 이면 sLLM 직접 호출, 그다음 규칙 채점 |
 | sLLM 직접 호출 | vLLM OpenAI 호환 Chat Completions, JSON 응답 | — | WISEN_LLM_BASE_URL, MODEL, TIMEOUT_MS, SYSTEM_AS_USER | 규칙 채점 유지 |
 
 AI 엔진 서버 안의 sLLM(vLLM, Gemma 계열), 임베딩(BGE-M3), 벡터 검색(Qdrant), 오케스트레이션(LangGraph)은 엔진 쪽 구현이라 백엔드는 계약만 압니다. 그래서 지식 벡터는 엔진 서버에 두고, WiseN DB 에는 KMS 원본만 둡니다.
@@ -225,7 +245,7 @@ AI 엔진 서버 안의 sLLM(vLLM, Gemma 계열), 임베딩(BGE-M3), 벡터 검�
 
 지연 측정: STT 확정(결과 endTime 에 해당하는 패킷을 보낸 시각부터 결과 수신까지), 엔진 단계별 elapsed_ms, 발화 확정에서 출처·절차·추천 답변 표시까지, 통화 종료에서 요약까지, AI 채점 시간을 응답시간 탭과 `GET /api/v1/system/engines`(엔진별 상태·최근 지연·오류·시간 제한)에서 봅니다.
 
-AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브릭 항목(id·영역·이름·배점·평가 방식·범위·키워드·모범 화법·중대), 상담 중 추천된 KMS 번호, 규칙 채점 결과이고, 응답은 항목별 score(0~배점, 판단 못 하면 null)·reason·evidence(history 순번)와 total·confidence·comment·status 입니다. 개인정보 노출과 IPCC 연동 항목은 보내지 않고 백엔드가 직접 판정하며, 총점과 판정은 백엔드 루브릭 기준으로 다시 계산합니다.
+AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브릭 항목(id·영역·이름·배점·평가 방식·범위·키워드·모범 화법·중대), 상담 중 추천된 KMS 번호, 규칙 채점 결과이고, 응답은 항목별 score(0~배점, 판단 못 하면 null)·reason·evidence(history 순번)와 total·confidence·comment·status 입니다. 개인정보 노출과 IPCC 연동 항목은 보내지 않고 백엔드가 직접 판정하며, 총점과 판정은 백엔드 루브릭 기준으로 다시 계산합니다. 입력 검사는 형식(422 VALIDATION_ERROR) → 발화 유무(400 CONTENT_REQUIRED) → 길이 20,000자(400 CONTENT_TOO_LONG) → 평가 항목 유무(422) → KMS(404 KMS_NOT_FOUND) 순서이고, 내장 엔진도 같습니다. score 가 null 인 항목(status=partial)은 규칙 채점 점수를 그대로 두고, status=fallback 응답은 쓰지 않습니다. AutoQA 명세서와의 대조표는 engine-integration.md 4장에 있습니다.
 
 ## 8. API
 

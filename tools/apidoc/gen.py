@@ -160,7 +160,7 @@ def collect():
     st, sets = req('GET', '/api/v1/rubrics')
     other = next((x['id'] for x in sets['list'] if x['id'] != sets['def']), sets['def'])
     ex('POST', '/api/v1/qa/results/{id}/alt-score', f'/api/v1/qa/results/{rid}/alt-score', body={'rubricId': other})
-    ex('POST', '/api/v1/qa/results/{id}/llm', f'/api/v1/qa/results/{rid}/llm', note='AI 엔진(WISEN_AI_MODE=remote) 또는 sLLM 이 연결돼 있어야 함. 없으면 400')
+    ex('POST', '/api/v1/qa/results/{id}/llm', f'/api/v1/qa/results/{rid}/llm', note='AI QA 채점 서버(WISEN_AI_QA_BASE_URL), AI 엔진(WISEN_AI_MODE=remote) 또는 sLLM 중 하나가 연결돼 있어야 함. 없으면 400')
     ex('GET', '/api/v1/qa/weak-items', user=AG, query={'agentId': AG})
     ex('GET', '/api/v1/dashboards/me', user=AG)
     # 평가기준
@@ -285,7 +285,7 @@ def openapi():
         if v: paths[p] = v
     eng['paths'] = paths
     eng['info'] = {'title': 'WiseN AI 엔진 API (TA·Assist·Summary·QA·KMS)', 'version': '1.0.0-draft',
-                   'description': '현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드 (snake_case). /qa/score 는 WiseN 제안 추가안. '
+                   'description': '현대이지웰 BMT Mock API 명세서 1차안과 같은 경로·필드 (snake_case). /qa/score·/health 는 AutoQA 채점 API 명세서 v1.0.0(2026-12-17)과 같고, AI QA 채점 서버를 따로 두면 WISEN_AI_QA_BASE_URL 로 그 서버만 부른다. '
                                   'WiseN 백엔드가 클라이언트(WISEN_AI_MODE=remote, WISEN_AI_BASE_URL). 백엔드 내장 구현은 /engine-api 아래에 같은 계약으로 열려 있음. '
                                   '오류 본문 {"detail":{"error_code","message","conversation_id"}}, sLLM 실패는 HTTP 200 + status=fallback.'}
     eng['servers'] = [{'url': 'http://ai-engine:36061', 'description': 'AI 엔진 서버 (예시)'}, {'url': 'http://localhost:8080/engine-api', 'description': 'WiseN 내장 엔진 (같은 계약)'}]
@@ -308,10 +308,13 @@ def openapi():
     if '/qa/score' in eng['paths']:
         q = eng['paths']['/qa/score']['post']
         q['summary'] = 'AI QA 채점: 루브릭 항목별 점수·사유·근거 발화 (통화 종료 후·재채점)'
-        q['description'] = ('WiseN 제안 추가안. 통화 종료 후 백엔드가 규칙 채점(rule_scores)과 함께 보낸다. 엔진은 항목별 score(0~weight)·reason·evidence(history 순번)를 돌려준다. '
+        q['description'] = ('AutoQA 채점 API 명세서 v1.0.0 과 같은 계약 (채점 전용 서버는 WISEN_AI_QA_BASE_URL). 통화 종료 후 백엔드가 규칙 채점(rule_scores)과 함께 보낸다. 엔진은 항목별 score(0~weight)·reason·evidence(history 순번)를 돌려준다. '
                             '개인정보(pii)·IPCC 연동 항목은 백엔드가 직접 판정하므로 보내지 않는다. score 가 null 인 항목이 있으면 status=partial. '
                             "keywords 는 줄바꿈(\\n)으로 그룹을, '|' 로 같은 그룹의 대체 표현을 나눈다 (kw_all = 모든 그룹 충족). "
-                            'method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (scope_count = 범위 발화 수). 기본 시간 제한 30초(qa-ms).')
+                            'method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (scope_count = 범위 발화 수). '
+                            '검사 순서: 형식(422) → 발화 유무(400) → 길이 20,000자(400) → 평가 항목 유무(422) → KMS(404). '
+                            '보정: score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자, total = Σscore×100÷Σweight. '
+                            'LLM 실패는 200 + status=fallback (백엔드는 쓰지 않고 sLLM 직접 호출·규칙 채점으로 넘어감). 기본 시간 제한 30초(qa-ms).')
     dump = lambda o, f: open(os.path.join(ROOT, f), 'w').write(yaml.safe_dump(o, allow_unicode=True, sort_keys=False, width=200))
     dump(app, 'docs/openapi/wisen-app-api.yaml'); dump(eng, 'docs/openapi/wisen-ai-engine-api.yaml')
     return app, eng
@@ -411,10 +414,10 @@ def md(app, eng, events):
     w('화면은 SockJS 없이 `ws(s)://{host}/ws` 에 STOMP 로 연결하고, 통화를 만들거나 고르면 `/topic/call/{callId}` 를 구독합니다. 연결이 끊기면 다시 붙은 뒤 `GET /api/v1/calls/{id}/snapshot` 으로 상태를 한 번에 채웁니다. '
       '모든 이벤트는 같은 봉투 `{type, callId, seq, at, data}` 를 쓰고, `seq` 는 통화 안에서 1씩 늘어 빠진 이벤트를 알아챌 수 있습니다.\n')
     w('| type | 보내는 시점 | data 주요 필드 |\n|---|---|---|')
-    rows = [('status', '재생·일시정지·통화 상태가 바뀔 때', 'status, playing, position, customer, source'), ('partial', 'STT 부분 결과 (저장 안 함)', 'r(c·a), t'),
+    rows = [('status', '재생·일시정지·통화 상태가 바뀔 때', 'status, playing, position, customer, source'), ('partial', 'STT 부분 결과 (endPoint=false, 저장 안 함, 화자별로 따로 표시하고 그 화자의 segment 가 오면 지움)', 'r(c·a), t (마스킹)'),
             ('segment', '확정 발화마다 (마스킹 후)', 'idx, r, t, at, src, maskCount, terms[], sent, sttMs, audioMs, confidence'),
             ('analysis', '발화마다 분석 결과 (내장 엔진 먼저, AI 엔진 응답이 오면 같은 이벤트를 덮어 보냄)', 'classification, keywords, ta{emotion,trend,negCount,intents}, recommendations[], similar[], nextAction, checks[], maskTotal, timing, engine{ta,recommend,answer}'),
-            ('notice', '엔진 연결 실패·대체 등 알림', 'message, level'), ('recording', '녹취 송출 시작·진행(1초마다)·완료', 'state(streaming·done), seconds, position, finals, elapsedMs'),
+            ('notice', '엔진 연결 실패·대체 등 알림', 'message, level'), ('recording', '녹취 송출 시작·진행(1초마다)·완료', 'state(streaming·done), seconds, position, finals, elapsedMs, stopped (done 에서 true 면 정지: position = 실제 보낸 위치)'),
             ('summary_draft', '통화 종료 후 요약 초안', 'inquiry, action, result, keywords[], recommendedKms[], by(engine·llm·rule)'),
             ('qa_result', '규칙 채점 직후, AI 채점 완료 후 한 번 더', 'total, grade, status(auto·review), items[{id,n,a,w,sc,why,ev}], reasons[], engine(rule·llm), conf'),
             ('call_ended', '통화 종료', 'durationSec')]
@@ -444,7 +447,7 @@ def md(app, eng, events):
       '모노 녹취는 CALLSTART `tag3` 에 `mono` 를 붙이고, 시뮬레이터는 `transcripts[].speaker` (`agent`·`customer`, 시뮬레이터 전용)로 화자를 알립니다.\n')
     w('**push 대안 (STT 게이트웨이가 결과를 보내는 경우).** `POST /api/v1/ingest/stt/{callId}/segments`, 헤더 `X-Engine-Token` (`WISEN_INGEST_TOKEN`). 예시는 2장 STT 연동 참고.\n')
     w('## 5. AI 엔진 API\n')
-    w('기준은 현대이지웰 BMT Mock API 명세서 1차안이고 경로·필드가 같습니다 (snake_case). `/qa/score` 는 같은 형식으로 WiseN 이 제안한 추가안입니다. 백엔드가 클라이언트이며(`WISEN_AI_MODE=remote`, `WISEN_AI_BASE_URL`), 내장 엔진도 같은 계약을 `/engine-api/...` 로 엽니다. '
+    w('기준은 현대이지웰 BMT Mock API 명세서 1차안이고 경로·필드가 같습니다 (snake_case). `/qa/score` 와 `/health` 는 AutoQA 채점 API 명세서 v1.0.0 (2026-12-17)과 같습니다. 백엔드가 클라이언트이며(`WISEN_AI_MODE=remote`, `WISEN_AI_BASE_URL`), AI QA 채점 서버를 따로 두면 `WISEN_AI_QA_BASE_URL` 로 채점만 그 서버에 보냅니다 (차단기 `ai-qa`, 상태는 `/api/v1/system/engines` 의 `aiQa`). 내장 엔진도 같은 계약을 `/engine-api/...` 로 엽니다. '
       '아래 예시는 내장 엔진 응답입니다.\n')
     w('공통: `conversation_id` = WiseN 통화 ID, `history` = `[{"customer":"…"} | {"agent":"…"}]` 시간 순, 개인정보는 마스킹한 문장. 응답의 `status` 는 `ok`·`partial`·`fallback`, `elapsed_ms` 와 `timing` 으로 단계별 지연을 돌려줍니다.\n')
     w('| 기능 | 메서드 · 경로 | 백엔드가 부르는 시점 | 시간 제한 (설정 키) |\n|---|---|---|---|')
