@@ -27,7 +27,7 @@ export default function Users() {
     <>
       <HeadActions><input type="search" className="memo" placeholder="사번·이름·소속 검색" value={q} onChange={(e) => setQ(e.target.value)} /><button className="pri" onClick={() => { setNew(true); setEdit({ ...blank }); setMsg('') }}>+ 사용자 등록</button></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
-        <Stats items={[['전체 사용자', all.length, '', '#2f5bff'], ['상담사', all.filter((u) => u.role === 'agent').length, ` ${teams.length}개 팀`, '#7a5af8'], ['팀장·QA·관리자', all.filter((u) => u.role !== 'agent').length, '', '#0ba5ec'], ['비활성', all.filter((u) => !u.active).length, '', '#f79009']]} />
+        <Stats items={[['전체 사용자', all.length, '', '#00704a'], ['상담사', all.filter((u) => u.role === 'agent').length, ` ${teams.length}개 팀`, '#1b998b'], ['팀장·QA·관리자', all.filter((u) => u.role !== 'agent').length, '', '#0ba5ec'], ['비활성', all.filter((u) => !u.active).length, '', '#f79009']]} />
       </div>
       <Two id="users2" def={1000} min={560} max={1400}>
         <div className="card">

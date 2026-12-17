@@ -20,7 +20,7 @@ export default function Types({ me }: { me: Me }) {
     <>
       <HeadActions><span className="badge p">{all.length}개</span><button onClick={() => { setNew(true); setEdit({ code: '', large: '', middle: '', small: '' }) }}>유형 추가</button><ImportBox kind="types" /></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
-        <Stats items={[['상담유형', all.length, '', '#2f5bff'], ['대분류', new Set(all.map((t) => t.large)).size, '', '#7a5af8'], ['지식 연결', all.filter((t) => t.kmsCount).length, '', '#12b76a'], ['연결 지식 없음', all.filter((t) => !t.kmsCount).length, '', '#f79009']]} />
+        <Stats items={[['상담유형', all.length, '', '#00704a'], ['대분류', new Set(all.map((t) => t.large)).size, '', '#1b998b'], ['지식 연결', all.filter((t) => t.kmsCount).length, '', '#12b76a'], ['연결 지식 없음', all.filter((t) => !t.kmsCount).length, '', '#f79009']]} />
         <div id="pv-slot" />
       </div>
       <Two id="types2" def={1000} min={560} max={1400}>

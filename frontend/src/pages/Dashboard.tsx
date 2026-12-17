@@ -8,7 +8,7 @@ import { CoachView } from '../components/Coach'
 import { areaRates, avgOf, daysOf, md, nowStr, passRate, short, type QRow, type StatRow } from '../lib/qa'
 import { rubOfTeam, useAccounts, useAcks, useRows, useRubrics, useStats } from '../lib/useQa'
 
-const PAL = ['#2f5bff', '#7a5af8', '#0ba5ec', '#12b76a', '#f79009', '#d0d5dd']
+const PAL = ['#00704a', '#1b998b', '#0ba5ec', '#12b76a', '#f79009', '#d0d5dd']
 const C = ['a', 'b', 'c', 'd', 'e']
 
 /**
@@ -31,8 +31,8 @@ export default function Dashboard({ me }: { me: Me }) {
   const per = days.map((d) => { const x = rs.filter((r) => r.date === d); return { date: d, count: x.length, avg: avgOf(x) ?? 0 } })
   const review = rs.filter((r) => r.status === 'review' || r.status === 'appeal').length
   const kpis: [string, any, string, string, number[] | null, string][] = [
-    ['평가 통화', rs.length.toLocaleString(), '건', '', per.map((x) => x.count), '#2f5bff'],
-    ['평균 점수', avgOf(rs) ?? '-', '점', scope && wide ? `센터 ${avgOf(stats) ?? '-'}` : '', per.filter((x) => x.count).map((x) => x.avg), '#7a5af8'],
+    ['평가 통화', rs.length.toLocaleString(), '건', '', per.map((x) => x.count), '#00704a'],
+    ['평균 점수', avgOf(rs) ?? '-', '점', scope && wide ? `센터 ${avgOf(stats) ?? '-'}` : '', per.filter((x) => x.count).map((x) => x.avg), '#1b998b'],
     ['합격률', passRate(rs), '%', `기준 ${pass}점`, null, '#12b76a'],
     ['검수·이의 대기', review, '건', review ? '확인 필요' : '없음', null, '#f79009'],
     ['불만 감정 통화', rs.length ? Math.round(100 * rs.filter((r) => r.neg).length / rs.length) : 0, '%', 'TA 감정 분석', null, '#f04438'],
@@ -195,14 +195,14 @@ function DayChart({ days, pass }: { days: any[]; pass: number }) {
   return (
     <div className="chart" onMouseLeave={() => setHov(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="일자별 평균 점수">
-        <defs><linearGradient id="dayA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#2f5bff" stopOpacity=".2" /><stop offset="1" stopColor="#2f5bff" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="dayA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#00704a" stopOpacity=".2" /><stop offset="1" stopColor="#00704a" stopOpacity="0" /></linearGradient></defs>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#eef1f6" /><text x={L - 10} y={Y(v) + 4} fontSize="11" textAnchor="end" fill="#98a2b3">{v}</text></g>)}
-        {days.map((x, i) => { const bh = x.count / maxC * (H - T - B) * .42; return <rect key={'b' + i} x={X(i) - bw * .21} y={H - B - bh} width={bw * .42} height={bh} rx="4" fill="#2f5bff" opacity={i === h ? .16 : .08} /> })}
+        {days.map((x, i) => { const bh = x.count / maxC * (H - T - B) * .42; return <rect key={'b' + i} x={X(i) - bw * .21} y={H - B - bh} width={bw * .42} height={bh} rx="4" fill="#00704a" opacity={i === h ? .16 : .08} /> })}
         <line x1={L} x2={W - R} y1={Y(pass)} y2={Y(pass)} stroke="#f79009" strokeWidth="1.5" strokeDasharray="6 5" />
         <path d={`${line} L${pts[pts.length - 1][0]} ${H - B} L${pts[0][0]} ${H - B} Z`} fill="url(#dayA)" />
-        <path d={line} fill="none" stroke="#2f5bff" strokeWidth="2.5" strokeLinejoin="round" />
-        {hov != null && <line x1={hx} x2={hx} y1={T} y2={H - B} stroke="#c7d3ff" />}
-        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} fill="#fff" stroke={days[i].avg < pass ? '#f79009' : '#2f5bff'} strokeWidth={i === h ? 3 : 2} />)}
+        <path d={line} fill="none" stroke="#00704a" strokeWidth="2.5" strokeLinejoin="round" />
+        {hov != null && <line x1={hx} x2={hx} y1={T} y2={H - B} stroke="#bfe2d0" />}
+        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} fill="#fff" stroke={days[i].avg < pass ? '#f79009' : '#00704a'} strokeWidth={i === h ? 3 : 2} />)}
         {days.map((x, i) => <text key={'d' + i} x={X(i)} y={H - B + 18} fontSize="11" textAnchor="middle" fill={i === h ? '#0b1324' : '#98a2b3'} fontWeight={i === h ? 700 : 400}>{x.date.slice(5).replace('-', '/')}</text>)}
         {days.map((_, i) => <rect key={'h' + i} x={L + bw * i} y={0} width={bw} height={H} fill="transparent" onMouseEnter={() => setHov(i)} />)}
       </svg>

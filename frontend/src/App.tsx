@@ -97,6 +97,7 @@ export default function App() {
     <>
       <header className="top">
         <div className="logo"><i>W</i><span><b>WiseN</b><small>{isAdmin ? '통합 어드민' : 'AICC 상담 어시스턴트'}</small></span></div>
+        <CoBrand />
         {isAdmin && <span className="adm">ADMIN</span>}
         {authed && !isAdmin && menus.length > 0 && <nav className="nav">
           {menus.map((m) => (
@@ -143,4 +144,10 @@ function LoginDialog({ accounts, cur, onOk, onLogout, onClose }: { accounts: Me[
       <div className="row"><button className="pri" style={{ flex: 1 }} onClick={() => onOk(v)}>로그인</button>{onLogout && <button onClick={onLogout}>로그아웃</button>}{onClose && <button onClick={onClose}>닫기</button>}</div>
     </dialog></div>
   )
+}
+
+/** 발주사 공동 표기: public/brand/hyundaiezwel.svg 가 있으면 로고, 없으면 글자 표기. */
+function CoBrand() {
+  const [img, setImg] = useState(true)
+  return <span className="cobrand" title="현대이지웰 상담센터">{img ? <img src="/brand/hyundaiezwel.svg" alt="현대이지웰" onError={() => setImg(false)} /> : <b>현대이지웰</b>}</span>
 }

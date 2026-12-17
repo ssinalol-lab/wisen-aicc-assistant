@@ -29,7 +29,7 @@ export function LineChart({ days, series, lo, hi = 100, refLine }: { days: strin
   return (
     <div className="lcw">
       <svg viewBox={`0 0 ${W} ${H}`} className="lc" role="img" aria-label="일자별 평균 점수" onMouseLeave={() => setHv(null)}>
-        <defs><linearGradient id={`ar${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f5bff" stopOpacity=".2" /><stop offset="1" stopColor="#2f5bff" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id={`ar${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#00704a" stopOpacity=".2" /><stop offset="1" stopColor="#00704a" stopOpacity="0" /></linearGradient></defs>
         {grid.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="gl" /><text x={L - 6} y={y(v) + 4} className="ax" textAnchor="end">{v}</text></g>)}
         {refLine != null && <><line x1={L} x2={W - R} y1={y(refLine)} y2={y(refLine)} className="rf" /><text x={L + 6} y={y(refLine) - 6} className="ax rft">합격선 {refLine}</text></>}
         {days.map((d, i) => <text key={d} x={x(i)} y={H - 6} className="ax" textAnchor="middle">{md(d)}</text>)}
