@@ -146,8 +146,8 @@ function LoginDialog({ accounts, cur, onOk, onLogout, onClose }: { accounts: Me[
   )
 }
 
-/** 발주사 공동 표기: public/brand/hyundaiezwel.svg 가 있으면 로고, 없으면 글자 표기. */
+/** 발주사 공동 표기: public/brand/hyundaiezwel.png 가 있으면 로고, 없으면 글자 표기. */
 function CoBrand() {
   const [img, setImg] = useState(true)
-  return <span className="cobrand" title="현대이지웰 상담센터">{img ? <img src="/brand/hyundaiezwel.svg" alt="현대이지웰" onError={() => setImg(false)} /> : <b>현대이지웰</b>}</span>
+  return <span className="cobrand" title="현대이지웰 상담센터">{img ? <img src="/brand/hyundaiezwel.png" alt="현대이지웰" onError={() => setImg(false)} /> : <b>현대이지웰</b>}</span>
 }

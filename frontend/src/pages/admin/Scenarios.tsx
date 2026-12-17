@@ -44,7 +44,7 @@ export default function Scenarios() {
     <>
       <HeadActions><span className="badge p">{rows.length}개</span><button className="pri" onClick={add}>시나리오 추가</button></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
-        <Stats items={[['시나리오', rows.length, '', '#00704a'], ['대본 줄', rows.reduce((a, s) => a + s.lines.length, 0), '', '#1b998b'], ['평균 줄 수', rows.length ? Math.round(rows.reduce((a, s) => a + s.lines.length, 0) / rows.length) : 0, '', '#12b76a']]} />
+        <Stats items={[['시나리오', rows.length, '', '#08806d'], ['대본 줄', rows.reduce((a, s) => a + s.lines.length, 0), '', '#0196ff'], ['평균 줄 수', rows.length ? Math.round(rows.reduce((a, s) => a + s.lines.length, 0) / rows.length) : 0, '', '#12b76a']]} />
         <p className="note" style={{ margin: '8px 0 0' }}>실제 STT 연동 전까지 상담 화면에서 통화를 흉내 내는 재생용 대본입니다. 운영에서는 실시간 STT 전사가 이 자리를 대신하고, 이 목록은 데모·교육용으로만 남깁니다.</p>
       </div>
       <Two id="scn2" def={760} min={480} max={1200}>
