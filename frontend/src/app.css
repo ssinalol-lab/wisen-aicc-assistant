@@ -179,3 +179,18 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mtabs button.fresh{color:var(--acc);animation:fresh 1.6s ease-in-out 3}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes fresh{50%{background:#e9f6f2}}
+/* 감점 요약과 항목별 감점 사유·근거·개선 제안 */
+.aqaL{margin:10px 0 2px;padding:10px 12px;border-radius:10px;border:1px solid #f6d6a8;background:#fffaf2}
+.aqaL.none{border-color:#bfe2d0;background:#f0f8f3}
+.aqaL h4{margin:0 0 6px;font-size:13px}.aqaL h4 b{color:#b54708}.aqaL.none h4{margin:0;color:#067647}
+.aqaL .vd{margin:0 0 6px;font-size:12.5px;color:var(--ink2)}.aqaL .vd span{font-weight:700;color:var(--acc);margin-right:6px}
+.aqaL ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.aqaL li button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:40px auto minmax(0,1fr);gap:8px;align-items:baseline;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:12.5px}
+.aqaL li button:hover,.aqaL li button:focus-visible{background:#fdf0dc}
+.aqaL .pt{font-weight:800;color:#b54708;text-align:right;font-variant-numeric:tabular-nums}
+.aqaL .nm{font-weight:700;display:inline-flex;gap:4px;align-items:center}.aqaL .nm .badge{font-size:10px}
+.aqaL .rs{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aqaI .det .ln{display:flex;gap:8px;margin:0 0 6px}.aqaI .det .ln b{flex:0 0 58px;margin:0}
+.aqaI .det .why2 b{color:#b54708}.aqaI .det .tip b{color:#067647}.aqaI .det .tip{margin:8px 0 0;padding-top:6px;border-top:1px dashed var(--line)}
+.aqaI .det .lb{margin-bottom:2px}.aqaI .det .lb b{color:var(--mute)}
+.aqaI .det .ln0{margin:0 0 0 66px}.aqaI .det .evs{margin-left:66px}

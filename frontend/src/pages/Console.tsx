@@ -349,28 +349,43 @@ function QaNow({ snap }: { snap: Snapshot }) {
     const segs = snap.segments || []
     const ru = q.rubric, fmt = (n: number) => (Math.round(n * 10) / 10).toString()
     const pending = q.engine !== 'llm' && q.llm
+    const isLost = (x: typeof items[number]) => (x.sc ?? 0) < x.w || x.flag
+    const lost = items.filter(isLost).sort((a, b) => (b.w - (b.sc ?? 0)) - (a.w - (a.sc ?? 0)))
+    const lostPt = lost.reduce((t, x) => t + x.w - (x.sc ?? 0), 0)
+    const verdict = q.notes.find((n) => n.includes('총평:'))?.replace(/^.*총평:\s*/, '')
+    const jump = (id: string) => { setOnlyLost(false); setOpenId(id); setTimeout(() => { const el = document.getElementById('aqa-' + id), sc = el?.closest('.scroll') as HTMLElement | null; if (el && sc) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 40, behavior: 'smooth' }) }, 30) }
     return <div className="aqa">
       <div className="qsc"><span className="big">{fmt(q.total)}</span><span className={'gr ' + q.grade}>{q.grade}</span><StatusBadge s={q.status} />
         <span className="mute" style={{ fontSize: 12.5 }}>신뢰도 {q.conf}%</span>
         <span className={'badge ' + (q.engine === 'llm' ? 'g dot' : pending ? 'w dot' : '')} title={pending ? '규칙 엔진 결과를 먼저 보여 주고, LLM 채점이 끝나면 바뀝니다' : ''}>{q.engine === 'llm' ? 'WiseN AutoQA (LLM)' : pending ? '규칙 엔진 · AutoQA 채점 중…' : '규칙 엔진'}</span></div>
       <p className="aqaM">{ru ? <>평가기준 <b>{ru.name}</b> v{ru.version}{ru.std ? ` · ${ru.std}` : ''}{ru.th ? ` · 합격 ${ru.th.pass}점 · 검수 기준 ${ru.th.review}점` : ''}</> : '평가기준 기본'}{q.path ? ` · 상담유형 ${q.path}` : ''}{q.doc ? ` · 근거 KMS #${q.doc}` : ''}</p>
       {q.reasons.length > 0 && <p className="aqaR">2차 검수 사유: {q.reasons.join(' · ')}</p>}
+      <div className={'aqaL' + (lost.length ? '' : ' none')}>
+        <h4>{lost.length ? <>감점 요약 <b>−{fmt(lostPt)}점</b> · {lost.length}개 항목</> : '감점 없음 · 모든 항목 만점입니다'}</h4>
+        {verdict && <p className="vd"><span>AI 총평</span>{verdict}</p>}
+        {lost.length > 0 && <ul>{lost.map((x) => <li key={x.id}><button onClick={() => jump(x.id)} title="항목으로 이동">
+          <span className="pt">−{fmt(x.w - (x.sc ?? 0))}</span><span className="nm">{x.n}{x.crit && <span className="badge b">중대</span>}</span><span className="rs">{x.why || '사유 없음'}</span></button></li>)}</ul>}
+      </div>
       <div className="aqaC">{cats.map((c) => { const [a, b] = sum(items.filter((x) => x.a === c)); return <span key={c} className={a >= b ? 'ok' : a > 0 ? 'lo' : 'zero'}>{c} <b>{fmt(a)}/{b}</b></span> })}</div>
       <div className="aqaT"><b>항목별 결과 {items.length}개</b><label><input type="checkbox" checked={onlyLost} onChange={(e) => setOnlyLost(e.target.checked)} /> 감점 항목만 ({lostN})</label></div>
       {cats.map((c) => {
         const xs = items.filter((x) => x.a === c && (!onlyLost || (x.sc ?? 0) < x.w || x.flag)); if (!xs.length) return null
         return <div key={c} className="aqaG"><h4>{c}</h4>
           {xs.map((x) => { const [k, n] = st(x), ri = ru?.items[x.id], op = openId === x.id
-            return <div key={x.id} className={'aqaI ' + k + (op ? ' open' : '')}>
+            const ls = isLost(x)
+            return <div key={x.id} id={'aqa-' + x.id} className={'aqaI ' + k + (op ? ' open' : '')}>
               <button className="row" aria-expanded={op} onClick={() => setOpenId(op ? null : x.id)}>
                 <span className="nm">{x.n}{x.crit && <span className="badge b">중대</span>}{ri?.m && <small>{QM[ri.m] || ri.m}</small>}</span>
                 <span className="bar"><i style={{ width: `${x.w ? 100 * (x.sc ?? 0) / x.w : 0}%` }} /></span>
                 <span className="s">{fmt(x.sc ?? 0)}/{x.w}</span><span className={'jd ' + k}>{n}</span></button>
               <p className="why">{x.why}</p>
               {op && <div className="det">
-                {ri?.tip && <p><b>평가 기준</b> {ri.tip}</p>}
+                {ls && <p className="ln why2"><b>감점 사유</b>{x.why || '사유 없음'} <span className="mute">(−{fmt(x.w - (x.sc ?? 0))}점)</span></p>}
+                {!ls && ri?.tip && <p className="ln"><b>평가 기준</b>{ri.tip}</p>}
+                <p className="ln lb"><b>근거 발화</b></p>
                 {x.ev?.length ? <ul className="evs">{[...new Set(x.ev)].map((i) => { const g = segs.find((y) => y.idx === i) ?? segs[i]; return <li key={i}><span className="no">#{i + 1}</span><span className="who">{g?.r === 'c' ? '고객' : '상담사'}</span>{g?.t ?? ''}</li> })}</ul>
-                  : <p className="mute">근거 발화 없음{(x.sc ?? 0) < x.w ? ' (해당 발화를 찾지 못함)' : ''}</p>}
+                  : <p className="mute ln0">해당 발화 없음{ls ? ' · 통화에서 이 항목을 이행한 발화를 찾지 못했습니다' : ''}</p>}
+                {ls && <p className="ln tip"><b>개선 제안</b>{ri?.tip || '평가기준 모범 문구가 등록되지 않았습니다'}</p>}
               </div>}
             </div> })}
         </div>

@@ -83,7 +83,7 @@ public class QaScorer {
                         String at = String.join(" ", A.stream().filter(l -> !Text.isMeta(l.t()) && !l.t().contains("본인 확인") && !l.t().contains("성함")).map(AL::t).toList());
                         double lo = .1, hi = .3; double sm = engine.simDocScore(at, top.d().n(), null)[0];
                         double x = Math.max(0, Math.min(1, (sm - lo) / (hi - lo)));
-                        sc = Text.r5(w * x); why = String.format("KMS #%d와 의미 유사도 %.2f", top.d().n(), sm);
+                        sc = Text.r5(w * x); why = x >= 1 ? String.format("KMS #%d 내용대로 안내함 (유사도 %.2f)", top.d().n(), sm) : x <= 0 ? String.format("상담사 안내에 KMS #%d 핵심 내용이 없음 (유사도 %.2f)", top.d().n(), sm) : String.format("KMS #%d 내용 중 일부만 안내함 (유사도 %.2f)", top.d().n(), sm);
                         if (sm > lo && sm < lo + (hi - lo) * .55) { conf -= 30; notes.add("KMS 일치 판단 근거가 약함"); }
                         A.stream().filter(l -> !Text.isMeta(l.t()) && l.t().length() > 25).limit(2).forEach(l -> ev.add(l.i()));
                     }
