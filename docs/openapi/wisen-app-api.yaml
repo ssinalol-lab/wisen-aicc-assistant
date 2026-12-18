@@ -163,14 +163,14 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxrn6k00
+                - id: rsmxt7av38
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
                   isDefault: false
                   version: 2
                   rubric:
-                    id: rsmxrn6k00
+                    id: rsmxt7av38
                     name: 예시 루브릭
                     std: KSQI
                     version: 2
@@ -196,7 +196,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -281,7 +281,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -363,7 +363,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxrn6k00
+                - id: rsmxt7av38
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
@@ -396,7 +396,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -479,7 +479,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxrn6k00
+                - id: rsmxt7av38
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
@@ -512,7 +512,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -814,12 +814,13 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 consultType:
-                  small: ID/PW문의
-                  large: 시스템문의
-                  code: CT2000203
                   middle: 사이트 로그인
+                  small: 로그인방법문의
+                  large: 시스템문의
+                  code: CT2000201
+                  by: agent
                 summary:
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   result: 고객이 재설정 후 로그인 확인
@@ -828,10 +829,64 @@ paths:
                 - 로그인
                 - … 외 3건
                 recommendedKms:
-                - 54
+                - 58
                 - … 외 2건
                 agentEdited: true
                 maskedCount: 0
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/calls/{id}/classification:
+    put:
+      tags:
+      - 상담 지원
+      summary: 상담유형 상담사 지정 (code=null 이면 AI 자동으로 되돌림)
+      description: '권한: console. 추천 지식·다음 할 일을 그 유형으로 다시 계산하고, 통화 종료 후면 요약·CCAP 의 상담유형을 바꾼다'
+      operationId: classification
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypeInput'
+            example:
+              code: CT2000201
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+              example:
+                small: 로그인방법문의
+                code: CT2000201
+                large: 시스템문의
+                middle: 사이트 로그인
+                by: agent
+                at: 01:26:43
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -1127,8 +1182,8 @@ paths:
                 vocab: 3578
                 dims: 4096
                 used: 3227
-                builtAtMillis: 1797516950723
-                buildMs: 71
+                builtAtMillis: 1797611210217
+                buildMs: 94
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -1191,7 +1246,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -1262,7 +1317,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxrn6k00
+                - id: rsmxt7av38
                   name: 예시 루브릭
                   desc: API 명세 예시
                   teams: []
@@ -1295,7 +1350,7 @@ paths:
                   vague: 부정확한 안내
                 engine: llm
                 methods:
-                - kw_all
+                - kw_ban
                 - … 외 7건
                 def: ksqi
                 teams:
@@ -1517,12 +1572,12 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                id: C20261217-83CDB7
+                id: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S01
                 title: 모바일 앱 로그인 실패
                 total: 45.0
@@ -1531,13 +1586,13 @@ paths:
                 seed: false
                 live: true
                 pass: false
-                type: ID/PW문의
-                code: CT2000203
-                path: 시스템문의 › 사이트 로그인 › ID/PW문의
-                doc: 54
-                docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                type: 로그인방법문의
+                code: CT2000201
+                path: 시스템문의 › 사이트 로그인 › 로그인방법문의
+                doc: 58
+                docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
                 eng: rule
-                conf: 92
+                conf: 77
                 aiStatus: review
                 items:
                 - id: greet
@@ -1568,17 +1623,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 45.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1596,17 +1652,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1615,27 +1672,28 @@ paths:
                   keywords:
                   - 로그인
                   - … 외 3건
-                  ms: 11.412803
+                  ms: 3021.013871
                   result: 고객이 재설정 후 로그인 확인
                   recommendedKms:
-                  - 54
+                  - 58
                   - … 외 2건
                   by: rule
                   action: 본인 확인 후 비밀번호 초기화 안내
                   confirmed: true
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   consultType:
-                    small: ID/PW문의
-                    large: 시스템문의
-                    code: CT2000203
                     middle: 사이트 로그인
+                    small: 로그인방법문의
+                    large: 시스템문의
+                    code: CT2000201
+                    by: agent
                 rv:
                   adj:
                     empathy: 10.0
                   cm: 공감 표현 확인, 만점 조정
                   ok:
-                    at: 2026-12-17 23:15
                     by: M0101
+                    at: 2026-12-19 01:26
                     byName: 한지수
                 …: 외 3개 필드
         '400':
@@ -1678,12 +1736,12 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                id: C20261217-83CDB7
+                id: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S01
                 title: 모바일 앱 로그인 실패
                 total: 35.0
@@ -1692,13 +1750,13 @@ paths:
                 seed: false
                 live: true
                 pass: false
-                type: ID/PW문의
-                code: CT2000203
-                path: 시스템문의 › 사이트 로그인 › ID/PW문의
-                doc: 54
-                docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                type: 로그인방법문의
+                code: CT2000201
+                path: 시스템문의 › 사이트 로그인 › 로그인방법문의
+                doc: 58
+                docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
                 eng: rule
-                conf: 92
+                conf: 77
                 aiStatus: review
                 items:
                 - id: greet
@@ -1729,17 +1787,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1757,17 +1816,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1776,20 +1836,21 @@ paths:
                   keywords:
                   - 로그인
                   - … 외 3건
-                  ms: 11.412803
+                  ms: 3021.013871
                   result: 고객이 재설정 후 로그인 확인
                   recommendedKms:
-                  - 54
+                  - 58
                   - … 외 2건
                   by: rule
                   action: 본인 확인 후 비밀번호 초기화 안내
                   confirmed: true
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   consultType:
-                    small: ID/PW문의
-                    large: 시스템문의
-                    code: CT2000203
                     middle: 사이트 로그인
+                    small: 로그인방법문의
+                    large: 시스템문의
+                    code: CT2000201
+                    by: agent
                 rv: {}
                 …: 외 3개 필드
         '400':
@@ -1832,7 +1893,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                traceId: 0fff3515
+                traceId: c923b729
                 message: AI 채점 엔진이 응답하지 않았습니다. 규칙 채점 결과를 유지합니다
                 code: bad_request
         '400':
@@ -1883,12 +1944,12 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                id: C20261217-83CDB7
+                id: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S01
                 title: 모바일 앱 로그인 실패
                 total: 35.0
@@ -1897,13 +1958,13 @@ paths:
                 seed: false
                 live: true
                 pass: false
-                type: ID/PW문의
-                code: CT2000203
-                path: 시스템문의 › 사이트 로그인 › ID/PW문의
-                doc: 54
-                docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                type: 로그인방법문의
+                code: CT2000201
+                path: 시스템문의 › 사이트 로그인 › 로그인방법문의
+                doc: 58
+                docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
                 eng: rule
-                conf: 92
+                conf: 77
                 aiStatus: review
                 items:
                 - id: greet
@@ -1934,17 +1995,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1962,17 +2024,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -1981,25 +2044,26 @@ paths:
                   keywords:
                   - 로그인
                   - … 외 3건
-                  ms: 11.412803
+                  ms: 3021.013871
                   result: 고객이 재설정 후 로그인 확인
                   recommendedKms:
-                  - 54
+                  - 58
                   - … 외 2건
                   by: rule
                   action: 본인 확인 후 비밀번호 초기화 안내
                   confirmed: true
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   consultType:
-                    small: ID/PW문의
-                    large: 시스템문의
-                    code: CT2000203
                     middle: 사이트 로그인
+                    small: 로그인방법문의
+                    large: 시스템문의
+                    code: CT2000201
+                    by: agent
                 rv:
                   ap:
                     msg: 본인 확인은 통화 앞부분에서 했습니다
                     by: A1021
-                    at: 2026-12-17 23:15
+                    at: 2026-12-19 01:26
                     byName: 김하늘
                 …: 외 3개 필드
         '400':
@@ -2376,13 +2440,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Preview'
               example:
-                id: cc468852-7aa8-4bb3-99c1-a17707a43995
+                id: 180d39fc-f461-411e-b0d0-83403e24ee7f
                 kind: kms
                 fileName: kms.csv
                 add: []
                 chg: []
                 same: 139
-                at: 1797516950053
+                at: 1797611209430
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2424,8 +2488,8 @@ paths:
                   vocab: 3578
                   dims: 4096
                   used: 3227
-                  builtAtMillis: 1797516950177
-                  buildMs: 104
+                  builtAtMillis: 1797611209540
+                  buildMs: 89
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2462,18 +2526,18 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - source: 원본
+              - code: CT1000101
+                source: 원본
                 middle: 상품문의
                 kmsCount: 16
                 small: 상품문의
                 large: 주문/결제
-                code: CT1000101
-              - source: 원본
+              - code: CT1000102
+                source: 원본
                 middle: 상품문의
                 kmsCount: 1
                 small: 상품제안
                 large: 주문/결제
-                code: CT1000102
               - … 외 133건
         '400':
           description: 'bad_request: 입력 오류'
@@ -2563,17 +2627,17 @@ paths:
                 team: 복지몰 1팀
                 coachId: M0101
                 coachName: 한지수
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 itemId: empathy
                 itemName: 공감·쿠션 표현
                 title: 공감 표현 연습
                 note: 고객 불편 직후 공감 한 문장
-                due: '2026-12-24'
+                due: '2026-12-25'
                 status: open
                 statusName: 진행 중
                 agentComment: null
                 result: null
-                createdAt: '2026-12-17T14:15:51.678555Z'
+                createdAt: '2026-12-18T16:26:51.267359Z'
                 ackAt: null
                 doneAt: null
         '400':
@@ -2601,11 +2665,11 @@ paths:
               $ref: '#/components/schemas/CreateInput'
             example:
               agentId: A1021
-              callId: C20261217-83CDB7
+              callId: C20261219-FB4F4D
               itemId: empathy
               title: 공감 표현 연습
               note: 고객 불편 직후 공감 한 문장
-              due: '2026-12-24'
+              due: '2026-12-25'
         required: true
       responses:
         '200':
@@ -2622,17 +2686,17 @@ paths:
                 team: 복지몰 1팀
                 coachId: M0101
                 coachName: 한지수
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 itemId: empathy
                 itemName: 공감·쿠션 표현
                 title: 공감 표현 연습
                 note: 고객 불편 직후 공감 한 문장
-                due: '2026-12-24'
+                due: '2026-12-25'
                 status: open
                 statusName: 진행 중
                 agentComment: null
                 result: null
-                createdAt: '2026-12-17T14:15:51.678554919Z'
+                createdAt: '2026-12-18T16:26:51.267359321Z'
                 ackAt: null
                 doneAt: null
         '400':
@@ -2683,19 +2747,19 @@ paths:
                 team: 복지몰 1팀
                 coachId: M0101
                 coachName: 한지수
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 itemId: empathy
                 itemName: 공감·쿠션 표현
                 title: 공감 표현 연습
                 note: 고객 불편 직후 공감 한 문장
-                due: '2026-12-24'
+                due: '2026-12-25'
                 status: done
                 statusName: 완료
                 agentComment: 확인했습니다
                 result: 다음 통화부터 이행 확인
-                createdAt: '2026-12-17T14:15:51.678555Z'
-                ackAt: '2026-12-17T14:15:51.705603Z'
-                doneAt: '2026-12-17T14:15:51.716340688Z'
+                createdAt: '2026-12-18T16:26:51.267359Z'
+                ackAt: '2026-12-18T16:26:51.287057Z'
+                doneAt: '2026-12-18T16:26:51.294872595Z'
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2750,18 +2814,18 @@ paths:
                 team: 복지몰 1팀
                 coachId: M0101
                 coachName: 한지수
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 itemId: empathy
                 itemName: 공감·쿠션 표현
                 title: 공감 표현 연습
                 note: 고객 불편 직후 공감 한 문장
-                due: '2026-12-24'
+                due: '2026-12-25'
                 status: ack
                 statusName: 상담사 확인
                 agentComment: 확인했습니다
                 result: null
-                createdAt: '2026-12-17T14:15:51.678555Z'
-                ackAt: '2026-12-17T14:15:51.705602782Z'
+                createdAt: '2026-12-18T16:26:51.267359Z'
+                ackAt: '2026-12-18T16:26:51.287057330Z'
                 doneAt: null
         '400':
           description: 'bad_request: 입력 오류'
@@ -2822,7 +2886,7 @@ paths:
             schema:
               $ref: '#/components/schemas/DailyAck'
             example:
-              day: '2026-12-17'
+              day: '2026-12-18'
         required: true
       responses:
         '200':
@@ -2834,7 +2898,7 @@ paths:
                 additionalProperties:
                   type: string
               example:
-                A1021_2026-12-17: 2026-12-17 23:15
+                A1021_2026-12-18: 2026-12-19 01:26
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2871,7 +2935,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 scenarioId: S01
@@ -3591,7 +3655,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexAccepted'
               example:
-                job_id: idx_20261217_01
+                job_id: idx_20261218_01
                 total: 2
                 status: queued
         '400':
@@ -3632,15 +3696,15 @@ paths:
                   vocab: 3578
                   dims: 4096
                   used: 3227
-                  builtAtMillis: 1797516950723
-                  buildMs: 71
+                  builtAtMillis: 1797611210217
+                  buildMs: 94
                 kms:
                   docs: 139
                   types: 135
                   dup: 14
                   conflict: 4
                   noType: 1
-                time: '2026-12-17T14:15:51.808Z'
+                time: '2026-12-18T16:26:51.362Z'
                 components:
                 - - 콜 인프라 (Amazon Connect)
                   - … 외 2건
@@ -3721,10 +3785,10 @@ paths:
                     name: ai-engine
                     lastError: ''
                     errors: 0
-                    lastAt: 1797516950925
+                    lastAt: 1797611210411
                     open: false
-                    calls: 30
-                    lastMs: 5
+                    calls: 33
+                    lastMs: 7
                   timeoutMs: 30000
                   mode: remote
                   health:
@@ -3746,27 +3810,27 @@ paths:
                     name: ai-engine
                     lastError: ''
                     errors: 0
-                    lastAt: 1797516950925
+                    lastAt: 1797611210411
                     open: false
-                    calls: 30
-                    lastMs: 5
+                    calls: 33
+                    lastMs: 7
                   timeoutsMs:
+                    ta: 1500
                     answer: 3000
                     summary: 5000
                     qa: 30000
                     recommend: 1500
                     search: 3000
-                    ta: 1500
                 stt:
                   sampleRate: 8000
                   breaker:
                     name: stt
                     lastError: ''
                     errors: 0
-                    lastAt: 1797516948170
+                    lastAt: 1797611206240
                     open: false
                     calls: 7
-                    lastMs: 203
+                    lastMs: 13
                   chunkMs: 200
                   agentChannel: 1
                   mode: sim
@@ -3807,8 +3871,8 @@ paths:
                 vocab: 3578
                 dims: 4096
                 used: 3227
-                builtAtMillis: 1797516950634
-                buildMs: 76
+                builtAtMillis: 1797611210104
+                buildMs: 100
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4271,7 +4335,7 @@ paths:
               example:
               - agentId: A1021
                 team: 복지몰 1팀
-                date: '2026-12-10'
+                date: '2026-12-11'
                 total: 100.0
                 pass: true
                 status: auto
@@ -4289,7 +4353,7 @@ paths:
                 neg: true
               - agentId: A1021
                 team: 복지몰 1팀
-                date: '2026-12-10'
+                date: '2026-12-11'
                 total: 100.0
                 pass: true
                 status: auto
@@ -4358,12 +4422,12 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - id: C20261217-83CDB7
+              - id: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S01
                 title: 모바일 앱 로그인 실패
                 total: 35.0
@@ -4372,12 +4436,12 @@ paths:
                 seed: false
                 live: true
                 pass: false
-              - id: C20261217-C00CE8
+              - id: C20261219-67A9F6
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S03
                 title: 제도마감 후 취소·환불
                 total: 100.0
@@ -4421,12 +4485,12 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                id: C20261217-83CDB7
+                id: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 team: 복지몰 1팀
-                date: '2026-12-17'
-                time: '23:15'
+                date: '2026-12-19'
+                time: 01:26
                 scenarioId: S01
                 title: 모바일 앱 로그인 실패
                 total: 35.0
@@ -4435,13 +4499,13 @@ paths:
                 seed: false
                 live: true
                 pass: false
-                type: ID/PW문의
-                code: CT2000203
-                path: 시스템문의 › 사이트 로그인 › ID/PW문의
-                doc: 54
-                docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                type: 로그인방법문의
+                code: CT2000201
+                path: 시스템문의 › 사이트 로그인 › 로그인방법문의
+                doc: 58
+                docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
                 eng: rule
-                conf: 92
+                conf: 77
                 aiStatus: review
                 items:
                 - id: greet
@@ -4472,17 +4536,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -4500,17 +4565,18 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
@@ -4519,20 +4585,21 @@ paths:
                   keywords:
                   - 로그인
                   - … 외 3건
-                  ms: 11.412803
+                  ms: 3021.013871
                   result: 고객이 재설정 후 로그인 확인
                   recommendedKms:
-                  - 54
+                  - 58
                   - … 외 2건
                   by: rule
                   action: 본인 확인 후 비밀번호 초기화 안내
                   confirmed: true
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   consultType:
-                    small: ID/PW문의
-                    large: 시스템문의
-                    code: CT2000203
                     middle: 사이트 로그인
+                    small: 로그인방법문의
+                    large: 시스템문의
+                    code: CT2000201
+                    by: agent
                 rv: {}
                 …: 외 3개 필드
         '400':
@@ -4644,6 +4711,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
+                ms: 28.177226
                 items:
                 - n: 17
                   title: '[복지SHOP] 출고지연보상 신청 결과 확인 방법 문의'
@@ -4668,9 +4736,8 @@ paths:
                 - 출고
                 - … 외 3건
                 engine:
-                  status: ok
                   ms: 1
-                ms: 26.14994
+                  status: ok
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4700,28 +4767,28 @@ paths:
                 additionalProperties: {}
               example:
                 items:
-                - rate: 96
-                  name: 첫인사 (인사·소속·이름)
+                - name: 첫인사 (인사·소속·이름)
+                  rate: 96
                 - … 외 7건
                 passRate: 71
                 avg: 93.8
                 count: 24
                 days:
-                - date: '2026-12-10'
+                - date: '2026-12-11'
                   avg: 95.0
                   count: 4
-                - … 외 5건
+                - … 외 6건
                 types:
-                - type: 포인트문의
-                  count: 6
+                - count: 6
+                  type: 포인트문의
                 - … 외 5건
                 agents:
-                - passRate: 71
+                - team: 복지몰 1팀
+                  passRate: 71
                   name: 김하늘
                   avg: 93.8
                   id: A1021
                   count: 24
-                  team: 복지몰 1팀
                 scope: agent
                 review: 4
                 passLine: 91.0
@@ -4759,7 +4826,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 agentId: A1021
                 agentName: 김하늘
                 scenarioId: S01
@@ -4770,10 +4837,10 @@ paths:
                 customer: '-'
                 source: 시연 대본
                 speed: 0
-                seq: 35
+                seq: 39
                 scriptLength: 11
                 position: 1
-                startedAt: 1797516946738
+                startedAt: 1797611203030
                 segments:
                 - idx: 0
                   r: c
@@ -4788,16 +4855,34 @@ paths:
                 analysis:
                   classification:
                     small: ID/PW문의
-                    confidence: 72
+                    confidence: 74
                     code: CT2000203
                     large: 시스템문의
                     middle: 사이트 로그인
                     alt:
                       small: 로그인방법문의
-                      confidence: 16
+                      confidence: 15
                       code: CT2000201
                       large: 시스템문의
                       middle: 사이트 로그인
+                    candidates:
+                    - small: ID/PW문의
+                      confidence: 74
+                      code: CT2000203
+                      large: 시스템문의
+                      middle: 사이트 로그인
+                    - small: 로그인방법문의
+                      confidence: 15
+                      code: CT2000201
+                      large: 시스템문의
+                      middle: 사이트 로그인
+                    selected:
+                      small: 로그인방법문의
+                      code: CT2000201
+                      large: 시스템문의
+                      middle: 사이트 로그인
+                      by: agent
+                      at: 01:26:43
                   similar:
                   - title: '[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)'
                     n: 1
@@ -4862,38 +4947,39 @@ paths:
                     intents: []
                   maskTotal: 0
                   timing:
-                    assistMs: 0.825329
-                    taMs: 0.983346
+                    taMs: 1.782776
+                    assistMs: 0.641136
                   engine:
                     mode: remote
                     ta:
-                      status: ok
                       ms: 1
+                      status: ok
                     recommend:
-                      status: ok
                       ms: 1
-                    answer:
                       status: ok
+                    answer:
                       ms: 0
+                      status: ok
                 summary:
                   edited: false
                   keywords:
                   - 로그인
                   - … 외 3건
-                  ms: 11.412803
+                  ms: 3021.013871
                   result: ' (후속 조치 없음)'
                   recommendedKms:
-                  - 54
+                  - 58
                   - … 외 2건
                   by: rule
                   action: ''
                   confirmed: false
-                  inquiry: '사이트 로그인 · ID/PW문의 — 고객: "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"'
+                  inquiry: '사이트 로그인 · 로그인방법문의 — 고객: "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"'
                   consultType:
-                    small: ID/PW문의
-                    large: 시스템문의
-                    code: CT2000203
                     middle: 사이트 로그인
+                    small: 로그인방법문의
+                    large: 시스템문의
+                    code: CT2000201
+                    by: agent
                 qa:
                   items:
                   - id: greet
@@ -4908,26 +4994,27 @@ paths:
                     pend: false
                   - … 외 7건
                   total: 35.0
-                  conf: 92
-                  notes: []
+                  conf: 77
+                  notes:
+                  - 상담유형 판단 확신도 낮음
                   reasons:
                   - 총점 35점 < 검수 기준 85점
                   - … 외 2건
                   status: review
-                  doc: 54
-                  docTitle: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
-                  code: CT2000203
-                  type: ID/PW문의
-                  path: 시스템문의 › 사이트 로그인 › ID/PW문의
+                  doc: 58
+                  docTitle: '[복지몰] PC에서 로그인은 어떻게 하나요?'
+                  code: CT2000201
+                  type: 로그인방법문의
+                  path: 시스템문의 › 사이트 로그인 › 로그인방법문의
                   grade: D
                   pass: false
                   engine: rule
-                  ms: 0.620896
+                  ms: 1.105652
                 timings:
                 - k: '발화 #1 분류'
                   g: 3000
-                  v: 0.983346
-                - … 외 8건
+                  v: 0.928508
+                - … 외 15건
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4968,12 +5055,13 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261217-83CDB7
+                callId: C20261219-FB4F4D
                 consultType:
-                  small: ID/PW문의
-                  large: 시스템문의
-                  code: CT2000203
                   middle: 사이트 로그인
+                  small: 로그인방법문의
+                  large: 시스템문의
+                  code: CT2000201
+                  by: agent
                 summary:
                   inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   result: 고객이 재설정 후 로그인 확인
@@ -4982,7 +5070,7 @@ paths:
                 - 로그인
                 - … 외 3건
                 recommendedKms:
-                - 54
+                - 58
                 - … 외 2건
                 agentEdited: true
                 maskedCount: 0
@@ -5028,13 +5116,13 @@ paths:
                   $ref: '#/components/schemas/AuditEntity'
               example:
               - actor: M0101
-                at: '2026-12-17T14:15:50.724095Z'
-                id: 21
+                at: '2026-12-18T16:26:50.217330Z'
+                id: 22
                 message: '다시 학습 (재색인): 조각 354개'
                 target: search
               - actor: M0101
-                at: '2026-12-17T14:15:50.545883Z'
-                id: 20
+                at: '2026-12-18T16:26:49.993301Z'
+                id: 21
                 message: '검색 설정 저장: 키워드↔의미 0.5, 추천 개수 3, 최소 적합도 0.12, 동의어 0줄, 업무용어 0개'
                 target: search
         '400':
@@ -5066,15 +5154,15 @@ paths:
                 additionalProperties: {}
               example:
                 roles:
-                - users: 14
+                - role: agent
+                  users: 14
                   name: 상담사
                   features:
                   - console
-                  role: agent
                 - … 외 3건
                 features:
-                - code: console
-                  name: 상담 화면
+                - name: 상담 화면
+                  code: console
                 - … 외 7건
         '400':
           description: 'bad_request: 입력 오류'
@@ -5108,7 +5196,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexJob'
               example:
-                job_id: idx_20261217_01
+                job_id: idx_20261218_01
                 status: done
                 total: 2
                 done: 2

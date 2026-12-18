@@ -293,7 +293,7 @@ paths:
                 confidence: 92
                 comment: ''
                 status: ok
-                elapsed_ms: 2
+                elapsed_ms: 1
                 timing:
                   llm_ms: 0
         '400':
@@ -346,9 +346,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 1
+                elapsed_ms: 0
                 timing:
-                  retrieval_ms: 1
+                  retrieval_ms: 0
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED
@@ -421,7 +421,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexAccepted'
               example:
-                job_id: idx_20261217_02
+                job_id: idx_20261218_02
                 total: 1
                 status: queued
         '422':
@@ -450,7 +450,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexJob'
               example:
-                job_id: idx_20261217_02
+                job_id: idx_20261218_02
                 status: done
                 total: 1
                 done: 1

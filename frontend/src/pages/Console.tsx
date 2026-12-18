@@ -144,12 +144,7 @@ export default function Console({ me }: { me: Me }) {
         <section className="wcol" id="wR">
           <div className="card">
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
-            {cls ? <div className="cls">
-              <div className="path">{cls.large}<em>›</em>{cls.middle}<em>›</em>{cls.small}</div>
-              <div className="cf"><span>{cls.code}</span><div className="bar6"><i style={{ width: `${cls.confidence}%` }} /></div><b>{cls.confidence}%</b></div>
-              {cls.alt && <div className="ta2">2순위 {cls.alt.large} › {cls.alt.middle} › {cls.alt.small} · {cls.alt.confidence}%</div>}
-              {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
-            </div> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
+            {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {a.ta && <dl className="taR">
               <dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{EMO[a.ta.emotion]}</span>{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
                 <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={EMO[x]} />)}</div></dd>
@@ -351,4 +346,43 @@ function SpecDialog({ onClose }: { onClose: () => void }) {
 1. WiseN STT 서버 (기본 · 자체 구축): 서버의 stt 어댑터가 WebSocket 으로 화자별 부분·확정 결과를 받아 위 형식으로 바꿉니다.
 2. Amazon Connect Contact Lens (선택): Kinesis Data Streams 세그먼트를 같은 형식으로 매핑합니다 (ParticipantRole AGENT→a, CUSTOMER→c).
 3. 서버 처리 (STT 소스와 무관): 마스킹 → 상담유형 분류 → 지식 추천·다음 할 일 → 실시간 QA 점검 → 통화 종료 시 요약·AI QA.`}</pre></Dialog>
+}
+
+/** 상담유형: AI 후보 3개(점수순)와 상담사 확정. 고르면 추천 지식·요약·CCAP 가 그 유형을 따른다. */
+function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis']>['classification'] & {}; kw: string[]; callId: string; say: (m: string) => void }) {
+  const [find, setFind] = useState(false), [q, setQ] = useState(''), [busy, setBusy] = useState(false)
+  const { data: types } = useQuery({ queryKey: ['types'], queryFn: () => api<any[]>('/consult-types'), enabled: find, staleTime: 300_000 })
+  const cands = cls.candidates?.length ? cls.candidates : [cls, ...(cls.alt ? [cls.alt] : [])]
+  const sel = cls.selected, cur = sel || cands[0]
+  const choose = async (code: string | null) => {
+    setBusy(true)
+    try { await api(`/calls/${callId}/classification`, { method: 'PUT', json: { code } }); setFind(false); setQ(''); say(code ? '상담유형을 확정했습니다. 추천 지식을 다시 찾습니다' : 'AI 자동 분류로 되돌렸습니다') } catch (e: any) { say(e.message) } finally { setBusy(false) }
+  }
+  const hits = (types || []).filter((t) => !q.trim() || `${t.code} ${t.large} ${t.middle} ${t.small}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8)
+  const path = (t: { large: string; middle: string; small: string }) => `${t.large} › ${t.middle} › ${t.small}`
+  return (
+    <div className="cls">
+      <div className="path">{cur.large}<em>›</em>{cur.middle}<em>›</em>{cur.small}</div>
+      <div className="clsH"><span className="code">{cur.code}</span>{sel ? <span className="badge g dot">상담사 확정 {sel.at?.slice(0, 5)}</span> : <span className="badge p">AI 1순위 {cands[0]?.confidence ?? 0}%</span>}
+        {sel && <button className="lnk" disabled={busy} onClick={() => choose(null)}>AI 자동으로</button>}</div>
+      <ol className="cands" aria-label="상담유형 후보">
+        {cands.slice(0, 3).map((c, i) => {
+          const on = (sel ? sel.code : cands[0].code) === c.code
+          return <li key={c.code} className={on ? 'on' : ''}>
+            <span className="rk">{i + 1}</span>
+            <span className="nm" title={path(c)}>{c.small}<small>{c.middle} · {c.code}</small></span>
+            <span className="bar6"><i style={{ width: `${c.confidence ?? 0}%` }} /></span><b>{c.confidence ?? 0}%</b>
+            {on ? <span className="ok" aria-label="선택됨">✓</span> : <button className="soft sm" disabled={busy} onClick={() => choose(c.code)}>선택</button>}
+          </li>
+        })}
+        {sel && !cands.slice(0, 3).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={path(sel)}>{sel.small}<small>{sel.middle} · {sel.code} · 상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
+      </ol>
+      <div className="clsF">{find ? <>
+        <input type="text" autoFocus placeholder="유형 이름이나 코드로 찾기 (예: 배송지연)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="상담유형 찾기" />
+        <ul className="tsel">{types ? hits.length ? hits.map((t) => <li key={t.code}><button disabled={busy} onClick={() => choose(t.code)}><b>{t.middle} › {t.small}</b><small>{t.large} · {t.code}</small></button></li>) : <li className="mute">맞는 유형이 없습니다</li> : <li className="mute">불러오는 중…</li>}</ul>
+        <button className="lnk" onClick={() => { setFind(false); setQ('') }}>닫기</button>
+      </> : <button className="lnk" onClick={() => setFind(true)}>후보에 없으면 다른 유형 직접 선택</button>}</div>
+      {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
+    </div>
+  )
 }

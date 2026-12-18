@@ -52,6 +52,12 @@ public class CallController {
     @PostMapping("/{id}/segments:import")
     public Map<String, Object> importSegments(@PathVariable String id, @RequestBody ImportInput in) { return Map.of("count", calls.importSegments(calls.get(id), in.text())); }
 
+    public record TypeInput(String code) {}
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 상담사 지정 (code=null 이면 AI 자동으로 되돌림)", description = "권한: console. 추천 지식·다음 할 일을 그 유형으로 다시 계산하고, 통화 종료 후면 요약·CCAP 의 상담유형을 바꾼다")
+    @PutMapping("/{id}/classification")
+    public Map<String, Object> classification(@PathVariable String id, @RequestBody TypeInput in) { acc.require("console"); return calls.chooseType(calls.get(id), in.code()); }
+
     @io.swagger.v3.oas.annotations.Operation(summary = "AI Summary 확정 (상담사 수정본)", description = "권한: console")
     @PutMapping("/{id}/summary")
     public Map<String, Object> summary(@PathVariable String id, @RequestBody CallService.SummaryInput in) { return calls.confirmSummary(calls.get(id), in); }

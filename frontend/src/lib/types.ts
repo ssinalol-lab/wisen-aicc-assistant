@@ -7,7 +7,7 @@ export interface Rec {
 }
 export interface Check { id: string; n: string; a: string; w: number; sc: number | null; why: string; ev: number[]; flag: boolean; crit: boolean; pend: boolean }
 export interface Analysis {
-  classification?: TypeRef & { alt?: TypeRef }
+  classification?: TypeRef & { alt?: TypeRef; candidates?: TypeRef[]; selected?: TypeRef & { by: string; at: string } }
   keywords?: string[]; recommendations?: Rec[]
   nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
   similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number

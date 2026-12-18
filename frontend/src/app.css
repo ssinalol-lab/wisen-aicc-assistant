@@ -103,3 +103,28 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mtabs button small{font-size:11px;font-weight:600;color:var(--faint);background:var(--soft);border-radius:99px;padding:1px 7px}
 .mtabs button small.w{color:#b54708;background:#fef4e6}.mtabs button small.g{color:#067647;background:#e8f8ef}
 #wC>.card.grow{min-height:240px}
+
+/* 상담유형 후보 3개 + 상담사 확정 */
+.cls .clsH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
+.cls .clsH .code{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
+.cls .lnk{background:none;border:0;padding:0;min-height:0;color:var(--acc);font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.cands{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.cands li{display:grid;grid-template-columns:18px minmax(0,1fr) 48px 36px 48px;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line2,#eef1f6);border-radius:8px;font-size:13px}
+.cands li.on{border-color:var(--acc);background:var(--soft)}
+.cands .rk{font-weight:800;color:var(--faint);text-align:center}
+.cands li.on .rk{color:var(--acc)}
+.cands .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cands .nm small{display:block;font-weight:500;color:var(--faint);font-size:11.5px}
+.cands .bar6{height:6px}
+.cands b{font-size:12.5px;text-align:right;color:var(--mute)}
+.cands li.on b{color:var(--acc)}
+.cands .ok{color:var(--acc);font-weight:800;text-align:center}
+.cands .soft.sm{min-height:28px;padding:2px 8px;font-size:12px}
+.clsF{margin-top:8px;font-size:12.5px}
+.clsF input{width:100%;margin-bottom:6px}
+.tsel{list-style:none;margin:0 0 6px;padding:0;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tsel li+li{border-top:1px solid var(--line2,#eef1f6)}
+.tsel li.mute{padding:8px 10px}
+.tsel button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 10px;cursor:pointer}
+.tsel button:hover,.tsel button:focus-visible{background:var(--soft)}
+.tsel b{display:block;font-size:13px}.tsel small{color:var(--faint);font-size:11.5px}

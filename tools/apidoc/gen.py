@@ -105,6 +105,7 @@ def collect():
     ex('POST', '/api/v1/calls/{id}:play', f'/api/v1/calls/{cid}:play', user=AG, body={'speed': 0})
     ex('POST', '/api/v1/calls/{id}:pause', f'/api/v1/calls/{cid}:pause', user=AG)
     ex('POST', '/api/v1/calls/{id}/feedback', f'/api/v1/calls/{cid}/feedback', user=AG, body={'kmsNo': 54, 'vote': 1})
+    ex('PUT', '/api/v1/calls/{id}/classification', f'/api/v1/calls/{cid}/classification', user=AG, body={'code': 'CT2000201'}, note='code 를 null 로 보내면 AI 자동 분류로 되돌림. 이후 analysis.classification.selected 에 반영되고, 통화 종료 시 요약·CCAP consultType(by=agent)이 이 유형을 따름')
     ex('POST', '/api/v1/calls/{id}:end', f'/api/v1/calls/{cid}:end', user=AG)
     import time; time.sleep(2.5)
     ex('GET', '/api/v1/calls/{id}/snapshot', f'/api/v1/calls/{cid}/snapshot', user=AG)

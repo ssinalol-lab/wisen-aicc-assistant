@@ -59,6 +59,8 @@ public class CallService {
         public final List<Map<String, Object>> segments = new ArrayList<>();
         public final List<Line> lines = new ArrayList<>();
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
+        /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
+        public volatile Map<String, Object> chosenType;
         public final List<Map<String, Object>> timings = new ArrayList<>();
     }
 
@@ -234,14 +236,18 @@ public class CallService {
         if (q.isEmpty()) { s.analysis = a; send(s, "analysis", a); return; }
         List<Hit> rs = engine.search(q, engine.qTx(s.lines));
         List<Intent> it = engine.intent(rs, s.lines);
+        List<Intent> aiIt = it; // AI 가 본 후보 (상담사 선택 전)
+        if (s.chosenType != null) { rs = preferHits(rs, (String) s.chosenType.get("code")); it = preferIntent(it, (String) s.chosenType.get("code")); }
         List<String> kw = engine.terms(String.join(" ", s.lines.stream().filter(l -> !Text.isMeta(l.t())).map(Line::t).toList()));
         double tTA = (System.nanoTime() - t0) / 1e6; t0 = System.nanoTime();
         int topk = engine.settings().topk();
-        List<Hit> top = rs.subList(0, Math.min(topk, rs.size())); double mx = top.isEmpty() ? 1 : top.get(0).s();
+        List<Hit> top = rs.subList(0, Math.min(topk, rs.size())); double mx = top.isEmpty() ? 1 : top.stream().mapToDouble(Hit::s).max().orElse(1); // 상담사가 고른 유형을 앞으로 당기면 첫 건이 최고점이 아닐 수 있다
         if (!it.isEmpty()) {
-            var i0 = it.get(0);
+            var i0 = aiIt.isEmpty() ? it.get(0) : aiIt.get(0);
             Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", i0.t().c(), "large", i0.t().l(), "middle", i0.t().m(), "small", i0.t().s(), "confidence", i0.p()));
-            if (it.size() > 1) { var i1 = it.get(1); cls.put("alt", Map.of("code", i1.t().c(), "large", i1.t().l(), "middle", i1.t().m(), "small", i1.t().s(), "confidence", i1.p())); }
+            if (aiIt.size() > 1) { var i1 = aiIt.get(1); cls.put("alt", Map.of("code", i1.t().c(), "large", i1.t().l(), "middle", i1.t().m(), "small", i1.t().s(), "confidence", i1.p())); }
+            cls.put("candidates", aiIt.stream().limit(3).map(x -> typeMap(x.t(), x.p())).toList());
+            if (s.chosenType != null) cls.put("selected", s.chosenType);
             a.put("classification", cls);
             if (!i0.t().c().equals(s.lastCode)) s.lastCode = i0.t().c();
             a.put("similar", engine.docs().stream().filter(d -> d.c().equals(i0.t().c()) && top.stream().noneMatch(r -> r.d().n() == d.n())).limit(5).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
@@ -259,6 +265,7 @@ public class CallService {
         // 원격 엔진 모드: 분류·추천·답변은 엔진 결과를 유지하고 (새 결과가 오면 덮어씀), 내장 엔진은 실시간 QA·감정·마스킹만 갱신
         if (ai.remote() && s.analysis != null && s.analysis.containsKey("engine"))
             for (String k : List.of("classification", "keywords", "recommendations", "nextAction", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
+        if (a.get("classification") instanceof Map<?, ?> c0) { @SuppressWarnings("unchecked") Map<String, Object> c = new LinkedHashMap<>((Map<String, Object>) c0); if (s.chosenType != null) c.put("selected", s.chosenType); else c.remove("selected"); a.put("classification", c); }
         s.analysis = a;
         send(s, "analysis", a);
         Line last = s.lines.get(s.lines.size() - 1);
@@ -284,13 +291,15 @@ public class CallService {
                 Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
                         "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
                 if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
+                if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 3) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
+                if (s.chosenType != null) cls.put("selected", s.chosenType);
                 a.put("classification", cls);
             }
             if (ta.keywords() != null) a.put("keywords", ta.keywords());
             eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
             timing(s, "엔진 TA #" + n, ta.elapsed_ms(), 1000);
 
-            var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
+            var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), s.chosenType != null ? (String) s.chosenType.get("code") : ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
             List<Map<String, Object>> recs = new ArrayList<>(); int i = 0;
             for (var src : rec.sources()) { Doc d = engine.doc(src.kms_no()); if (d == null) continue; recs.add(kc.hit(new Hit(d, 1 - .1 * i++, 0, 0, ""), q, 1)); s.kmsRefs.add(d.n()); }
             a = new LinkedHashMap<>(a); a.put("recommendations", recs);
@@ -337,6 +346,48 @@ public class CallService {
         return m;
     }
 
+    // ---------- 상담유형 상담사 확정 ----------
+    private static Map<String, Object> typeMap(TypeCode t, int conf) {
+        return new LinkedHashMap<>(Map.of("code", t.c(), "large", t.l(), "middle", t.m(), "small", t.s(), "confidence", conf));
+    }
+    /** 고른 유형의 지식을 앞으로. 검색 결과에 없으면 그 유형 지식을 낮은 점수로 붙인다. */
+    private List<Hit> preferHits(List<Hit> rs, String code) {
+        List<Hit> a = new ArrayList<>(), b = new ArrayList<>();
+        for (Hit h : rs) (code.equals(h.d().c()) ? a : b).add(h);
+        if (a.isEmpty()) { double lo = rs.isEmpty() ? 1 : rs.get(0).s(); for (Doc d : engine.docs()) if (code.equals(d.c()) && a.size() < 3) a.add(new Hit(d, lo, 0, 0, "")); }
+        a.addAll(b); return a;
+    }
+    private List<Intent> preferIntent(List<Intent> it, String code) {
+        TypeCode t = engine.type(code); if (t == null) return it;
+        List<Intent> out = new ArrayList<>(); int p = it.stream().filter(x -> x.t().c().equals(code)).mapToInt(Intent::p).findFirst().orElse(100);
+        out.add(new Intent(t, p)); for (Intent x : it) if (!x.t().c().equals(code)) out.add(x); return out;
+    }
+    /** 상담사가 상담유형을 고르거나(code) 자동으로 되돌린다(code=null). 추천 지식·다음 할 일을 그 유형으로 다시 계산해 보낸다. */
+    public synchronized Map<String, Object> chooseType(Session s, String code) {
+        if (code == null || code.isBlank()) { s.chosenType = null; audit.log(s.agentId, "call", "상담유형 자동으로 되돌림: " + s.id); }
+        else {
+            TypeCode t = engine.type(code); if (t == null) throw ApiException.bad("상담유형 코드가 없습니다: " + code);
+            Map<String, Object> m = typeMap(t, 100); m.remove("confidence"); m.put("by", "agent"); m.put("at", java.time.LocalTime.now(ZoneId.of("Asia/Seoul")).withNano(0).toString());
+            s.chosenType = m; audit.log(s.agentId, "call", "상담유형 상담사 지정 " + t.c() + " " + t.l() + ">" + t.m() + ">" + t.s() + ": " + s.id);
+        }
+        if (s.ended && s.summary != null) {
+            // 통화가 끝난 뒤 바꾸면 요약·CCAP 의 상담유형만 바꾼다
+            Map<String, Object> ct = s.chosenType == null ? null : new LinkedHashMap<>(s.chosenType);
+            if (ct != null) { ct.remove("at"); s.summary.put("consultType", ct); }
+            repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); });
+            send(s, "summary_draft", s.summary);
+        } else if (!s.lines.isEmpty()) {
+            analyze(s);
+            // 원격 엔진: 마지막 고객 발화 기준으로 지식 추천을 고른 유형(type_code)으로 다시 받는다 (마지막이 고객 발화면 analyze 가 이미 보냄)
+            Line last = s.lines.get(s.lines.size() - 1);
+            if (ai.remote() && !"c".equals(last.r())) {
+                int n = 0; for (int k = s.lines.size() - 1; k >= 0; k--) if ("c".equals(s.lines.get(k).r()) && !Text.isMeta(s.lines.get(k).t())) { n = k + 1; break; }
+                if (n > 0) { int at = n; long fin = System.currentTimeMillis(); s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
+            }
+        }
+        return s.chosenType == null ? Map.of("selected", "auto") : s.chosenType;
+    }
+
     // ---------- 통화 종료 (요약 + AI QA) ----------
     public synchronized void end(Session s) {
         if (s.ended) return;
@@ -345,6 +396,7 @@ public class CallService {
         s.ended = true; status(s, "통화 종료");
         long t0 = System.nanoTime();
         var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
+        if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
         Summarizer.Summary sm = null;
         if (ai.remote()) {
             try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
@@ -359,7 +411,7 @@ public class CallService {
         if (sm == null) sm = summarizer.summarize(s.lines, rs, it);
         double tS = (System.nanoTime() - t0) / 1e6;
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
-        if (sm.consultType() != null) s.summary.put("consultType", sm.consultType());
+        if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
         s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 5000));
         send(s, "summary_draft", s.summary);
 
