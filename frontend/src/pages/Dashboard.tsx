@@ -158,7 +158,7 @@ export function CoachDialog({ me, rows, sets, onClose }: { me: Me; rows: QRow[];
   const d = daysOf(rows.filter((r) => r.agentId === me.id)), day = d[d.length - 1], ak = acks[`${me.id}_${day}`]
   const ack = async () => { await api('/coachings/acks', { method: 'POST', json: { day } }); refetch() }
   return (
-    <dialog open style={{ position: 'fixed', inset: 0, margin: 'auto', zIndex: 40, maxHeight: '86vh', overflow: 'auto' }}>
+    <dialog open style={{ position: 'fixed', inset: 0, right: 'var(--wisen-dock-w, 0px)', margin: 'auto', maxWidth: 'min(900px, calc(100vw - var(--wisen-dock-w, 0px) - 32px))', zIndex: 40, maxHeight: '86vh', overflow: 'auto' }}>
       <h2>오늘의 코칭 · {me.name} ({me.team})</h2>
       <CoachView agId={me.id} agName={me.name} rows={rows} rub={rubOfTeam(sets, me.team)} stamp={stamp} />
       <div className="row">{day && (ak ? <span className="g" style={{ fontWeight: 700 }}>✓ {ak.slice(11)} 확인함</span> : <button className="pri" onClick={ack}>확인했습니다</button>)}

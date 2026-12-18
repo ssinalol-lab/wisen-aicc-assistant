@@ -313,3 +313,27 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mockF label{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px;font-weight:700;color:#344054}
 .mockF input,.mockF textarea{width:100%;box-sizing:border-box;font-size:13px}
 .edemo iframe{flex:0 0 auto;border:0;border-left:3px solid #d92d20;background:#fff;height:100%}
+.edemo2{min-height:100vh;background:#e9edf1;box-sizing:border-box}
+.edemo2 .mock{padding:12px}
+.edemoBar button.sm{min-height:28px;height:28px;padding:0 10px;font-size:12px}
+header.top .asB{position:relative;flex:0 0 auto}
+header.top .asB .area.on{border-color:#3ecf9a;color:#bff3dc}
+header.top .asM{position:absolute;right:0;top:calc(100% + 6px);width:300px;background:#fff;color:var(--ink);border:1px solid var(--line,#dde2ea);border-radius:10px;box-shadow:0 10px 28px rgba(15,25,45,.18);padding:6px;display:flex;flex-direction:column;gap:2px;z-index:60}
+header.top .asM button{all:unset;box-sizing:border-box;display:block;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+header.top .asM button:hover,header.top .asM button:focus-visible{background:#eef6f2}
+header.top .asM b{display:block;font-weight:700}
+header.top .asM small{display:block;font-size:11.5px;color:#6b7385;line-height:1.4;margin-top:2px}
+header.top .asM .x{color:#c0392b;border-top:1px solid #eef0f4;border-radius:0 0 8px 8px}
+/* AI Assist 패널이 붙으면(--wisen-dock-w) 전체 화면 덮개와 머리줄이 좁아진 폭에 맞춘다 */
+.lgBack{right:var(--wisen-dock-w,0)}
+header.top button{white-space:nowrap}
+#root{container:wroot/inline-size}
+@container wroot (max-width:1280px){#root header.top .sys,#root header.top .cobrand{display:none}#root header.top{gap:14px;padding:0 14px}#root header.top .nav button{padding:0 10px}}
+@container wroot (max-width:1060px){#root header.top .logo small,#root header.top .whoB small{display:none}}
+/* 상담유형 후보: 고른 줄을 확실히 보이게(굵은 테두리·왼쪽 띠), 바뀌면 잠깐 반짝인다. 줄 어디를 눌러도 고를 수 있다 */
+.cands li:not(.on){cursor:pointer}
+.cands li:not(.on):hover{border-color:#b9ddd0;background:#f6fbf9}
+.cands li.on{border-width:2px;padding:3px 7px;box-shadow:inset 4px 0 0 var(--acc);animation:candOn .7s ease-out}
+.cands li.on.by{background:#e3f4ec}
+.cands li.on .nm{color:var(--acc)}
+@keyframes candOn{0%{background:#c9ecdc;transform:scale(1.015)}100%{transform:none}}

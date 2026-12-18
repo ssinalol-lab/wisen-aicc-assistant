@@ -49,6 +49,12 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
       if (target !== '*' && e.origin !== target) return
       const d = e.data || {}
       if (d.type === 'wisen:call' && d.callId) follow(d.callId)
+      if (d.type === 'wisen:dock' && d.rect && window.opener) {
+        // 별도 창 자석: CCAP 창 오른쪽에 붙는다. 화면에 자리가 없으면 CCAP 창 안쪽 오른쪽에 겹쳐 붙는다
+        const r = d.rect, w = Math.max(360, Math.min(720, window.outerWidth || d.w))
+        let x = r.x + r.w; if (x + w > r.sl + r.sw) x = Math.max(r.sl, r.x + r.w - w)
+        try { window.moveTo(x, r.y); window.resizeTo(w, r.h) } catch { /* 브라우저가 막으면 그대로 둔다 */ }
+      }
       if (d.type === 'wisen:ccap-fill:ack') { if (ackT.current) clearTimeout(ackT.current); ackT.current = null; say(d.ok === false ? 'CCAP 가 반영하지 못했습니다 · 복사 아이콘을 쓰세요' : 'CCAP 입력칸에 반영했습니다') }
     }
     window.addEventListener('message', on); return () => window.removeEventListener('message', on)

@@ -9,6 +9,7 @@ import QaResults from './pages/QaResults'
 import Coaching from './pages/Coaching'
 import CoachStatus from './pages/CoachStatus'
 import { CoachButton } from './pages/Dashboard'
+import { AssistButton } from './components/AssistDock'
 import Knowledge from './pages/Knowledge'
 import Types from './pages/Types'
 import Scenarios from './pages/admin/Scenarios'
@@ -107,6 +108,7 @@ export default function App() {
         <span className="sp" />
         {me?.role === 'agent' && !isAdmin && <CoachButton me={me} />}
         <span className="sys" title={sys?.stt}>STT · {llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
+        {authed && me && <AssistButton />}
         <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
         <button className="who whoB" onClick={() => setLogin(true)} aria-label="계정 전환"><span className="av">{authed ? me?.name?.[0] || '·' : '?'}</span>{authed && me ? <span><b>{me.name}</b> · {me.roleName}<small> · {me.team}</small></span> : <b>로그인</b>}</button>
       </header>

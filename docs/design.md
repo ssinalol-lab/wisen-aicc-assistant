@@ -139,6 +139,19 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | AI Summary (2단 탭, 종료 후) | 통화 종료 시 문의·처리·결과 초안, 상담사 수정 후 확정, CCAP 저장 미리보기 | SummaryEditor · CcapDialog | summary_draft, PUT /summary, GET /ccap-preview |
 | AI QA (2단 탭, 종료 후) | 통화 중에는 루브릭 항목 이행·진행 중·미이행 점검. 종료 후에는 이 통화를 상담사 팀의 평가기준(루브릭)으로 AutoQA 채점한 결과: 총점·등급·판정·신뢰도·채점 엔진(규칙 → AutoQA(LLM) 도착 시 갱신), 적용 기준 이름·버전·합격/검수 기준, 영역별 소계, 점수 바로 아래 "감점 요약"(감점 큰 순, 한 줄 사유, AI 총평, 누르면 해당 항목으로 이동), 항목별 점수 막대·이행/부분/미이행/감지·사유. 감점 항목을 펼치면 감점 사유(AutoQA reason)·근거 발화(없으면 "해당 발화 없음")·개선 제안(평가기준 모범 문구), 만점 항목은 평가 기준 문구와 근거 발화. "감점 항목만" 필터. 상세 보기는 품질 관리 화면 | QaNow | analysis.checks, qa_result(rubric·llm 포함) |
 
+### 4.2.1 CCAP 임베드 AI Assist (/embed)
+
+CCAP 상담 앱 오른쪽에 iFrame 으로 들어가는 상담사용 축약 화면입니다. 탭은 STT 대화록 / TA·지식추천(지식 검색 포함) / 유형·요약 세 개입니다.
+
+| 항목 | 내용 |
+|---|---|
+| 주소 | `/embed?callId=…&user=…&origin=https://ccap.ezwel.com`. callId 가 없으면 시연 컨트롤을 보여 줌. `/embed/demo` 는 CCAP 모형 |
+| CCAP 반영 | 유형·요약 탭 [CCAP에 반영] → `{type:'wisen:ccap-fill', callId, consultType, inquiry, action, result}`. CCAP 가 1.5초 안에 `{type:'wisen:ccap-fill:ack', ok}` 를 돌려주지 않으면 각 항목 옆 복사 아이콘을 안내 |
+| 통화 전환 | CCAP → iFrame `{type:'wisen:call', callId}` (CTI 통화 연결 시 `WisenDock.call(id)`) |
+| 자석 도킹 | CCAP 페이지에 `/wisen-dock.js` 한 줄. 패널 폭 = 화면 폭 × 비율(기본 26%, 380~640px). 경계를 끌면 CCAP 본문과 함께 조절되고 비율을 기억(localStorage `wisen-dock-ratio`)해 모니터가 바뀌어도 같은 비율로 열림. 더블클릭은 기본값. 새 창 모드(`openWindow`)는 CCAP 창 오른쪽에 붙어 창 이동·크기 변경을 따라감(`{type:'wisen:dock', rect}` 를 받아 새 창이 스스로 moveTo·resizeTo). CCAP 창 자체 크기는 브라우저가 막아 바꾸지 않음 |
+| 통합어드민 | 머리줄 [AI Assist] 버튼: 오른쪽 패널 / 새 창(자석) / CCAP 연동 모형. 상담 지원 화면에서 진행 중인 통화를 따라감 |
+| 보안 | `/embed` 만 CSP `frame-ancestors 'self' {WISEN_EMBED_FRAME_ANCESTORS}` (기본 https://ccap.ezwel.com) |
+
 ### 4.3 품질 관리
 
 AI QA 결과는 현황 · 평가 대상 통화 · 통화 상세의 3단입니다. 평가 항목을 누르면 근거 발화가 강조되고 판정 사유와 모범 화법이 보입니다.

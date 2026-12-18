@@ -89,7 +89,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 
 | 기능 | 메서드·경로 | 백엔드가 부르는 시점 | 시간 제한 (설정 키) |
 |---|---|---|---|
-| TA | `POST /ta/analyze` | 고객 발화가 확정될 때마다 (`with_candidates=true`) | 1.5초 (`ta-ms`) |
+| TA | `POST /ta/analyze` | 고객 발화가 확정될 때마다 (`with_candidates=true`, 후보는 confidence 내림차순 최소 2개. 1개만 오면 앱이 2순위를 내장 검색 분류로 채워 "보조"로 표시) | 1.5초 (`ta-ms`) |
 | 지식 추천 (출처·절차) | `POST /assist/recommend` | TA 직후, `type_code` = TA 소분류 | 1.5초 (`recommend-ms`) |
 | 추천 답변 | `POST /assist/answer` | 추천 직후, `kms_nos` = 추천 출처 (최대 5) | 3초 (`answer-ms`) |
 | AI Summary | `POST /summary/consult` | 통화 종료 1회, `kms_refs` = 상담 중 추천된 번호 (최대 10). 응답 `follow_ups`(선택, 약속·후속 조치 문장 배열)를 주면 AI Summary 탭 "약속·후속 조치"에 먼저 표시 | 5초 (`summary-ms`) |

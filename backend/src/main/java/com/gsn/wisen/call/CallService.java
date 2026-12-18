@@ -297,6 +297,12 @@ public class CallService {
                         "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
                 if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
                 if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 2) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
+                // 엔진이 후보를 1개만 주면 2순위는 내장 검색 분류에서 채우고 aux 로 표시한다
+                List<Map<String, Object>> cs2 = new ArrayList<>(cls.get("candidates") instanceof List<?> l0 ? (List<Map<String, Object>>) l0 : List.of());
+                if (cs2.isEmpty()) { var t0 = engine.type(ta.category().code()); if (t0 != null) cs2.add(typeMap(t0, ((Number) cls.get("confidence")).intValue())); }
+                if (cs2.size() < 2 && a.get("classification") instanceof Map<?, ?> old && old.get("candidates") instanceof List<?> oc)
+                    for (Object x : oc) if (x instanceof Map<?, ?> m && cs2.size() < 2 && cs2.stream().noneMatch(y -> y.get("code").equals(m.get("code")))) { Map<String, Object> mm = new LinkedHashMap<>((Map<String, Object>) m); mm.put("aux", true); cs2.add(mm); }
+                cls.put("candidates", cs2);
                 if (s.chosenType != null) cls.put("selected", s.chosenType);
                 a.put("classification", cls);
             }
@@ -381,6 +387,14 @@ public class CallService {
             if (ct != null) { ct.remove("at"); s.summary.put("consultType", ct); }
             repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); });
             send(s, "summary_draft", s.summary);
+        }
+        if (s.ended) {
+            // 분류 카드(TA 분석)도 고른 유형으로 바꿔 보낸다. 통화가 끝나 재분석은 하지 않는다
+            if (s.analysis != null && s.analysis.get("classification") instanceof Map<?, ?> c0) {
+                @SuppressWarnings("unchecked") Map<String, Object> c = new LinkedHashMap<>((Map<String, Object>) c0);
+                if (s.chosenType != null) c.put("selected", s.chosenType); else c.remove("selected");
+                Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("classification", c); s.analysis = a; send(s, "analysis", a);
+            }
         } else if (!s.lines.isEmpty()) {
             analyze(s);
             // 원격 엔진: 마지막 고객 발화 기준으로 지식 추천을 고른 유형(type_code)으로 다시 받는다 (마지막이 고객 발화면 analyze 가 이미 보냄)

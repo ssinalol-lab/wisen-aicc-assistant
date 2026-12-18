@@ -516,14 +516,14 @@ export function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['an
       <ol className="cands" aria-label="상담유형 후보">
         {cands.slice(0, 2).map((c, i) => {
           const on = (sel ? sel.code : cands[0].code) === c.code
-          return <li key={c.code} className={on ? 'on' : ''}>
+          return <li key={c.code + (on ? ':on' : '')} className={on ? 'on' + (sel ? ' by' : '') : ''} onClick={on || busy ? undefined : () => choose(c.code)} title={on ? undefined : '눌러서 이 유형으로 확정'}>
             <span className="rk">{i + 1}</span>
-            <span className="nm" title={`${path(c)} · ${c.code}`}>{c.small}<small>{c.middle}</small></span>
+            <span className="nm" title={`${path(c)} · ${c.code}`}>{c.small}<small>{(c as any).aux ? '보조 · ' : ''}{c.middle}</small></span>
             <span className="bar6"><i style={{ width: `${c.confidence ?? 0}%` }} /></span><b>{c.confidence ?? 0}%</b>
-            {on ? <span className="ok" aria-label="선택됨">✓</span> : <button className="soft sm" disabled={busy} onClick={() => choose(c.code)}>선택</button>}
+            {on ? <span className="ok" aria-label="선택됨">✓</span> : <button className="soft sm" disabled={busy} onClick={(e) => { e.stopPropagation(); choose(c.code) }}>선택</button>}
           </li>
         })}
-        {sel && !cands.slice(0, 2).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={`${path(sel)} · ${sel.code}`}>{sel.small}<small>상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
+        {sel && !cands.slice(0, 2).some((c) => c.code === sel.code) && <li key={'sel:' + sel.code} className="on by"><span className="rk">✎</span><span className="nm" title={`${path(sel)} · ${sel.code}`}>{sel.small}<small>상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
       </ol>
       {find && <div className="clsF">
         <input type="text" autoFocus placeholder="유형 이름이나 코드로 찾기 (예: 배송지연)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="상담유형 찾기" />
