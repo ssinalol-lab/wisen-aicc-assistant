@@ -21,7 +21,7 @@ import { ClsBox, CopyBtn, EMO, KmsSearch, RecList, SummaryEditor, TranscriptView
  */
 export default function Embed() {
   const qs = new URLSearchParams(window.location.search)
-  const target = qs.get('origin') || '*'
+  const o0 = qs.get('origin'), target = !o0 || o0 === 'null' || o0.startsWith('file:') ? '*' : o0 // file:// 로 열면 origin 이 'null'
   const [ready, setReady] = useState(false)
   useEffect(() => { const u = qs.get('user'); if (u) localStorage.setItem(userKey, u); else if (!currentUserId()) localStorage.setItem(userKey, 'A1021'); setReady(true) }, []) // eslint-disable-line
   if (!ready) return null

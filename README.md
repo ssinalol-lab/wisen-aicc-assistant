@@ -60,6 +60,19 @@ http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니�
 
 설계서는 [docs/design.md](docs/design.md), 엔드포인트별 요청·응답 예시는 [docs/api-reference.md](docs/api-reference.md)(생성기 `tools/apidoc/gen.py`), 엔진 연동 규격은 [docs/engine-integration.md](docs/engine-integration.md)에 있고, 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 API를 바로 호출해 볼 수 있습니다 (정의 ①·② = 설명·예시가 있는 명세서, ③·④ = 실행 중인 코드 기준). CCAP 연동 화면은 http://localhost:8080/embed/demo, CCAP 에 넣을 도킹 스크립트는 `/wisen-dock.js` 입니다 (설계서 4.2.1).
 
+
+### 서버 없이 여는 단독 HTML 데모
+
+팀 공유·발표용으로 파일 하나만 열면 되는 데모를 만들 수 있습니다. 시연 서버에서 화면이 읽는 응답과 시나리오별 통화 이벤트를 녹화해 파일 안에 넣고, 브라우저 안의 가짜 서버가 그 녹화를 돌려줍니다. 저장·확정은 그 브라우저 안에서만 반영되고, 녹취 파일 STT 송출은 빠집니다.
+
+```bash
+(cd backend && rm -rf data && mvn spring-boot:run)   # 시연 데이터를 새로 띄운 서버
+python3 tools/offline/record-gets.py > /tmp/gets.json
+node tools/offline/record-calls.mjs > /tmp/calls.json
+(cd frontend && npx vite build --mode offline)
+python3 tools/offline/build.py /tmp/gets.json /tmp/calls.json wisen-demo.html
+```
+
 ## 데모 흐름
 
 1. 오른쪽 위에서 계정을 고릅니다 (상담사 김하늘, 매니저, QA 담당 등).

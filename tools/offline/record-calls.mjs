@@ -1,0 +1,29 @@
+// 단독 HTML 데모용: 시나리오 × 응대 품질마다 통화를 4배속으로 재생해 STOMP 이벤트를 시각과 함께 녹화한다.
+// node tools/offline/record-calls.mjs [base] > calls.json
+import { Client } from '../../frontend/node_modules/@stomp/stompjs/esm6/index.js'
+const base = process.argv[2] || 'http://localhost:8080', H = { 'Content-Type': 'application/json', 'X-User-Id': 'A1021' }
+const req = (m, p, b) => fetch(base + '/api/v1' + p, { method: m, headers: H, body: b === undefined ? undefined : JSON.stringify(b) }).then((r) => r.json())
+const VR = ['', 'noVerify', 'noGreet,noClose', 'noEmpathy', 'ban', 'pii', 'dropCond,vague', 'noGreet,noVerify,noEmpathy,ban,pii,dropCond,noClose']
+const SPEED = 4
+const scenarios = await req('GET', '/scenarios')
+const c = new Client({ brokerURL: base.replace('http', 'ws') + '/ws', reconnectDelay: 0 })
+await new Promise((ok) => { c.onConnect = ok; c.activate() })
+async function one(sc, vr) {
+  const snap0 = await req('POST', '/calls', { scenarioId: sc, variants: vr ? vr.split(',') : [] }), id = snap0.callId, ev = []
+  let t0 = 0, done = false
+  const sub = c.subscribe('/topic/call/' + id, (m) => { const e = JSON.parse(m.body); ev.push([Date.now() - t0, e]); if (e.type === 'qa_result') done = true })
+  await new Promise((r) => setTimeout(r, 300)); t0 = Date.now()
+  await req('POST', `/calls/${id}:play`, { speed: SPEED })
+  for (let i = 0; i < 400 && !done; i++) await new Promise((r) => setTimeout(r, 250))
+  await new Promise((r) => setTimeout(r, 800)); sub.unsubscribe()
+  const ccap = await req('GET', `/calls/${id}/ccap-preview`)
+  return { scenarioId: sc, variant: vr, speed: SPEED, snap0, events: ev, ccap }
+}
+const out = []
+const jobs = scenarios.flatMap((s) => VR.map((v) => [s.id, v]))
+for (let i = 0; i < jobs.length; i += 13) {
+  const r = await Promise.all(jobs.slice(i, i + 13).map(([s, v]) => one(s, v)))
+  out.push(...r); console.error('recorded', out.length, '/', jobs.length)
+}
+c.deactivate()
+process.stdout.write(JSON.stringify(out))

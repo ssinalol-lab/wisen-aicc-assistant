@@ -29,6 +29,7 @@
   function ratio() { var r = parseFloat(localStorage.getItem(KEY) || ''); return r > 0.1 && r < 0.7 ? r : o.ratio }
   function width() { return Math.round(clamp(window.innerWidth * ratio())) }
   function origin() { try { return new URL(o.src, location.href).origin } catch (e) { return '*' } }
+  function tgt() { var x = origin(); return x === 'null' || x.indexOf('file:') === 0 ? '*' : x } // file:// 로 연 단독 HTML 데모
   function url() { var u = new URL(o.src, location.href); u.searchParams.set('origin', location.origin); if (o.user) u.searchParams.set('user', o.user); if (o.callId) u.searchParams.set('callId', o.callId); return u.toString() }
 
   function layout() {
@@ -71,13 +72,13 @@
   }
 
   function onMessage(e) {
-    if (o.src && origin() !== '*' && e.origin !== origin()) return
+    if (o.src && tgt() !== '*' && e.origin !== origin()) return
     var d = e.data || {}
     if (d.type !== 'wisen:ccap-fill') return
     var res = null
     try { res = o.onFill ? o.onFill(d) : null } catch (er) { res = false }
     if (res === null || res === undefined) return // 반영하지 않음: AI Assist 가 복사 버튼을 안내한다
-    var to = e.source; if (to) to.postMessage({ type: 'wisen:ccap-fill:ack', ok: !!res }, e.origin)
+    var to = e.source; if (to) to.postMessage({ type: 'wisen:ccap-fill:ack', ok: !!res }, e.origin === 'null' ? '*' : e.origin)
   }
 
   // 별도 창 자석: CCAP 창 위치·크기를 새 창에 알려 주면 새 창이 스스로 옮긴다(교차 출처라 CCAP 가 직접 옮길 수 없다)
@@ -85,7 +86,7 @@
     if (!pop || pop.closed) { WisenDock.closeWindow(); return }
     var r = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight, sl: screen.availLeft || 0, sw: screen.availWidth, st: screen.availTop || 0, sh: screen.availHeight }
     var k = JSON.stringify(r); if (k === last) return; last = k
-    pop.postMessage({ type: 'wisen:dock', rect: r, w: width() }, origin())
+    pop.postMessage({ type: 'wisen:dock', rect: r, w: width() }, tgt())
   }
 
   window.WisenDock = {
@@ -99,8 +100,8 @@
     call: function (callId) {
       o.callId = callId
       var m = { type: 'wisen:call', callId: callId }
-      if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, origin())
-      if (pop && !pop.closed) pop.postMessage(m, origin())
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage(m, tgt())
+      if (pop && !pop.closed) pop.postMessage(m, tgt())
     },
     /** 별도 창으로 띄워 CCAP 창 오른쪽에 붙인다. iframe 패널은 닫는다 */
     openWindow: function () {

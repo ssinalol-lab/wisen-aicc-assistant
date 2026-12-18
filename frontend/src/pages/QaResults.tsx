@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import { StatusBadge } from '../components/Badges'
@@ -170,6 +170,6 @@ function Detail({ id, me, sets }: { id: string; me: Me; sets: any }) {
       <p className="note">QA 담당자가 검수한 뒤 점수를 조정하거나 유지합니다.</p>
     </> : null}
     {msg && <p className="note">{msg}</p>}
-    {me.features.includes('coach') && !mine && <p className="note"><a href={`/admin/coaching?agentId=${d.agentId}&callId=${id}`}>이 통화로 코칭 과제 등록 ›</a></p>}
+    {me.features.includes('coach') && !mine && <p className="note"><Link to={`/admin/coaching?agentId=${d.agentId}&callId=${id}`}>이 통화로 코칭 과제 등록 ›</Link></p>}
   </>
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { addDockScript, embedSrc } from '../offline/env'
 
 declare global { interface Window { WisenDock?: { init: (o: any) => any; openWindow: () => boolean; closeWindow: () => void; width: () => number } } }
 
@@ -14,17 +15,15 @@ export default function EmbedDemo() {
   const recvRef = useRef(recv); recvRef.current = recv
   const mockRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const s = document.createElement('script'); s.src = '/wisen-dock.js'
-    s.onload = () => window.WisenDock?.init({
-      src: '/embed', target: mockRef.current,
+    addDockScript(() => window.WisenDock?.init({
+      src: embedSrc(), target: mockRef.current,
       onFill: (d: any) => {
         if (!recvRef.current) return null
         const t = d.consultType
         setF({ type: t ? `${t.code} ${t.large} > ${t.middle} > ${t.small}` : '', inquiry: d.inquiry || '', action: [d.action, d.result].filter(Boolean).join('\n') })
         setHl(true); setTimeout(() => setHl(false), 1200); return true
       },
-    })
-    document.body.appendChild(s)
+    }))
     const t = setInterval(() => setW(window.WisenDock?.width() || 0), 400)
     return () => clearInterval(t)
   }, [])

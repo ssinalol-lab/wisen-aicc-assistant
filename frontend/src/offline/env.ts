@@ -1,0 +1,15 @@
+// 단독 HTML 데모 빌드(VITE_OFFLINE=1)인지와, 그때 쓰는 경로 도우미
+import dockSrc from '../../public/wisen-dock.js?raw'
+export const OFFLINE = import.meta.env.VITE_OFFLINE === '1'
+const base = () => location.href.split('#')[0]
+/** AI Assist iFrame 주소: 서버면 /embed, 단독 HTML 이면 같은 파일의 #/embed */
+export const embedSrc = () => (OFFLINE ? base() + '#/embed' : '/embed')
+export const embedDemoUrl = () => (OFFLINE ? base() + '#/embed/demo' : '/embed/demo')
+/** 도킹 스크립트(wisen-dock.js)를 붙인다. 단독 HTML 이면 파일 안에 든 내용을 그대로 실행 */
+export function addDockScript(onload: () => void, onerror?: () => void) {
+  const s = document.createElement('script')
+  if (OFFLINE) { s.textContent = dockSrc; document.head.appendChild(s); setTimeout(onload, 0); return }
+  s.src = '/wisen-dock.js'; s.onload = onload; if (onerror) s.onerror = onerror; document.head.appendChild(s)
+}
+/** 화면 경로: 서버면 pathname, 단독 HTML 이면 #/... */
+export const routePath = () => (OFFLINE ? (location.hash.replace(/^#/, '').split('?')[0] || '/') : location.pathname)
