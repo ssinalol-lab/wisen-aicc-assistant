@@ -118,7 +118,7 @@ export default function Console({ me }: { me: Me }) {
         {/* 2단: 통화 중 Agent Assist, 통화 종료 후 AI Summary · AI QA 탭 활성 */}
         <section className="wcol" id="wC">
           <div className="mtabs" role="tablist" aria-label="상담 지원 단계">
-            <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist · 추천 지식{recs.length > 0 && <b>{recs.length}</b>}</button>
+            <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist<span className="tl"> · 추천 지식</span>{recs.length > 0 && <b>{recs.length}</b>}</button>
             <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
             <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>
           </div>
