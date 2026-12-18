@@ -102,7 +102,7 @@ export default function Console({ me }: { me: Me }) {
           <details className="card inpd"><summary>발화 직접 입력 · 전사 붙여넣기</summary><InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} /></details>
         </section>
 
-        <Splitter target={conRef} cssVar="--wL" side="l" def={420} min={300} max={640} storageKey="wisen-cols-tx1" label="STT 대화록 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wL" side="l" def={Math.round(Math.min(600, Math.max(400, window.innerWidth * 0.3)))} min={300} max={760} storageKey="wisen-cols-tx3" label="STT 대화록 열 너비 조절" />
 
         {/* 2단: 통화 중 Agent Assist, 통화 종료 후 AI Summary · AI QA 탭 활성 */}
         <section className="wcol" id="wC">
@@ -138,7 +138,7 @@ export default function Console({ me }: { me: Me }) {
           </div>}
         </section>
 
-        <Splitter target={conRef} cssVar="--wR" side="r" def={400} min={300} max={640} storageKey="wisen-cols-ta3" label="TA 분석 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wR" side="r" def={Math.round(Math.min(440, Math.max(320, window.innerWidth * 0.23)))} min={280} max={640} storageKey="wisen-cols-ta4" label="TA 분석 열 너비 조절" />
 
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR">
