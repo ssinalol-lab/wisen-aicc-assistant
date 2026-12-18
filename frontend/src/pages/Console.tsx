@@ -40,7 +40,11 @@ export default function Console({ me }: { me: Me }) {
 
   // 통화가 끝나면 AI Summary 탭을 열고, 새 통화를 시작하면 Agent Assist 로 돌아간다
   const ended = !!snap?.ended, cid = snap?.callId
-  useEffect(() => { setMain(ended ? 'sum' : 'assist') }, [ended, cid])
+  // 통화가 끝나도 탭을 강제로 바꾸지 않는다. 요약·채점 결과가 실제로 나오면 그 탭이 열리고 '완료' 표시가 붙는다.
+  const [seen, setSeen] = useState<{ sum: boolean; qa: boolean }>({ sum: false, qa: false }), [qaWaitOver, setQaWaitOver] = useState(false)
+  useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false) }, [cid])
+  const qaPending = !!snap?.qa && snap.qa.engine !== "llm" && !!snap.qa.llm
+  useEffect(() => { if (!qaPending) return; const t = setTimeout(() => setQaWaitOver(true), 40000); return () => clearTimeout(t) }, [qaPending, cid]) // AutoQA 가 응답하지 않으면 규칙 채점 결과로 연다
 
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []
@@ -56,6 +60,8 @@ export default function Console({ me }: { me: Me }) {
 
   const live = snap.status === '통화 중'
   const after = snap.ended || !!snap.summary
+  const sumReady = !!snap.summary, qaReady = !!snap.qa && (!qaPending || qaWaitOver)
+  const open = (k: 'sum' | 'qa') => { setMain(k); setSeen((x) => ({ ...x, [k]: true })) }
   const shown = snap.ended ? clock : snap.startedAt ? clock : 0
   const steps = a.nextAction?.steps || []
 
@@ -102,14 +108,14 @@ export default function Console({ me }: { me: Me }) {
           <details className="card inpd"><summary>발화 직접 입력 · 전사 붙여넣기</summary><InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} /></details>
         </section>
 
-        <Splitter target={conRef} cssVar="--wL" side="l" def={Math.round(Math.min(600, Math.max(400, window.innerWidth * 0.3)))} min={300} max={760} storageKey="wisen-cols-tx3" label="STT 대화록 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wL" side="l" def={Math.round(Math.min(600, Math.max(400, window.innerWidth * 0.3)))} min={300} max={760} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
 
         {/* 2단: 통화 중 Agent Assist, 통화 종료 후 AI Summary · AI QA 탭 활성 */}
         <section className="wcol" id="wC">
           <div className="mtabs" role="tablist" aria-label="상담 지원 단계">
             <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist · 추천 지식{recs.length > 0 && <b>{recs.length}</b>}</button>
-            <button role="tab" aria-selected={main === 'sum'} disabled={!after} onClick={() => setMain('sum')} title={after ? '' : '통화가 끝나면 열립니다'}>AI Summary{!after ? <small>통화 종료 후</small> : snap.summary && !snap.summary.confirmed ? <small className="w">초안</small> : snap.summary ? <small className="g">확정</small> : null}</button>
-            <button role="tab" aria-selected={main === 'qa'} disabled={!after} onClick={() => setMain('qa')} title={after ? '' : '통화가 끝나면 열립니다'}>AI QA{!after ? <small>통화 종료 후</small> : snap.qa ? <small className="g">{(snap.qa as any).total ?? ''}점</small> : <small>채점 중</small>}</button>
+            <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
+            <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>
           </div>
           {main === 'assist' && <>
             <div className="card grow">
@@ -138,7 +144,7 @@ export default function Console({ me }: { me: Me }) {
           </div>}
         </section>
 
-        <Splitter target={conRef} cssVar="--wR" side="r" def={Math.round(Math.min(440, Math.max(320, window.innerWidth * 0.23)))} min={280} max={640} storageKey="wisen-cols-ta4" label="TA 분석 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wR" side="r" def={Math.round(Math.min(440, Math.max(320, window.innerWidth * 0.23)))} min={280} max={640} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />
 
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR">

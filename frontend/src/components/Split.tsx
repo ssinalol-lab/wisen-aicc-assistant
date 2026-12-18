@@ -11,13 +11,18 @@ export function Splitter({ target, cssVar, side, def, min, max, storageKey, meas
   storageKey: string; measure?: RefObject<HTMLElement | null>; label: string
 }) {
   const w = useRef<number | null>(def)
-  const apply = () => {
+  // 상담사가 직접 조절한 폭만 저장한다. 저장값이 없으면 화면 크기에 맞춘 기본값(def)을 쓴다.
+  const apply = (save = true) => {
     target.current?.style.setProperty(cssVar, w.current == null ? '1fr' : w.current + 'px')
-    try { localStorage.setItem(storageKey, JSON.stringify(w.current)) } catch { /* 저장 공간 없음 */ }
+    if (save) try { localStorage.setItem(storageKey, JSON.stringify({ w: w.current, at: Date.now() })) } catch { /* 저장 공간 없음 */ }
   }
   useEffect(() => {
-    try { const v = JSON.parse(localStorage.getItem(storageKey) || 'null'); if (typeof v === 'number') w.current = v } catch { /* 무시 */ }
-    apply()
+    try {
+      const v = JSON.parse(localStorage.getItem(storageKey) || 'null')
+      const n = typeof v === 'number' ? v : v && typeof v.w === 'number' ? v.w : null
+      if (n != null) w.current = clamp(n)
+    } catch { /* 무시 */ }
+    apply(false)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const cur = () => w.current ?? Math.round(measure?.current?.getBoundingClientRect().width || def || 400)
   const clamp = (v: number) => Math.min(max, Math.max(min, v))
@@ -34,7 +39,7 @@ export function Splitter({ target, cssVar, side, def, min, max, storageKey, meas
     e.preventDefault(); w.current = clamp(cur() + (side === 'l' ? d : -d)); apply()
   }
   return <div className="split" role="separator" aria-orientation="vertical" aria-label={label} tabIndex={0}
-    title="드래그해서 너비 조절 · 더블클릭 시 기본값" onPointerDown={down} onDoubleClick={() => { w.current = def; apply() }} onKeyDown={key} />
+    title="드래그해서 너비 조절 · 더블클릭 시 기본값" onPointerDown={down} onDoubleClick={() => { w.current = def; apply(false); try { localStorage.removeItem(storageKey) } catch { /* 무시 */ } }} onKeyDown={key} />
 }
 
 /** 두 열 화면: 왼쪽 열 폭을 경계로 조절한다. */

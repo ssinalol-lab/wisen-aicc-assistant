@@ -172,3 +172,10 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .aqaI .det p{margin:0 0 6px}.aqaI .det p b{color:var(--acc);margin-right:6px}
 .evs{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .evs li{display:flex;gap:6px;line-height:1.5}.evs .no{color:var(--acc);font-weight:700;flex:0 0 auto}.evs .who{flex:0 0 auto;color:var(--faint)}
+/* 요약·채점 진행/완료 표시 */
+.mtabs button small.ing{color:#b54708;background:#fef4e6}
+.mtabs button small.ing::before{content:"";display:inline-block;width:8px;height:8px;margin-right:4px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;vertical-align:-1px;animation:spin .8s linear infinite}
+.mtabs button small.nw{color:#fff;background:var(--acc)}
+.mtabs button.fresh{color:var(--acc);animation:fresh 1.6s ease-in-out 3}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fresh{50%{background:#e9f6f2}}
