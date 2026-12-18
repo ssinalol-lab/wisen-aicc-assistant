@@ -194,3 +194,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .aqaI .det .why2 b{color:#b54708}.aqaI .det .tip b{color:#067647}.aqaI .det .tip{margin:8px 0 0;padding-top:6px;border-top:1px dashed var(--line)}
 .aqaI .det .lb{margin-bottom:2px}.aqaI .det .lb b{color:var(--mute)}
 .aqaI .det .ln0{margin:0 0 0 66px}.aqaI .det .evs{margin-left:66px}
+/* 3열 KMS 검색: 입력창·목록이 카드 폭에 맞게 */
+#wR>.card.grow>.scroll{padding-right:2px;overflow-x:hidden}
+#wR>.card.grow input[type=text]{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+#wR .kr{min-width:0}#wR .kr li{overflow-wrap:anywhere}
