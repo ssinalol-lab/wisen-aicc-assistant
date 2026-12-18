@@ -15,6 +15,7 @@
 | AI QA 입력 검사 | 발화 → 길이 → 항목 → KMS, rubric.items 없음은 400 | 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). id·배점·scope 형식 검사, 500 INTERNAL_ERROR 본문 |
 | AI QA 결과 처리 | score null 을 0점으로 처리, 근거 번호 정렬·개수 제한 없음 | null(status=partial) 항목은 규칙 채점 점수 유지. 근거 발화는 범위 안·중복 제거·오름차순·최대 8개, 사유·총평 200자, 0.5점 단위. rule_scores 는 보낸 항목만 |
 | /health | status·llm·index·kms_count | model 추가 |
+| 상담 지원 배치 | STT 한 줄 바 + 펼침 대화록, 3단 = TA 분석 / Agent Assist / AI Summary·AI QA | 3단 = 1) STT 대화록(항상 보임) 2) 탭 Agent Assist · AI Summary · AI QA (요약·QA 탭은 통화 종료 후 활성, 종료 시 AI Summary 로 자동 전환) 3) TA 분석 · 상담유형 분류 + KMS 검색/응답시간/처리 이력 |
 | 화면 브랜드 | 파랑·보라 계열 | 현대이지웰 사이트 브랜드 컬러(청록 그린 #0A9882 계열, 주색 #08806D, 보조 #0196FF). 헤더 WiseN 옆에 현대이지웰 로고를 은은하게 공동 표기 |
 
 ### 0.2 전환 전 목표 설계 대비
@@ -117,20 +118,20 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 
 ### 4.2 상담 지원
 
-화면은 위에서 아래로 실시간 통화 바, STT 한 줄 바(녹취 컨트롤 포함), 펼침 대화록(선택), 3단 열입니다. 3단 열은 대화록을 접으면 1440·1920px 모두 위에서 약 190px 부터 시작합니다. 왼쪽은 TA 분석·상담유형 분류와 KMS 검색/응답시간/처리 이력 탭, 가운데는 Agent Assist·추천 지식과 다음 할 일·처리 절차, 오른쪽은 AI Summary 와 AI QA 입니다. 열 경계는 끌어서 폭을 바꾸고 더블클릭하면 기본값으로 돌아갑니다. 처음 열면 가운데와 오른쪽 열이 같은 폭이고, AI Summary 와 AI QA 사이 경계는 위아래로 끌어 높이를 바꿉니다.
+화면은 위에서 아래로 실시간 통화 바, 녹취·STT 입력 바, 3단 열입니다. BMT 에서 STT 인식률을 바로 확인하고 통화 중 실시간 결과를 순서대로 보도록, 1단은 STT 대화록(항상 보임, 아래에 발화 직접 입력·전사 붙여넣기 접힘), 2단은 탭 [Agent Assist · 추천 지식 | AI Summary | AI QA], 3단은 TA 분석 · 상담유형 분류와 KMS 검색/응답시간/처리 이력 탭입니다. AI Summary 와 AI QA 탭은 통화가 끝나야 열리고(그 전에는 "통화 종료 후" 표시로 비활성), 통화가 끝나면 AI Summary 탭으로 자동 전환, 새 통화를 시작하면 Agent Assist 로 돌아갑니다. 열 경계는 끌어서 폭을 바꾸고 더블클릭하면 기본값(1단 420px, 3단 400px)으로 돌아갑니다.
 
 | 기능 | 동작 | 화면 | API · 이벤트 |
 |---|---|---|---|
 | 실시간 통화 바 | 시나리오 선택, 재생·일시정지·한 줄·통화 종료·초기화, 속도 1x/2x/4x/즉시, 파형, Call ID·인입·고객·마스킹 건수 | Console.tsx | POST /calls, :play·:pause·:step·:end |
-| STT 한 줄 바 | 인식 중 자막(배지 "인식 중")이 있으면 먼저, 없으면 최근 확정 발화를 화자·시각과 한 줄로. [STT 전사 열기 N줄]로 대화록·발화 입력·전사 붙여넣기·연동 규격. 대화록은 화자별 인식 중 말풍선을 따로 두고, 높이를 끌어서 조절(기본 150px, 최대 화면 60%) | wtick · wtxD · HSplitter(wisen-txH) | segment·partial(화자별), POST /utterance, /segments:import |
-| 녹취 컨트롤 (STT 한 줄 바 안) | 마이크 버튼(파일 열기)·화면 어디로든 끌어다 놓기·URL. 미니 파형(스테레오는 위아래 대칭, 상담사 채널은 회색), 재생 위치, 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 배지: 송출 n/m초 → 확정 N건, 정지하면 "정지 n초 · 확정 N건"과 멈춘 지점의 파형. 재시작은 처음부터 새 통화 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
+| STT 대화록 (1단) | 고객·상담사 화자별 말풍선, 업무용어 밑줄, 개인정보 가림. 인식 중(partial)은 화자별 점선 말풍선으로 따로 두고 확정되면 바뀜. 아래 접힘 영역에 발화 직접 입력·전사 붙여넣기·연동 규격 | TranscriptView · InputCard | segment·partial(화자별), POST /utterance, /segments:import |
+| 녹취 컨트롤 (녹취·STT 입력 바) | 마이크 버튼(파일 열기)·화면 어디로든 끌어다 놓기·URL. 미니 파형(스테레오는 위아래 대칭, 상담사 채널은 회색), 재생 위치, 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 배지: 송출 n/m초 → 확정 N건, 정지하면 "정지 n초 · 확정 N건"과 멈춘 지점의 파형. 재시작은 처음부터 새 통화 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
 | 상담유형 분류 | 대·중·소분류 경로, 유형 코드, 신뢰도, 2순위, 키워드 | 왼쪽 TA 카드 | analysis.classification·keywords |
 | 감정·의도 | 고객 감정(불만·긍정·중립), 발화별 감정 흐름, 불만 N회 → 해소, 문의 의도 최대 3개 | 왼쪽 TA 카드 | analysis.ta |
 | KMS 검색 · 응답시간 · 처리 이력 | 직접 검색(원격 엔진이면 엔진 /kms/search), 발화별 처리시간 막대와 목표선(STT 1.5초, 추천 3초, 요약 5초), 조작 기록 | 왼쪽 아래 탭 | GET /kms/search, snapshot.timings |
 | 추천 지식 | 근거 문단 강조, 적합도, 중복·상충, 원문, 적합/부적합, 상담에 활용, 같은 유형 다른 지식. AI 엔진 연결 시 출처·추천 답변·엔진 상태 배지 | RecCard | analysis.recommendations·engine, POST /feedback |
 | 다음 할 일 | 지금 안내 문장(엔진이면 "추천 답변")과 단계별 처리 절차, 근거 KMS | 가운데 아래 | analysis.nextAction |
-| AI Summary | 통화 종료 시 문의·처리·결과 초안, 상담사 수정 후 확정, CCAP 저장 미리보기. 높이 조절 | SummaryEditor · CcapDialog | summary_draft, PUT /summary, GET /ccap-preview |
-| AI QA · 필수 점검 | 통화 중 루브릭 항목 이행·진행 중·미이행 표시, 종료 후 점수·등급·판정, AI 채점이 오면 갱신 | QaNow | analysis.checks, qa_result |
+| AI Summary (2단 탭, 종료 후) | 통화 종료 시 문의·처리·결과 초안, 상담사 수정 후 확정, CCAP 저장 미리보기 | SummaryEditor · CcapDialog | summary_draft, PUT /summary, GET /ccap-preview |
+| AI QA (2단 탭, 종료 후) | 통화 중 루브릭 항목 이행·진행 중·미이행 표시, 종료 후 점수·등급·판정, AI 채점이 오면 갱신 | QaNow | analysis.checks, qa_result |
 
 ### 4.3 품질 관리
 

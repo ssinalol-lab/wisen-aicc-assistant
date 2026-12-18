@@ -50,11 +50,7 @@ header.top .whoB small{opacity:.7}
 .wbar{gap:14px}
 @media(max-width:1800px){.wbar .info>div:nth-child(n+3){display:none}.wbar .scn select{max-width:180px}}
 /* 상담지원 오른쪽 열: AI Summary 높이 조절 (기본 열 높이의 64%, 경계 드래그·더블클릭 초기화) */
-#wR{gap:0}
-#wR>.sumc{flex:0 0 var(--sumH,64%);min-height:160px;display:flex;flex-direction:column}
-#wR>.sumc>.scroll{flex:1;min-height:0;overflow:auto}
-#wR>.qac{min-height:100px}
-#wR .sum textarea{field-sizing:content;min-height:64px;resize:vertical}
+#wC .sum textarea{field-sizing:content;min-height:64px;resize:vertical}
 .sumx{margin-left:6px;font-size:12px}
 .hsplit{flex:0 0 12px;cursor:row-resize;touch-action:none;position:relative;display:flex;align-items:center;justify-content:center}
 .hsplit::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:transparent;transition:background .12s}
@@ -89,3 +85,21 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .wtick .rec .pop input{width:300px;font-size:12.5px}
 .wtick .rec .drop{position:absolute;inset:3px;z-index:30;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--acc);background:rgba(255,255,255,.94);border:2px dashed var(--acc);border-radius:10px}
 .wtick .src{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+
+/* 상담지원 3단: 1) STT 대화록 2) Agent Assist 탭(종료 후 AI Summary·AI QA) 3) TA 분석 */
+.wtick .sp{flex:1}
+#wL>.card.tx{min-height:240px}
+#wL .txn{margin:6px 0 0;font-size:12px}
+#wL .inpd{flex:0 0 auto;padding:10px 14px}
+#wL .inpd>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mute)}
+#wL .inpd[open]>summary{margin-bottom:8px}
+#wL .inpd .card{border:0;box-shadow:none;padding:0;background:none}
+#wL .inpd .card>h2{display:none}
+.mtabs{display:flex;gap:4px;flex:0 0 auto;border-bottom:1px solid var(--line);margin-bottom:-4px}
+.mtabs button{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:var(--mute);font-weight:700;font-size:14px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.mtabs button[aria-selected=true]{background:var(--card,#fff);border-color:var(--line);color:var(--acc);margin-bottom:-1px}
+.mtabs button:disabled{cursor:not-allowed;opacity:.55}
+.mtabs button b{font-size:11.5px;background:var(--acc);color:#fff;border-radius:99px;padding:0 7px;line-height:18px}
+.mtabs button small{font-size:11px;font-weight:600;color:var(--faint);background:var(--soft);border-radius:99px;padding:1px 7px}
+.mtabs button small.w{color:#b54708;background:#fef4e6}.mtabs button small.g{color:#067647;background:#e8f8ef}
+#wC>.card.grow{min-height:240px}
