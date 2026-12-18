@@ -9,6 +9,9 @@ import { CoachView } from '../components/Coach'
 import { avgOf, coachData, daysOf, md, nowStr, short, type QRow } from '../lib/qa'
 import { rubOfTeam, useAccounts, useRows, useRubrics } from '../lib/useQa'
 
+const isLost = (x: any) => (x.sc ?? 0) < x.w || !!x.flag
+const f1 = (n: number) => (Math.round(n * 10) / 10).toString()
+
 const STN: Record<string, string> = { auto: '자동 확정', review: '2차 검수 대상', confirmed: '검수 완료', appeal: '이의제기' }
 
 /** 데모 "품질 관리 · AI QA 결과": 현황 | 평가 대상 통화 | 통화 상세 + 코칭 미리보기 (3단, 경계 드래그). */
@@ -120,10 +123,29 @@ function Detail({ id, me, sets }: { id: string; me: Me; sets: any }) {
     {d.qa.reasons?.length ? <div className="sumw">2차 검수 사유 · {d.qa.reasons.join(' · ')}</div> : <div className="sumw">AI 1차 판정: 기준을 모두 충족해 자동 확정</div>}
     {d.qa.notes?.length > 0 && <p className="note" style={{ marginTop: -4 }}>AI 참고: {d.qa.notes.join(' · ')}</p>}
     {qa && d.ops?.length > 0 && <p className="note" style={{ marginTop: 0 }}>시연용 응대 변형: {d.ops.join(', ')}</p>}
-    <div>{d.items.map((x: any) => <div key={x.id} className={'qit ' + (x.sc >= x.w ? '' : x.sc ? 'lo' : 'zero') + (hit === x.id ? ' on' : '')} style={{ cursor: 'pointer' }} title="눌러서 근거 발화 강조" onClick={() => setHit(hit === x.id ? null : x.id)}>
-      <span>{x.n}{x.crit && <> <span className="badge b" style={{ fontSize: 11 }}>중대</span></>}{x.adj && <> <span className="badge" style={{ fontSize: 11 }}>검수 조정</span></>}{hit === x.id ? ' ◀' : ''}</span>
-      <span className="s">{x.sc}/{x.w}</span><span className="why">{x.why}{x.ev?.length ? ` · 발화 ${x.ev.map((i: number) => '#' + (i + 1)).join(' ')}` : ''}</span><span className="bar"><i style={{ width: `${x.w ? 100 * x.sc / x.w : 0}%` }} /></span></div>)}</div>
-    {hit && (() => { const I = rubOfTeam(sets, d.team)?.items.find((i) => i.id === hit); return I?.tip ? <div className="sumw" style={{ marginTop: 8 }}><b>모범 화법</b> · {I.tip}</div> : null })()}
+    {(() => {
+      // 감점 요약: 감점 큰 순, 한 줄 사유, 누르면 아래 항목이 펼쳐지고 전사의 근거 발화가 강조된다 (상담 지원 AI QA 탭과 같은 구성)
+      const lost = d.items.filter(isLost).sort((a: any, b: any) => (b.w - b.sc) - (a.w - a.sc))
+      const pt = lost.reduce((t: number, x: any) => t + x.w - x.sc, 0)
+      const verdict = (d.qa.notes || []).find((n: string) => n.includes('총평:'))?.replace(/^.*총평:\s*/, '')
+      return <div className={'aqaL' + (lost.length ? '' : ' none')}>
+        <h4>{lost.length ? <>감점 요약 <b>−{f1(pt)}점</b> · {lost.length}개 항목</> : '감점 없음 · 모든 항목 만점입니다'}</h4>
+        {verdict && <p className="vd"><span>AI 총평</span>{verdict}</p>}
+        {lost.length > 0 && <ul>{lost.map((x: any) => <li key={x.id}><button onClick={() => setHit(x.id)} title="항목 펼치기 · 근거 발화 강조">
+          <span className="pt">−{f1(x.w - x.sc)}</span><span className="nm">{x.n}{x.crit && <span className="badge b">중대</span>}</span><span className="rs">{x.why || '사유 없음'}</span></button></li>)}</ul>}
+      </div>
+    })()}
+    <div>{d.items.map((x: any) => { const op = hit === x.id, ls = isLost(x), tip = rubOfTeam(sets, d.team)?.items.find((i) => i.id === x.id)?.tip
+      return <Fragment key={x.id}><div className={'qit ' + (x.sc >= x.w ? '' : x.sc ? 'lo' : 'zero') + (op ? ' on' : '')} style={{ cursor: 'pointer' }} title="눌러서 감점 사유·근거 발화·모범 화법 보기" onClick={() => setHit(op ? null : x.id)}>
+      <span>{x.n}{x.crit && <> <span className="badge b" style={{ fontSize: 11 }}>중대</span></>}{x.adj && <> <span className="badge" style={{ fontSize: 11 }}>검수 조정</span></>}{op ? ' ▾' : ''}</span>
+      <span className="s">{x.sc}/{x.w}</span><span className="why">{x.why}{x.ev?.length ? ` · 발화 ${x.ev.map((i: number) => '#' + (i + 1)).join(' ')}` : ''}</span><span className="bar"><i style={{ width: `${x.w ? 100 * x.sc / x.w : 0}%` }} /></span></div>
+      {op && <div className="aqaI open"><div className="det">
+        {ls && <p className="ln why2"><b>감점 사유</b>{x.why || '사유 없음'} <span className="mute">(−{f1(x.w - x.sc)}점)</span></p>}
+        <p className="ln lb"><b>근거 발화</b></p>
+        {x.ev?.length ? <ul className="evs">{[...new Set<number>(x.ev)].map((i) => { const l = d.lines[i]; return <li key={i}><span className="no">#{i + 1}</span><span className="who">{l?.r === 'c' ? '고객' : '상담사'}</span>{l?.t ?? ''}</li> })}</ul>
+          : <p className="mute ln0">해당 발화 없음{ls ? ' · 통화에서 이 항목을 이행한 발화를 찾지 못했습니다' : ''}</p>}
+        <p className="ln tip"><b>모범 화법</b>{tip || '평가기준 모범 문구가 등록되지 않았습니다'}</p>
+      </div></div>}</Fragment> })}</div>
     {others.length > 0 && (qa || canReview) && <>
       <div className="tb" style={{ marginTop: 8 }}><label htmlFor="qaAlt" style={{ fontWeight: 700, fontSize: 13.5 }}>다른 루브릭으로 채점해 보기</label>
         <select id="qaAlt" value={alt} onChange={(e) => setAlt(e.target.value)}><option value="">루브릭 선택</option>{others.map((y: any) => <option key={y.id} value={y.id}>{y.name} v{y.version}</option>)}</select></div>

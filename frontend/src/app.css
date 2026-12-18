@@ -50,7 +50,11 @@ header.top .whoB small{opacity:.7}
 .wbar{gap:14px}
 @media(max-width:1800px){.wbar .info>div:nth-child(n+3){display:none}.wbar .scn select{max-width:180px}}
 /* 상담지원 오른쪽 열: AI Summary 높이 조절 (기본 열 높이의 64%, 경계 드래그·더블클릭 초기화) */
-#wC .sum textarea{field-sizing:content;min-height:64px;resize:vertical}
+#wC .sum{display:flex;flex-direction:column}
+#wC .sum>label{flex:0 0 auto}
+#wC .sum textarea{flex:1 1 0;min-height:72px;resize:none;field-sizing:fixed}
+#wC .sum textarea:nth-of-type(2){flex-grow:1.6}
+#wC .sum>div,#wC .sum>p{flex:0 0 auto}
 .sumx{margin-left:6px;font-size:12px}
 .hsplit{flex:0 0 12px;cursor:row-resize;touch-action:none;position:relative;display:flex;align-items:center;justify-content:center}
 .hsplit::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;border-radius:1px;background:transparent;transition:background .12s}
@@ -190,7 +194,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .aqaL .pt{font-weight:800;color:#b54708;text-align:right;font-variant-numeric:tabular-nums}
 .aqaL .nm{font-weight:700;display:inline-flex;gap:4px;align-items:center}.aqaL .nm .badge{font-size:10px}
 .aqaL .rs{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.aqaI .det .ln{display:flex;gap:8px;margin:0 0 6px}.aqaI .det .ln b{flex:0 0 58px;margin:0}
+.aqaI .det .ln{display:flex;gap:8px;margin:0 0 6px}.aqaI .det .ln b{flex:0 0 58px;margin:0;white-space:nowrap}
 .aqaI .det .why2 b{color:#b54708}.aqaI .det .tip b{color:#067647}.aqaI .det .tip{margin:8px 0 0;padding-top:6px;border-top:1px dashed var(--line)}
 .aqaI .det .lb{margin-bottom:2px}.aqaI .det .lb b{color:var(--mute)}
 .aqaI .det .ln0{margin:0 0 0 66px}.aqaI .det .evs{margin-left:66px}

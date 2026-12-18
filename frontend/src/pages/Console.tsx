@@ -385,7 +385,7 @@ function QaNow({ snap }: { snap: Snapshot }) {
                 <p className="ln lb"><b>근거 발화</b></p>
                 {x.ev?.length ? <ul className="evs">{[...new Set(x.ev)].map((i) => { const g = segs.find((y) => y.idx === i) ?? segs[i]; return <li key={i}><span className="no">#{i + 1}</span><span className="who">{g?.r === 'c' ? '고객' : '상담사'}</span>{g?.t ?? ''}</li> })}</ul>
                   : <p className="mute ln0">해당 발화 없음{ls ? ' · 통화에서 이 항목을 이행한 발화를 찾지 못했습니다' : ''}</p>}
-                {ls && <p className="ln tip"><b>개선 제안</b>{ri?.tip || '평가기준 모범 문구가 등록되지 않았습니다'}</p>}
+                {ls && <p className="ln tip"><b>모범 화법</b>{ri?.tip || '평가기준 모범 문구가 등록되지 않았습니다'}</p>}
               </div>}
             </div> })}
         </div>
