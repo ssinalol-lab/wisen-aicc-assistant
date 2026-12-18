@@ -104,7 +104,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mtabs button small.w{color:#b54708;background:#fef4e6}.mtabs button small.g{color:#067647;background:#e8f8ef}
 #wC>.card.grow{min-height:240px}
 
-/* 상담유형 후보 3개 + 상담사 확정 */
+/* 상담유형 후보 2개 + 상담사 확정 */
 .cls .clsH{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font-size:12.5px}
 .cls .clsH .code{font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums}
 .cls .lnk{background:none;border:0;padding:0;min-height:0;color:var(--acc);font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}

@@ -6,7 +6,7 @@
 
 | 구분 | 변경 |
 |---|---|
-| 상담유형 상담사 지정 | `PUT /api/v1/calls/{id}/classification` 추가 (code, null 이면 AI 자동). analysis.classification 에 `candidates`(AI 후보 최대 3개, 점수순)·`selected`(상담사 확정) 추가. 요약·CCAP `consultType.by` = agent·ai |
+| 상담유형 상담사 지정 | `PUT /api/v1/calls/{id}/classification` 추가 (code, null 이면 AI 자동). analysis.classification 에 `candidates`(AI 후보 1·2순위, 최대 2개)·`selected`(상담사 확정) 추가. 요약·CCAP `consultType.by` = agent·ai |
 | AI QA 채점 `/qa/score` | AutoQA 채점 API 명세서 v1.0.0 과 정합. 검사 순서 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). rubric.items 없음은 422 VALIDATION_ERROR (이전 400). id·weight·scope·scope_count·conversation_id 형식 검사, 500 INTERNAL_ERROR 오류 본문 |
 | AI QA 결과 보정 | score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자. score null(status=partial) 항목은 백엔드가 규칙 채점 점수를 유지 |
 | AI QA 채점 서버 주소 | `WISEN_AI_QA_BASE_URL` 추가 (채점만 별도 서버로). `GET /api/v1/system/engines` 에 `aiQa` (주소·상태·차단기·시간 제한) |

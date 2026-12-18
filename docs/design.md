@@ -16,7 +16,7 @@
 | AI QA 결과 처리 | score null 을 0점으로 처리, 근거 번호 정렬·개수 제한 없음 | null(status=partial) 항목은 규칙 채점 점수 유지. 근거 발화는 범위 안·중복 제거·오름차순·최대 8개, 사유·총평 200자, 0.5점 단위. rule_scores 는 보낸 항목만 |
 | /health | status·llm·index·kms_count | model 추가 |
 | 상담 지원 배치 | STT 한 줄 바 + 펼침 대화록, 3단 = TA 분석 / Agent Assist / AI Summary·AI QA | 3단 = 1) STT 대화록(항상 보임) 2) 탭 Agent Assist · AI Summary · AI QA (요약·QA 탭은 통화 종료 후 활성, 종료 시 AI Summary 로 자동 전환) 3) TA 분석 · 상담유형 분류 + KMS 검색/응답시간/처리 이력 |
-| 상담유형 분류 | AI 1순위·2순위만 표시, 상담사 수정 불가 | AI 후보 3개 점수순 + 상담사 선택·직접 지정. 확정 유형이 추천 지식·요약·CCAP·AI QA 에 반영 (PUT /calls/{id}/classification) |
+| 상담유형 분류 | AI 1순위·2순위만 표시, 상담사 수정 불가 | AI 후보 1·2순위 + 상담사 선택·직접 지정. 확정 유형이 추천 지식·요약·CCAP·AI QA 에 반영 (PUT /calls/{id}/classification) |
 | 화면 브랜드 | 파랑·보라 계열 | 현대이지웰 사이트 브랜드 컬러(청록 그린 #0A9882 계열, 주색 #08806D, 보조 #0196FF). 헤더 WiseN 옆에 현대이지웰 로고를 은은하게 공동 표기 |
 
 ### 0.2 전환 전 목표 설계 대비
@@ -126,7 +126,7 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | 실시간 통화 바 | 시나리오 선택, 재생·일시정지·한 줄·통화 종료·초기화, 속도 1x/2x/4x/즉시, 파형, Call ID·인입·고객·마스킹 건수 | Console.tsx | POST /calls, :play·:pause·:step·:end |
 | STT 대화록 (1단) | 고객·상담사 화자별 말풍선, 업무용어 밑줄, 개인정보 가림. 인식 중(partial)은 화자별 점선 말풍선으로 따로 두고 확정되면 바뀜. 아래 접힘 영역에 발화 직접 입력·전사 붙여넣기·연동 규격 | TranscriptView · InputCard | segment·partial(화자별), POST /utterance, /segments:import |
 | 녹취 컨트롤 (녹취·STT 입력 바) | 마이크 버튼(파일 열기)·화면 어디로든 끌어다 놓기·URL. 미니 파형(스테레오는 위아래 대칭, 상담사 채널은 회색), 재생 위치, 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 배지: 송출 n/m초 → 확정 N건, 정지하면 "정지 n초 · 확정 N건"과 멈춘 지점의 파형. 재시작은 처음부터 새 통화 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
-| 상담유형 분류 (3단) | 대·중·소분류 경로와 유형 코드. AI 후보 최대 3개를 점수순으로 보여 주고, 상담사가 후보를 고르거나 전체 유형에서 찾아 직접 지정(확정). 확정하면 추천 지식·다음 할 일을 그 유형으로 다시 계산(원격 엔진은 /assist/recommend type_code)하고, 통화 종료 시 요약·CCAP 상담유형(by=agent)과 AI QA 의 유형도 그 값을 씀. [AI 자동으로]로 되돌림. AI 후보는 대화가 이어지는 동안 계속 갱신 | ClsBox (TA 카드) | analysis.classification(candidates·selected)·keywords, PUT /calls/{id}/classification |
+| 상담유형 분류 (3단) | 대·중·소분류 경로와 유형 코드. AI 후보 1·2순위(최대 2개)를 보여 주고, 상담사가 후보를 고르거나 전체 유형에서 찾아 직접 지정(확정). 확정하면 추천 지식·다음 할 일을 그 유형으로 다시 계산(원격 엔진은 /assist/recommend type_code)하고, 통화 종료 시 요약·CCAP 상담유형(by=agent)과 AI QA 의 유형도 그 값을 씀. [AI 자동으로]로 되돌림. AI 후보는 대화가 이어지는 동안 계속 갱신 | ClsBox (TA 카드) | analysis.classification(candidates·selected)·keywords, PUT /calls/{id}/classification |
 | 감정·의도 | 고객 감정(불만·긍정·중립), 발화별 감정 흐름, 불만 N회 → 해소, 문의 의도 최대 3개 | 왼쪽 TA 카드 | analysis.ta |
 | KMS 검색 · 응답시간 · 처리 이력 | 직접 검색(원격 엔진이면 엔진 /kms/search), 발화별 처리시간 막대와 목표선(STT 1.5초, 추천 3초, 요약 5초), 조작 기록 | 왼쪽 아래 탭 | GET /kms/search, snapshot.timings |
 | 추천 지식 | 근거 문단 강조, 적합도, 중복·상충, 원문, 적합/부적합, 상담에 활용, 같은 유형 다른 지식. AI 엔진 연결 시 출처·추천 답변·엔진 상태 배지 | RecCard | analysis.recommendations·engine, POST /feedback |

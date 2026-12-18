@@ -348,7 +348,7 @@ function SpecDialog({ onClose }: { onClose: () => void }) {
 3. 서버 처리 (STT 소스와 무관): 마스킹 → 상담유형 분류 → 지식 추천·다음 할 일 → 실시간 QA 점검 → 통화 종료 시 요약·AI QA.`}</pre></Dialog>
 }
 
-/** 상담유형: AI 후보 3개(점수순)와 상담사 확정. 고르면 추천 지식·요약·CCAP 가 그 유형을 따른다. */
+/** 상담유형: AI 후보 2개(1·2순위)와 상담사 확정. 고르면 추천 지식·요약·CCAP 가 그 유형을 따른다. */
 function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis']>['classification'] & {}; kw: string[]; callId: string; say: (m: string) => void }) {
   const [find, setFind] = useState(false), [q, setQ] = useState(''), [busy, setBusy] = useState(false)
   const { data: types } = useQuery({ queryKey: ['types'], queryFn: () => api<any[]>('/consult-types'), enabled: find, staleTime: 300_000 })
@@ -366,7 +366,7 @@ function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis'
       <div className="clsH"><span className="code">{cur.code}</span>{sel ? <span className="badge g dot">상담사 확정 {sel.at?.slice(0, 5)}</span> : <span className="badge p">AI 1순위 {cands[0]?.confidence ?? 0}%</span>}
         {sel && <button className="lnk" disabled={busy} onClick={() => choose(null)}>AI 자동으로</button>}</div>
       <ol className="cands" aria-label="상담유형 후보">
-        {cands.slice(0, 3).map((c, i) => {
+        {cands.slice(0, 2).map((c, i) => {
           const on = (sel ? sel.code : cands[0].code) === c.code
           return <li key={c.code} className={on ? 'on' : ''}>
             <span className="rk">{i + 1}</span>
@@ -375,7 +375,7 @@ function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis'
             {on ? <span className="ok" aria-label="선택됨">✓</span> : <button className="soft sm" disabled={busy} onClick={() => choose(c.code)}>선택</button>}
           </li>
         })}
-        {sel && !cands.slice(0, 3).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={path(sel)}>{sel.small}<small>{sel.middle} · {sel.code} · 상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
+        {sel && !cands.slice(0, 2).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={path(sel)}>{sel.small}<small>{sel.middle} · {sel.code} · 상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
       </ol>
       <div className="clsF">{find ? <>
         <input type="text" autoFocus placeholder="유형 이름이나 코드로 찾기 (예: 배송지연)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="상담유형 찾기" />

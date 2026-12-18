@@ -246,7 +246,7 @@ public class CallService {
             var i0 = aiIt.isEmpty() ? it.get(0) : aiIt.get(0);
             Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", i0.t().c(), "large", i0.t().l(), "middle", i0.t().m(), "small", i0.t().s(), "confidence", i0.p()));
             if (aiIt.size() > 1) { var i1 = aiIt.get(1); cls.put("alt", Map.of("code", i1.t().c(), "large", i1.t().l(), "middle", i1.t().m(), "small", i1.t().s(), "confidence", i1.p())); }
-            cls.put("candidates", aiIt.stream().limit(3).map(x -> typeMap(x.t(), x.p())).toList());
+            cls.put("candidates", aiIt.stream().limit(2).map(x -> typeMap(x.t(), x.p())).toList());
             if (s.chosenType != null) cls.put("selected", s.chosenType);
             a.put("classification", cls);
             if (!i0.t().c().equals(s.lastCode)) s.lastCode = i0.t().c();
@@ -291,7 +291,7 @@ public class CallService {
                 Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
                         "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
                 if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
-                if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 3) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
+                if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 2) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
                 if (s.chosenType != null) cls.put("selected", s.chosenType);
                 a.put("classification", cls);
             }
