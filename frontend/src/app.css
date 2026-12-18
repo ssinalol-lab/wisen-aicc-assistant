@@ -139,3 +139,10 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .tsel button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 10px;cursor:pointer}
 .tsel button:hover,.tsel button:focus-visible{background:var(--soft)}
 .tsel b{display:block;font-size:13px}.tsel small{color:var(--faint);font-size:11.5px}
+/* 다음 할 일: 높이를 줄여 추천 지식 칸을 넓게 */
+#wC>.card.nxt{padding-top:10px;padding-bottom:10px}
+#wC>.card.nxt>h2{margin-bottom:6px}
+#wC>.card.nxt .nba{padding:6px 10px}
+#wC>.card.nxt .nba p{font-size:14px}
+#wC>.card.nxt .steps{margin-top:4px;max-height:104px;overflow:auto}
+#wC>.card.nxt .steps li{padding:2px 8px;font-size:13px}
