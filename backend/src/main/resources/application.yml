@@ -64,12 +64,19 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+    # 위 두 개는 명세서(docs/openapi, 설명·실제 요청/응답 예시 포함), 아래 group 두 개는 실행 중인 코드에서 바로 만든 정의
+    urls:
+      - name: "① 응용 API 명세서 (설명·예시 포함)"
+        url: /openapi/wisen-app-api.yaml
+      - name: "② AI 엔진 계약 명세서 (설명·예시 포함)"
+        url: /openapi/wisen-ai-engine-api.yaml
+    urls-primary-name: "① 응용 API 명세서 (설명·예시 포함)"
   group-configs:
     - group: app
-      display-name: WiseN 응용 API (화면 ↔ 백엔드)
+      display-name: "③ 응용 API (실행 중인 코드 기준)"
       paths-to-match: /api/**
     - group: engine
-      display-name: WiseN AI 엔진 계약 (BMT Mock API 1차안)
+      display-name: "④ AI 엔진 계약 (실행 중인 코드 기준)"
       paths-to-match: /engine-api/**
 management:
   endpoints:

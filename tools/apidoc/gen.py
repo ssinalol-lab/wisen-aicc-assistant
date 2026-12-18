@@ -98,7 +98,8 @@ def collect():
     ex('PUT', '/api/v1/admin/roles/{role}', '/api/v1/admin/roles/lead', user=ADM, body={'features': lead or ['console', 'coach']})
     # 상담 지원
     ex('GET', '/api/v1/scenarios', user=AG)
-    snap = ex('POST', '/api/v1/calls', user=AG, body={'scenarioId': 'S01'})
+    snap = ex('POST', '/api/v1/calls', user=AG, body={'scenarioId': 'S01', 'variants': []},
+              note='variants: 시연 응대 품질. 비우거나 생략하면 모범 응대. noGreet(첫인사 생략)·noVerify(본인 확인 생략)·noEmpathy(공감 표현 생략)·ban(금칙어)·pii(개인정보 낭독)·noClose(끝인사 생략)·dropCond(조건 안내 누락)·vague(모호한 안내). 고른 값은 snapshot.ops 와 통화 기록에 남고, AI QA 감점으로 이어진다')
     cid = snap['callId']
     ex('POST', '/api/v1/calls/{id}:step', f'/api/v1/calls/{cid}:step', user=AG)
     ex('POST', '/api/v1/calls/{id}/utterance', f'/api/v1/calls/{cid}/utterance', user=AG, body={'r': 'c', 't': '앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요'})
@@ -259,6 +260,7 @@ def openapi():
                                   '인증: 시연은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Authorization: Bearer). 오류 본문 {code, message, traceId}. '
                                   '사람이 읽는 명세는 docs/api-reference.md.'}
     app['servers'] = [{'url': 'http://localhost:8080', 'description': 'PC 데모'}]
+    app['tags'] = [{'name': t} for t in TAG_ORDER]  # Swagger UI 에서 업무 순서대로 묶어 보이게
     app.setdefault('components', {}).setdefault('schemas', {})['ApiError'] = {'type': 'object', 'properties': {'code': {'type': 'string', 'example': 'forbidden'}, 'message': {'type': 'string'}, 'traceId': {'type': 'string'}}}
     app['components']['securitySchemes'] = {'demoUser': {'type': 'apiKey', 'in': 'header', 'name': 'X-User-Id', 'description': '시연 계정 ID (예: A1021 상담사, M0101 QA 담당자)'},
                                             'sso': {'type': 'http', 'scheme': 'bearer', 'description': '운영: 발주사 SSO 액세스 토큰'}}
@@ -316,12 +318,39 @@ def openapi():
                             '검사 순서: 형식(422) → 발화 유무(400) → 길이 20,000자(400) → 평가 항목 유무(422) → KMS(404). '
                             '보정: score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자, total = Σscore×100÷Σweight. '
                             'LLM 실패는 200 + status=fallback (백엔드는 쓰지 않고 sLLM 직접 호출·규칙 채점으로 넘어감). 기본 시간 제한 30초(qa-ms).')
+    es = eng['components']['schemas']
+    if 'TaRequest' in es: es['TaRequest']['properties'].setdefault('with_candidates', {})['description'] = (
+        'true 면 candidates 를 confidence 내림차순으로 최소 2개(가능하면 3개) 돌려준다. 앱은 상위 2개를 1·2순위로 보여 주고, 1개만 오면 2순위를 내장 검색 분류로 채워 "보조"로 표시한다')
+    if 'TaResponse' in es and 'candidates' in es['TaResponse']['properties']:
+        es['TaResponse']['properties']['candidates'].update({'description': '상담유형 후보. confidence(0~100) 내림차순, with_candidates=true 일 때 최소 2개', 'minItems': 2})
+    if 'SummaryResponse' in es and 'follow_ups' in es['SummaryResponse']['properties']:
+        es['SummaryResponse']['properties']['follow_ups']['description'] = '선택. 상담사가 고객에게 약속한 후속 조치 (예: "판매사 확인 후 내일까지 회신"). 최대 5건. 없으면 백엔드가 규칙으로 뽑는다'
     dump = lambda o, f: open(os.path.join(ROOT, f), 'w').write(yaml.safe_dump(o, allow_unicode=True, sort_keys=False, width=200))
     dump(app, 'docs/openapi/wisen-app-api.yaml'); dump(eng, 'docs/openapi/wisen-ai-engine-api.yaml')
+    # Swagger UI 의 "명세서(예시 포함)" 정의: 화면 정적 파일로 함께 배포한다 (/openapi/*.yaml)
+    import shutil; os.makedirs(os.path.join(ROOT, 'frontend/public/openapi'), exist_ok=True)
+    for f in ('docs/openapi/wisen-app-api.yaml', 'docs/openapi/wisen-ai-engine-api.yaml', 'docs/asyncapi/wisen-stt-stream.yaml'): shutil.copy(os.path.join(ROOT, f), os.path.join(ROOT, 'frontend/public/openapi', os.path.basename(f)))
     return app, eng
 
 
 # ---------------------------------------------------------------- Markdown
+CHANGES = '''**2026-12-19 판 변경점 (2026-12-16 판 대비)**
+
+| 구분 | 변경 |
+|---|---|
+| 상담유형 상담사 지정 | `PUT /api/v1/calls/{id}/classification` 추가 (code, null 이면 AI 자동). analysis.classification 에 `candidates`(AI 후보 1·2순위, 최대 2개)·`selected`(상담사 확정) 추가. 통화 종료 후 바꿔도 analysis 이벤트와 요약·CCAP `consultType`(by = agent·ai)을 함께 갱신 |
+| 상담유형 후보 (엔진) | `/ta/analyze` `with_candidates=true` 면 후보 최소 2개(confidence 내림차순). 1개만 오면 2순위를 내장 분류로 채우고 `aux: true` |
+| 시연 응대 품질 | `POST /api/v1/calls` 에 `variants` (noGreet·noVerify·noEmpathy·ban·pii·noClose·dropCond·vague). snapshot `ops`, 통화 기록에 저장 |
+| AI QA 결과 | snapshot `qa` 에 `rubric`(id·name·version·기준점·항목별 방식·기준 문구)·`llm`(AI 채점 여부). KMS 일치 사유 문구를 쉬운 문장으로 |
+| AI Summary | summary 에 `followUps`(약속·후속 조치)·`durationSec`·`kmsDocs`(참조 KMS). 엔진 `/summary/consult` 응답에 선택 필드 `follow_ups` |
+| CCAP 임베드 | `/embed` 화면(iFrame), `/wisen-dock.js` 도킹 스크립트. `/embed` 에만 CSP `frame-ancestors 'self' {WISEN_EMBED_FRAME_ANCESTORS}`. postMessage 계약은 설계서 4.2.1 |
+| AI QA 채점 `/qa/score` | AutoQA 채점 API 명세서 v1.0.0 과 정합. 검사 순서 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). id·weight·scope·scope_count·conversation_id 형식 검사, 500 INTERNAL_ERROR 오류 본문 |
+| AI QA 결과 보정 | score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자. score null(status=partial) 항목은 규칙 채점 점수 유지 |
+| AI QA 채점 서버 주소 | `WISEN_AI_QA_BASE_URL` (채점만 별도 서버로). `GET /api/v1/system/engines` 에 `aiQa` |
+| `GET /health` | `model` 필드 추가 |
+| STOMP `recording`·`partial` | `done` 에 `stopped`, 정지 시 `position` = 실제 보낸 위치. partial 은 화자별 표시, 그 화자의 `segment` 가 오면 지움 |
+'''
+
 TAG_ORDER = ['계정·권한', '상담 지원', 'STT 연동', '지식 관리', '품질 관리', '평가기준', '코칭', '시연 시나리오', '시스템', '엔진 상태']
 
 
@@ -343,6 +372,7 @@ def md(app, eng, events):
     sha = os.popen(f'git -C {ROOT} rev-parse --short HEAD').read().strip()
     w('# WiseN AICC 어시스턴트 API 명세서\n')
     w(f'기준: main `{sha}` · {datetime.date.today().isoformat()} · 예시는 PC 데모 서버에 실제로 보낸 요청과 받은 응답입니다 (긴 배열은 앞 2건만, 긴 문장은 160자에서 자름).\n')
+    w(CHANGES)
     w('기계가 읽는 계약은 같은 내용의 OpenAPI·AsyncAPI 파일입니다: `docs/openapi/wisen-app-api.yaml` (응용 REST), `docs/openapi/wisen-ai-engine-api.yaml` (AI 엔진), `docs/asyncapi/wisen-stt-stream.yaml` (STT 스트리밍). '
       '서버 실행 중에는 `/swagger-ui.html` 에서 바로 호출해 볼 수 있습니다. 이 문서는 `tools/apidoc/gen.py` 로 다시 만듭니다.\n')
     w('## 1. 경계와 공통 규칙\n')

@@ -22,6 +22,10 @@
 | 추천 지식 화면 비중 | 통화 바·녹취 바·탭·카드 제목에 세로 공간 사용 | 통화 바 60px·녹취 바 35px로 압축, 탭과 겹치는 카드 제목 제거, 추천 카드 원문 보기를 아래 줄 버튼으로, 처리 절차 접기(높이 860px 미만이면 기본 접힘, 선택 기억), 발화 직접 입력 칸 제거. 1440×900 기준 추천 영역 374→485px |
 | AI Summary 탭 | 문의·처리·결과 입력칸만 | 입력칸은 내용 길이에 맞추고 아래에 "상담 정보"(통화 시간·발화 수, 상담유형과 AI 분류/상담사 지정, 고객 감정 변화, 참조 KMS 제목, 키워드)와 "약속·후속 조치"(상담사가 약속한 문장, 체크한 항목은 확정 시 상담 결과 끝에 "후속 조치:"로 추가). 후속 조치는 AI 엔진 /summary/consult 응답 follow_ups(선택 필드)를 먼저 쓰고 규칙 추출로 보완 |
 | 상담유형 분류 | AI 1순위·2순위만 표시, 상담사 수정 불가 | AI 후보 1·2순위 + 상담사 선택·직접 지정. 확정 유형이 추천 지식·요약·CCAP·AI QA 에 반영 (PUT /calls/{id}/classification) |
+| 상담 지원 열 폭 | 직접 조절한 폭을 px 로 저장, 창을 줄이면 가운데 Agent Assist 열만 좁아짐 | 3단 폭을 화면 대비 비율로 저장·적용(창 크기와 함께 같은 비율로 변함, 열별 최소 폭 유지). 가운데 열이 좁으면 탭 이름 축약. 예전 px 저장값은 비율로 자동 변환 |
+| 상담유형 선택 표시 | 통화 종료 후 유형을 바꾸면 TA 카드가 그대로 | 종료 후에도 TA 카드·요약·CCAP 가 함께 바뀜. 고른 후보 줄은 굵은 테두리·왼쪽 띠·반짝임, 줄 어디를 눌러도 선택. 엔진 후보가 1개면 2순위를 내장 분류로 채워 "보조" 표시 |
+| CCAP 연동 화면 | 없음 | CCAP iFrame 용 AI Assist(/embed, 4.2.1), 자석 도킹 스크립트 /wisen-dock.js, 통합어드민 머리줄 [AI Assist] 버튼 |
+| API 문서(Swagger UI) | 실행 중인 코드에서 만든 정의만 | 명세서 정의(설명·실제 요청/응답 예시 포함, /openapi/*.yaml)를 기본으로 보여 주고, 코드 기준 정의도 함께 선택 가능 |
 | 화면 브랜드 | 파랑·보라 계열 | 현대이지웰 사이트 브랜드 컬러(청록 그린 #0A9882 계열, 주색 #08806D, 보조 #0196FF). 헤더 WiseN 옆에 현대이지웰 로고를 은은하게 공동 표기 |
 
 ### 0.2 전환 전 목표 설계 대비
@@ -86,7 +90,7 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | UI | 자체 디자인 토큰(Figma 시안), Pretendard 내장 | 차트는 SVG 직접 그림. 녹취 파형은 Web Audio + canvas |
 | 백엔드 | Spring Boot 4.1.2, Java 21, Spring MVC, Spring WebSocket(STOMP·raw), Jackson 3 | 내장 Tomcat 실행. WAR 배포도 가능 |
 | 데이터 | Spring Data JPA, Flyway, PostgreSQL 17 / H2 2.x | `ddl-auto: validate` |
-| API 문서 | springdoc-openapi 3.2 | `/swagger-ui.html`, `/v3/api-docs/app`, `/v3/api-docs/engine` |
+| API 문서 | springdoc-openapi 3.2 | `/swagger-ui.html` (기본 정의: 명세서 `/openapi/wisen-app-api.yaml`·`/openapi/wisen-ai-engine-api.yaml`, 코드 기준: `/v3/api-docs/app`·`/v3/api-docs/engine`) |
 | 파일 | Apache POI | KMS·상담유형 xlsx/csv 가져오기·내보내기 |
 | 외부 호출 | java.net.http (HttpClient·WebSocket) | 엔진별 시간 제한, 3회 연속 실패 시 30초 차단기 |
 | 운영 단계 추가 | Spring Security OAuth2(SSO), ElastiCache(Redis: 세션·STOMP 중계), S3(녹취·원문), CloudWatch | 아직 구현하지 않음. 응용 API 계약은 그대로 |
@@ -269,7 +273,7 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 
 ## 8. API
 
-응용 REST API 는 `/api/v1` 아래 87개이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html 에 있습니다.
+응용 REST API 는 `/api/v1` 아래 87개이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
 
 | 분류 | 주요 API |
 |---|---|

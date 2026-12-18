@@ -216,6 +216,7 @@ paths:
                 elapsed_ms: 1
                 timing:
                   llm_ms: 0
+                follow_ups: null
         '400':
           description: CONTENT_REQUIRED · CONTENT_TOO_LONG
           content:
@@ -509,7 +510,7 @@ components:
               type: string
         with_candidates:
           type: boolean
-          description: true 면 candidates 를 confidence 내림차순으로 최소 2개(가능하면 3개) 돌려준다. 앱은 상위 2개를 1·2순위로 보여 주며, 1개만 오면 2순위를 내장 검색 분류로 채워 '보조'로 표시한다.
+          description: true 면 candidates 를 confidence 내림차순으로 최소 2개(가능하면 3개) 돌려준다. 앱은 상위 2개를 1·2순위로 보여 주고, 1개만 오면 2순위를 내장 검색 분류로 채워 "보조"로 표시한다
         model:
           type: string
     Candidate:
@@ -545,10 +546,10 @@ components:
           $ref: '#/components/schemas/Category'
         candidates:
           type: array
-          description: 상담유형 후보. confidence(0~100) 내림차순, with_candidates=true 일 때 최소 2개.
-          minItems: 2
           items:
             $ref: '#/components/schemas/Candidate'
+          description: 상담유형 후보. confidence(0~100) 내림차순, with_candidates=true 일 때 최소 2개
+          minItems: 2
         keywords:
           type: array
           items:
@@ -596,11 +597,9 @@ components:
           $ref: '#/components/schemas/Timing'
         follow_ups:
           type: array
-          nullable: true
-          description: 선택. 상담사가 고객에게 약속한 후속 조치 문장(최대 5개). 없으면 응용이 규칙으로 추출
           items:
             type: string
-          example: ['확인 후 다시 연락드리겠습니다.', '택배사 사고 접수로 진행하겠습니다.']
+          description: '선택. 상담사가 고객에게 약속한 후속 조치 (예: "판매사 확인 후 내일까지 회신"). 최대 5건. 없으면 백엔드가 규칙으로 뽑는다'
     Timing:
       type: object
       properties:
