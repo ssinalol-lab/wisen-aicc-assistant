@@ -325,14 +325,40 @@ function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => vo
   const [v, setV] = useState({ inquiry: s.inquiry, action: s.action, result: s.result })
   const [note, setNote] = useState(s.confirmed ? '확정됨' : '상담사가 고친 내용은 확정 시 수정 이력으로 남습니다.')
   useEffect(() => { setV({ inquiry: s.inquiry, action: s.action, result: s.result }) }, [s.inquiry, s.action, s.result])
+  const fus = s.followUps || []
+  const [fuOn, setFuOn] = useState<Set<number>>(() => new Set(fus.map((_, i) => i)))
+  useEffect(() => { setFuOn(new Set((s.followUps || []).map((_, i) => i))) }, [s.followUps])
   const confirm = async () => {
-    try { const r = await api(`/calls/${snap.callId}/summary`, { method: 'PUT', json: v }); setNote('확정됨' + (r.agentEdited ? ' · 상담사 수정 반영' : '') + ' · CCAP 저장 대기'); useCall.getState().addLog('요약 확정') } catch (e: any) { say(e.message) }
+    // 체크한 약속·후속 조치는 '상담 결과' 끝에 한 줄로 붙인다 (이미 들어 있으면 그대로)
+    const pick = fus.filter((_, i) => fuOn.has(i)).map((f) => f.text).filter((t) => !v.result.includes(t))
+    const body = pick.length ? { ...v, result: (v.result.trim() + '\n후속 조치: ' + pick.join(' / ')).trim() } : v
+    try { const r = await api(`/calls/${snap.callId}/summary`, { method: 'PUT', json: body }); setV(body); setNote('확정됨' + (r.agentEdited ? ' · 상담사 수정 반영' : '') + (pick.length ? ` · 후속 조치 ${pick.length}건 포함` : '') + ' · CCAP 저장 대기'); useCall.getState().addLog('요약 확정') } catch (e: any) { say(e.message) }
   }
+  const ta = snap.analysis?.ta, EM: Record<string, string> = { neg: '불만', pos: '긍정', neu: '중립' }
+  const first = ta?.trend?.[0], last = ta?.trend?.[ta.trend.length - 1]
+  const dur = s.durationSec ?? 0, ct = s.consultType
   return <>
     <label>문의 내용</label><textarea value={v.inquiry} onChange={(e) => setV({ ...v, inquiry: e.target.value })} />
     <label>처리 내용</label><textarea value={v.action} onChange={(e) => setV({ ...v, action: e.target.value })} />
     <label>상담 결과</label><textarea value={v.result} onChange={(e) => setV({ ...v, result: e.target.value })} />
-    <div style={{ marginTop: 8 }}>{s.consultType && <span className="chip">{s.consultType.code} {s.consultType.small}</span>}{s.keywords.map((k) => <span key={k} className="chip">{k}</span>)}</div>
+    <div className="sumX">
+      <section className="sinf" aria-label="상담 정보">
+        <h4>상담 정보</h4>
+        <dl>
+          <dt>통화 시간</dt><dd>{dur ? `${Math.floor(dur / 60)}분 ${dur % 60}초` : '-'} · 발화 {snap.segments.length}건</dd>
+          <dt>상담유형</dt><dd>{ct ? <>{ct.large} › {ct.middle} › <b>{ct.small}</b> <span className="mute">{ct.code}</span> <span className={'badge ' + (ct.by === 'agent' ? 'g' : '')}>{ct.by === 'agent' ? '상담사 지정' : 'AI 분류'}</span></> : '-'}</dd>
+          <dt>고객 감정</dt><dd>{ta ? <>{first && <span className={'emo ' + first}><i />{EM[first]}</span>}{first !== last && last && <> → <span className={'emo ' + last}><i />{EM[last]}</span></>}{ta.negCount > 0 && <span className="mute"> · 불만 {ta.negCount}회</span>}</> : '-'}</dd>
+          <dt>참조 KMS</dt><dd>{s.kmsDocs?.length ? <ul className="kd">{s.kmsDocs.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul> : s.recommendedKms.length ? s.recommendedKms.map((n) => '#' + n).join(' ') : '-'}</dd>
+          <dt>키워드</dt><dd>{s.keywords.length ? s.keywords.map((k) => <span key={k} className="chip">{k}</span>) : '-'}</dd>
+        </dl>
+      </section>
+      <section className="sfu" aria-label="약속·후속 조치">
+        <h4>약속·후속 조치 <span className="mute">{fus.length ? '체크한 항목은 확정 시 상담 결과에 들어갑니다' : ''}</span></h4>
+        {fus.length ? <ul>{fus.map((f, i) => <li key={i}><label><input type="checkbox" checked={fuOn.has(i)} onChange={(e) => setFuOn((o) => { const t = new Set(o); if (e.target.checked) t.add(i); else t.delete(i); return t })} />
+          <span>{f.text}{f.idx != null && <small> 발화 #{f.idx + 1}</small>}{f.src === 'engine' && <small> AI</small>}</span></label></li>)}</ul>
+          : <p className="mute">상담사가 고객에게 약속한 후속 조치가 없습니다.</p>}
+      </section>
+    </div>
     <div className="row"><button className="pri" onClick={confirm}>확정</button><button onClick={onCcap}>CCAP 저장 미리보기</button></div>
     <p className="note">{note}</p>
   </>

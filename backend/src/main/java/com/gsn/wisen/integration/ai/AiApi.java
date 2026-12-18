@@ -36,7 +36,10 @@ public final class AiApi {
 
     // POST /summary/consult
     public record SummaryRequest(String conversation_id, List<Map<String, String>> history, List<Integer> kms_refs, String model) {}
-    public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) {}
+    /** follow_ups: 상담사가 고객에게 약속한 후속 조치 문장 (선택, 없으면 null · 응용은 규칙 추출로 보완). */
+    public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing, List<String> follow_ups) {
+        public SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) { this(conversation_id, inquiry, action, result, status, elapsed_ms, timing, null); }
+    }
 
     // POST /qa/score (WiseN 추가: AI QA 채점)
     /** 평가 항목. method: kw_all·kw_any·kw_ban·order·kms·cond, scope: all·first·last (+ scope_count 개 상담사 발화). */

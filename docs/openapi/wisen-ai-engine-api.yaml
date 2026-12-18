@@ -591,6 +591,13 @@ components:
           format: int64
         timing:
           $ref: '#/components/schemas/Timing'
+        follow_ups:
+          type: array
+          nullable: true
+          description: 선택. 상담사가 고객에게 약속한 후속 조치 문장(최대 5개). 없으면 응용이 규칙으로 추출
+          items:
+            type: string
+          example: ['확인 후 다시 연락드리겠습니다.', '택배사 사고 접수로 진행하겠습니다.']
     Timing:
       type: object
       properties:

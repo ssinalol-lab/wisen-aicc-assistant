@@ -52,8 +52,7 @@ header.top .whoB small{opacity:.7}
 /* 상담지원 오른쪽 열: AI Summary 높이 조절 (기본 열 높이의 64%, 경계 드래그·더블클릭 초기화) */
 #wC .sum{display:flex;flex-direction:column}
 #wC .sum>label{flex:0 0 auto}
-#wC .sum textarea{flex:1 1 0;min-height:72px;resize:none;field-sizing:fixed}
-#wC .sum textarea:nth-of-type(2){flex-grow:1.6}
+#wC .sum textarea{field-sizing:content;min-height:56px;max-height:180px;resize:vertical}
 #wC .sum>div,#wC .sum>p{flex:0 0 auto}
 .sumx{margin-left:6px;font-size:12px}
 .hsplit{flex:0 0 12px;cursor:row-resize;touch-action:none;position:relative;display:flex;align-items:center;justify-content:center}
@@ -237,3 +236,19 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 @media(max-width:1500px){#wcon .wbar .scn select{max-width:160px}#wcon .wbar .scn.rsp select{max-width:110px}#wcon .wbar{gap:10px}}
 @media(max-width:1400px){#wcon .wbar .info>div:nth-child(n+2){display:none}#wcon .wbar .wave{display:none}}
 #wcon .wbar .ctl button{white-space:nowrap}
+
+/* AI Summary: 상담 정보 + 약속·후속 조치 */
+.sumX{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;margin-top:10px;flex:1 0 auto}
+@media(max-width:1500px){.sumX{grid-template-columns:minmax(0,1fr)}}
+.sumX section{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fbfcfd}
+.sumX h4{margin:0 0 8px;font-size:13px}.sumX h4 .mute{font-weight:500;font-size:11.5px;margin-left:6px}
+.sinf dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px 10px;margin:0;font-size:12.5px;align-items:baseline}
+.sinf dt{color:var(--mute)}.sinf dd{margin:0;min-width:0}.sinf .badge{font-size:10.5px}
+.sinf .kd{list-style:none;margin:0;padding:0;display:grid;gap:2px}.sinf .kd li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sinf .kd b{color:var(--acc);margin-right:4px}
+.sinf .chip{font-size:11.5px;padding:0 8px;margin:0 4px 2px 0}
+.sfu ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sfu label{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer;padding:4px 6px;border-radius:6px}
+.sfu label:hover{background:var(--soft)}.sfu input{margin-top:3px;flex:0 0 auto}
+.sfu small{color:var(--faint);margin-left:6px;font-size:11px}
+.sfu p{margin:0;font-size:12.5px}
+#wC .sum .sfu label{font-weight:500;color:var(--ink2,#344054);margin:0;text-transform:none;letter-spacing:0}

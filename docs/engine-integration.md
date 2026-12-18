@@ -92,7 +92,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | TA | `POST /ta/analyze` | 고객 발화가 확정될 때마다 (`with_candidates=true`) | 1.5초 (`ta-ms`) |
 | 지식 추천 (출처·절차) | `POST /assist/recommend` | TA 직후, `type_code` = TA 소분류 | 1.5초 (`recommend-ms`) |
 | 추천 답변 | `POST /assist/answer` | 추천 직후, `kms_nos` = 추천 출처 (최대 5) | 3초 (`answer-ms`) |
-| AI Summary | `POST /summary/consult` | 통화 종료 1회, `kms_refs` = 상담 중 추천된 번호 (최대 10) | 5초 (`summary-ms`) |
+| AI Summary | `POST /summary/consult` | 통화 종료 1회, `kms_refs` = 상담 중 추천된 번호 (최대 10). 응답 `follow_ups`(선택, 약속·후속 조치 문장 배열)를 주면 AI Summary 탭 "약속·후속 조치"에 먼저 표시 | 5초 (`summary-ms`) |
 | AI QA 채점 | `POST /qa/score` | 통화 종료 직후 (규칙 채점 뒤 비동기), 품질관리 화면의 재채점 | 30초 (`qa-ms`) |
 | KMS 검색 | `POST /kms/search` | 상담사가 검색할 때 | 3초 (`search-ms`) |
 | KMS 원문 | `GET /kms/{kms_no}` | — | 2초 |

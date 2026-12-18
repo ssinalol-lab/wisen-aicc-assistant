@@ -16,7 +16,8 @@ export interface Analysis {
 }
 export interface Summary {
   inquiry: string; action: string; result: string; keywords: string[]; recommendedKms: number[]
-  consultType?: { code: string; large: string; middle: string; small: string }; by: string; ms: number; confirmed: boolean; edited: boolean
+  consultType?: { code: string; large: string; middle: string; small: string; by?: string }; by: string; ms: number; confirmed: boolean; edited: boolean
+  followUps?: { text: string; src: string; idx?: number }[]; durationSec?: number; kmsDocs?: { n: number; title: string }[]
 }
 export interface QaResult {
   items: Check[]; total: number; conf: number; notes: string[]; reasons: string[]; status: string

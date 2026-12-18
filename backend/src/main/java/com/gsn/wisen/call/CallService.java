@@ -402,12 +402,13 @@ public class CallService {
         long t0 = System.nanoTime();
         var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
         if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
-        Summarizer.Summary sm = null;
+        Summarizer.Summary sm = null; List<String> engFu = null;
         if (ai.remote()) {
             try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
             try {
                 var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
                 if (!"fallback".equals(r0.status())) {
+                    engFu = r0.follow_ups();
                     var b = summarizer.summarize(s.lines, rs, it, false);
                     sm = new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), "engine");
                 }
@@ -417,6 +418,9 @@ public class CallService {
         double tS = (System.nanoTime() - t0) / 1e6;
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
+        s.summary.put("followUps", followUps(s.lines, engFu));
+        s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);
+        s.summary.put("kmsDocs", sm.recommendedKms().stream().map(engine::doc).filter(Objects::nonNull).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
         s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 5000));
         send(s, "summary_draft", s.summary);
 
@@ -446,6 +450,26 @@ public class CallService {
             s.qa = qaMap(L, tl, s.agentId); s.timings.add(Map.of("k", ai.remote() ? "AI QA 엔진 채점" : "AI QA LLM 채점", "v", tl, "g", 30000));
             send(s, "qa_result", s.qa);
         });
+    }
+
+    private static final java.util.regex.Pattern FU = java.util.regex.Pattern.compile(
+        "(연락|전화|문자|알림톡|회신|안내)\\s*(을|를)?\\s*(드리|드릴|주|보내)|확인\\s*후|접수(해|하여|했|되|됐)|(\\d+\\s*(영업)?\\s*일|\\d+\\s*시간)\\s*(이내|안에|내에|까지|후)|처리(해\\s*드리|될\\s*예정|되도록)|보내\\s*드리|재발송|신청(해\\s*드리|하시면)|진행(해\\s*드리|하겠)");
+
+    /**
+     * 약속·후속 조치: 상담사 발화에서 고객에게 약속한 문장을 뽑는다(최대 5개).
+     * AI 엔진 요약이 follow_ups 를 주면 그것을 먼저 쓰고 규칙 추출로 보완한다.
+     */
+    static List<Map<String, Object>> followUps(List<Line> lines, List<String> eng) {
+        List<Map<String, Object>> out = new ArrayList<>(); Set<String> seen = new HashSet<>();
+        if (eng != null) for (String t : eng) if (t != null && !t.isBlank() && seen.add(t.trim()) && out.size() < 5) out.add(new LinkedHashMap<>(Map.of("text", t.trim(), "src", "engine")));
+        for (int i = 0; i < lines.size() && out.size() < 5; i++) {
+            Line l = lines.get(i); if (!"a".equals(l.r()) || Text.isMeta(l.t())) continue;
+            for (String sen : l.t().split("(?<=[.?!])\\s+")) {
+                String t = sen.trim(); if (t.length() < 6 || t.length() > 90 || t.contains("본인 확인") || t.contains("성함") || t.endsWith("?")) continue;
+                if (FU.matcher(t).find() && seen.add(t)) { out.add(new LinkedHashMap<>(Map.of("text", t, "src", "rule", "idx", i))); if (out.size() >= 5) break; }
+            }
+        }
+        return out;
     }
 
     /** 화면용 QA 결과: 채점 결과 + 적용한 평가기준(루브릭) 이름·버전·판정 기준과 항목별 평가 방식·기준 문구. */
