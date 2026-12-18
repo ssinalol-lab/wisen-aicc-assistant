@@ -328,16 +328,49 @@ function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => vo
   </>
 }
 
+const QM: Record<string, string> = { kw_all: '키워드 모두', kw_any: '키워드 하나 이상', kw_ban: '금지어', order: '순서', kms: 'KMS 일치', cond: '핵심 조건', pii: '개인정보 복창', ipcc: 'IPCC 통계' }
+
+/** 통화 종료 후: 이 통화를 상담사 팀의 평가기준(루브릭)으로 AutoQA 채점한 항목별 결과. 통화 중: 실시간 점검. */
 function QaNow({ snap }: { snap: Snapshot }) {
   const q = snap.qa
+  const [onlyLost, setOnlyLost] = useState(false), [openId, setOpenId] = useState<string | null>(null)
   if (q) {
-    const lost = q.items.filter((x) => (x.sc ?? 0) < x.w).sort((a, b) => (b.w - (b.sc ?? 0)) - (a.w - (a.sc ?? 0)))
-    return <>
-      <div className="qsc"><span className="big">{q.total}</span><span className={'gr ' + q.grade}>{q.grade}</span><StatusBadge s={q.status} /><span className="mute" style={{ fontSize: 12.5 }}>신뢰도 {q.conf}%</span></div>
-      {lost.length ? lost.slice(0, 4).map((x) => <div key={x.id} className={'qit ' + (x.sc ? 'lo' : 'zero')}><span>{x.n}</span><span className="s">{x.sc}/{x.w}</span><span className="why">{x.why}</span></div>)
-        : <p className="g" style={{ margin: '6px 0 0', fontWeight: 700 }}>모든 항목 만점입니다.</p>}
-      {q.reasons.length > 0 && <p className="note">2차 검수 사유: {q.reasons.join(' · ')}</p>}
-    </>
+    const st = (x: typeof q.items[number]) => x.flag ? ['bad', '감지'] : (x.sc ?? 0) >= x.w ? ['done', '이행'] : (x.sc ?? 0) > 0 ? ['part', '부분'] : ['miss', '미이행']
+    const items = q.items.filter((x) => x.w > 0)
+    const cats = [...new Set(items.map((x) => x.a))]
+    const sum = (xs: typeof items) => [xs.reduce((t, x) => t + (x.sc ?? 0), 0), xs.reduce((t, x) => t + x.w, 0)]
+    const lostN = items.filter((x) => (x.sc ?? 0) < x.w || x.flag).length
+    const segs = snap.segments || []
+    const ru = q.rubric, fmt = (n: number) => (Math.round(n * 10) / 10).toString()
+    const pending = q.engine !== 'llm' && q.llm
+    return <div className="aqa">
+      <div className="qsc"><span className="big">{fmt(q.total)}</span><span className={'gr ' + q.grade}>{q.grade}</span><StatusBadge s={q.status} />
+        <span className="mute" style={{ fontSize: 12.5 }}>신뢰도 {q.conf}%</span>
+        <span className={'badge ' + (q.engine === 'llm' ? 'g dot' : pending ? 'w dot' : '')} title={pending ? '규칙 엔진 결과를 먼저 보여 주고, LLM 채점이 끝나면 바뀝니다' : ''}>{q.engine === 'llm' ? 'WiseN AutoQA (LLM)' : pending ? '규칙 엔진 · AutoQA 채점 중…' : '규칙 엔진'}</span></div>
+      <p className="aqaM">{ru ? <>평가기준 <b>{ru.name}</b> v{ru.version}{ru.std ? ` · ${ru.std}` : ''}{ru.th ? ` · 합격 ${ru.th.pass}점 · 검수 기준 ${ru.th.review}점` : ''}</> : '평가기준 기본'}{q.path ? ` · 상담유형 ${q.path}` : ''}{q.doc ? ` · 근거 KMS #${q.doc}` : ''}</p>
+      {q.reasons.length > 0 && <p className="aqaR">2차 검수 사유: {q.reasons.join(' · ')}</p>}
+      <div className="aqaC">{cats.map((c) => { const [a, b] = sum(items.filter((x) => x.a === c)); return <span key={c} className={a >= b ? 'ok' : a > 0 ? 'lo' : 'zero'}>{c} <b>{fmt(a)}/{b}</b></span> })}</div>
+      <div className="aqaT"><b>항목별 결과 {items.length}개</b><label><input type="checkbox" checked={onlyLost} onChange={(e) => setOnlyLost(e.target.checked)} /> 감점 항목만 ({lostN})</label></div>
+      {cats.map((c) => {
+        const xs = items.filter((x) => x.a === c && (!onlyLost || (x.sc ?? 0) < x.w || x.flag)); if (!xs.length) return null
+        return <div key={c} className="aqaG"><h4>{c}</h4>
+          {xs.map((x) => { const [k, n] = st(x), ri = ru?.items[x.id], op = openId === x.id
+            return <div key={x.id} className={'aqaI ' + k + (op ? ' open' : '')}>
+              <button className="row" aria-expanded={op} onClick={() => setOpenId(op ? null : x.id)}>
+                <span className="nm">{x.n}{x.crit && <span className="badge b">중대</span>}{ri?.m && <small>{QM[ri.m] || ri.m}</small>}</span>
+                <span className="bar"><i style={{ width: `${x.w ? 100 * (x.sc ?? 0) / x.w : 0}%` }} /></span>
+                <span className="s">{fmt(x.sc ?? 0)}/{x.w}</span><span className={'jd ' + k}>{n}</span></button>
+              <p className="why">{x.why}</p>
+              {op && <div className="det">
+                {ri?.tip && <p><b>평가 기준</b> {ri.tip}</p>}
+                {x.ev?.length ? <ul className="evs">{[...new Set(x.ev)].map((i) => { const g = segs.find((y) => y.idx === i) ?? segs[i]; return <li key={i}><span className="no">#{i + 1}</span><span className="who">{g?.r === 'c' ? '고객' : '상담사'}</span>{g?.t ?? ''}</li> })}</ul>
+                  : <p className="mute">근거 발화 없음{(x.sc ?? 0) < x.w ? ' (해당 발화를 찾지 못함)' : ''}</p>}
+              </div>}
+            </div> })}
+        </div>
+      })}
+      {q.notes.length > 0 && <p className="note">{q.notes.join(' · ')}</p>}
+    </div>
   }
   const checks = (snap.analysis?.checks || []).filter((x) => x.w > 0)
   if (!checks.length) return <p className="empty">통화가 시작되면 평가기준(루브릭) 항목을 실시간으로 점검하고, 끝나면 자동 채점해 2차 검수 여부를 판정합니다.</p>

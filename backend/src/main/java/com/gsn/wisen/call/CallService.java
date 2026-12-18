@@ -425,7 +425,7 @@ public class CallService {
         e.scenarioId = s.scenarioId; e.title = s.title; e.ops = ""; e.seed = false; e.createdAt = Instant.now();
         e.linesJson = json.writeValueAsString(s.lines); e.summaryJson = json.writeValueAsString(s.summary);
         qa.apply(e, r); repo.save(e);
-        s.qa = qaMap(r, tQ); send(s, "qa_result", s.qa);
+        s.qa = qaMap(r, tQ, s.agentId); send(s, "qa_result", s.qa);
         long dur = (System.currentTimeMillis() - s.startedAt) / 1000;
         send(s, "call_ended", Map.of("durationSec", dur));
         audit.log(s.agentId, "qa", "AI QA 채점 " + r.total() + "점 · " + s.id);
@@ -438,13 +438,24 @@ public class CallService {
             double tl = (System.nanoTime() - t1) / 1e6;
             CallEntity ce = repo.findById(s.id).orElse(null); if (ce == null) return;
             qa.apply(ce, L); repo.save(ce);
-            s.qa = qaMap(L, tl); s.timings.add(Map.of("k", ai.remote() ? "AI QA 엔진 채점" : "AI QA LLM 채점", "v", tl, "g", 30000));
+            s.qa = qaMap(L, tl, s.agentId); s.timings.add(Map.of("k", ai.remote() ? "AI QA 엔진 채점" : "AI QA LLM 채점", "v", tl, "g", 30000));
             send(s, "qa_result", s.qa);
         });
     }
 
-    private Map<String, Object> qaMap(QaScorer.Result r, double ms) {
-        Map<String, Object> m = new LinkedHashMap<>(json.convertValue(r, Map.class)); m.put("ms", ms); return m;
+    /** 화면용 QA 결과: 채점 결과 + 적용한 평가기준(루브릭) 이름·버전·판정 기준과 항목별 평가 방식·기준 문구. */
+    private Map<String, Object> qaMap(QaScorer.Result r, double ms, String agentId) {
+        Map<String, Object> m = new LinkedHashMap<>(json.convertValue(r, Map.class)); m.put("ms", ms);
+        var set = qa.setOf(agentId);
+        if (set != null && set.rubric() != null) {
+            var rb = set.rubric(); Map<String, Object> items = new LinkedHashMap<>();
+            for (var it : rb.items()) { Map<String, Object> x = new LinkedHashMap<>(); x.put("m", it.m()); x.put("tip", it.tip()); x.put("kw", it.kw()); items.put(it.id(), x); }
+            Map<String, Object> ru = new LinkedHashMap<>(); ru.put("id", set.id()); ru.put("name", set.name()); ru.put("version", set.version()); ru.put("std", rb.std());
+            if (rb.th() != null) ru.put("th", Map.of("pass", rb.th().pass(), "review", rb.th().review(), "conf", rb.th().conf()));
+            ru.put("items", items); m.put("rubric", ru);
+        }
+        m.put("llm", qa.aiScoring());
+        return m;
     }
 
     public record SummaryInput(String inquiry, String action, String result) {}

@@ -20,7 +20,8 @@ export interface Summary {
 }
 export interface QaResult {
   items: Check[]; total: number; conf: number; notes: string[]; reasons: string[]; status: string
-  doc: number | null; docTitle: string; code: string; type: string; path: string; grade: string; pass: boolean; engine: string; ms?: number
+  doc: number | null; docTitle: string; code: string; type: string; path: string; grade: string; pass: boolean; engine: string; ms?: number; llm?: boolean
+  rubric?: { id: string; name: string; version: number; std?: string; th?: { pass: number; review: number; conf: number }; items: Record<string, { m: string; tip?: string; kw?: string }> }
 }
 export interface Timing { k: string; v: number; g: number }
 export interface Snapshot {
