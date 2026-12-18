@@ -252,3 +252,64 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .sfu small{color:var(--faint);margin-left:6px;font-size:11px}
 .sfu p{margin:0;font-size:12.5px}
 #wC .sum .sfu label{font-weight:500;color:var(--ink2,#344054);margin:0;text-transform:none;letter-spacing:0}
+/* ===== CCAP iframe 용 AI Assist (/embed) ===== */
+.emb{height:100vh;display:flex;flex-direction:column;background:#f6f8f9;font-size:13px;overflow:hidden}
+.emb .ebar{display:flex;gap:4px;align-items:center;padding:6px 8px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.emb .ebar select{min-height:28px;height:28px;font-size:12px;padding:0 6px;max-width:150px}
+.emb .ebar button.sm{min-height:28px;height:28px;padding:0 10px;font-size:12px}
+.emb .etk{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#fff;border-bottom:1px solid var(--line);min-height:34px}
+.emb .etk .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emb .etk .tx b{margin-right:6px;color:var(--acc)}.emb .etk .tx b.a{color:var(--mute)}.emb .etk .tx i{font-style:normal;font-size:11px;color:#b54708;margin-right:6px}
+.emb .etabs{display:flex;background:#fff;border-bottom:1px solid var(--line)}
+.emb .etabs button{flex:1;min-width:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;min-height:36px;padding:4px 6px;font-weight:700;font-size:12.5px;color:var(--mute);display:flex;gap:4px;align-items:center;justify-content:center;white-space:nowrap}
+.emb .etabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.emb .etabs button b{font-size:11px;background:var(--acc);color:#fff;border-radius:99px;padding:0 6px;line-height:17px}
+.emb .etabs button small{font-size:10.5px;font-weight:600;color:var(--faint);background:var(--soft);border-radius:99px;padding:0 6px}
+.emb .etabs button small.nw{color:#fff;background:var(--acc)}.emb .etabs button small.ing{color:#b54708;background:#fef4e6}
+.emb .etabs button.fresh{animation:fresh 1.6s ease-in-out 3}
+.emb .epane{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px}
+.emb .epane.scrollY{overflow-y:auto;gap:8px}
+.emb .epane>.scroll.chat{flex:1;min-height:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px}
+.emb .epane .chat .m{max-width:92%}
+.emb .eta{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:5px}
+.emb .eta>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.emb .eta .k{flex:0 0 40px;color:var(--mute);font-size:12px}
+.emb .eta .chip{font-size:11.5px;padding:0 7px;margin:0}
+.emb .nba1{display:block!important;font-weight:700;font-size:13px;line-height:1.45;padding:5px 8px;border-radius:8px;background:linear-gradient(90deg,#f0f8f3,#eaf6f3);border:1px solid #bfe2d0}
+.emb .nba1 .tag{font-size:10.5px;color:#fff;background:var(--grad);border-radius:99px;padding:1px 7px;margin-right:6px;vertical-align:1px}
+.emb .erecs{display:flex;flex-direction:column;gap:6px}
+.emb .kc2{padding:9px 10px;gap:5px;background:#fff}
+.emb .kc2 .hd{flex-wrap:nowrap;align-items:flex-start}.emb .kc2 .hd .tt{font-size:13.5px;flex:1;min-width:0}.emb .kc2 .hd .badge,.emb .kc2 .hd .tags{flex:0 0 auto}
+.emb .kc2 .ev{font-size:13px;line-height:1.5}
+.emb .kc2 .ft{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.emb .kc2 .ft .src{display:none}
+.emb .kc2 .ft button.sm{min-height:26px;padding:1px 8px;font-size:12px}
+.emb .kc2 .rawb{all:unset;cursor:pointer;font-size:12px;color:var(--mute);margin-right:auto}
+.emb .kc2 pre.raw{white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f7f8fb;padding:8px;border-radius:8px;max-height:200px;overflow:auto;margin:0}
+.emb .esrch{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.emb .esrch summary{cursor:pointer;font-weight:700;font-size:12.5px;color:var(--acc)}
+.emb .esrch .scroll{max-height:320px;overflow:auto;margin-top:6px}.emb .esrch input{width:100%;box-sizing:border-box}
+.emb .ecls,.emb .esum{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.emb h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px}
+.emb .cls .path{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.emb .sum{display:flex;flex-direction:column}
+.emb .sum>label{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--acc);margin:6px 0 2px}
+.emb .sum textarea{field-sizing:content;min-height:48px;max-height:200px;font-size:13px}
+.emb .sumX{grid-template-columns:minmax(0,1fr)}
+.emb .sum .sfu label{font-weight:500;color:var(--ink2,#344054);font-size:12.5px;margin:0}
+.emb .toast{left:8px;right:8px;bottom:8px;transform:none;text-align:center}
+.cpy{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;color:var(--mute);margin-left:2px}
+.cpy:hover,.cpy:focus-visible{background:var(--soft);color:var(--acc)}.cpy.ok{color:#067647;font-weight:800}
+.fillR{display:flex;gap:8px;align-items:center;margin:8px 0 2px}.fillR button{flex:0 0 auto}.fillR .mute{font-size:11.5px;line-height:1.4}
+/* /embed/demo: CCAP 모형 + iframe */
+.edemo{height:100vh;display:flex;flex-direction:column;background:#e9edf1}
+.edemoBar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line);font-size:12.5px}
+.edemoBar label{display:flex;gap:6px;align-items:center}
+.edemoBody{flex:1;min-height:0;display:flex;gap:0}
+.edemo .mock{flex:1;min-width:0;padding:12px;overflow:auto}
+.mockH{background:#1f4e8c;color:#fff;font-weight:700;padding:8px 12px;border-radius:8px 8px 0 0;font-size:13px}.mockH span{font-weight:400;opacity:.75;margin-left:8px;font-size:11.5px}
+.mockF{background:#fff;border:1px solid #c9d3df;border-top:0;border-radius:0 0 8px 8px;padding:12px;display:grid;gap:10px;transition:box-shadow .3s}
+.mockF.hl{box-shadow:0 0 0 3px #f5b544 inset}
+.mockF label{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px;font-weight:700;color:#344054}
+.mockF input,.mockF textarea{width:100%;box-sizing:border-box;font-size:13px}
+.edemo iframe{flex:0 0 auto;border:0;border-left:3px solid #d92d20;background:#fff;height:100%}

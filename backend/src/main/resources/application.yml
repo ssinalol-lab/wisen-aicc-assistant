@@ -19,6 +19,9 @@ spring:
       max-file-size: 100MB
       max-request-size: 100MB
 wisen:
+  embed:
+    # CCAP 안에 /embed 를 iframe 으로 넣을 수 있는 주소(공백 구분). Content-Security-Policy frame-ancestors
+    frame-ancestors: ${WISEN_EMBED_FRAME_ANCESTORS:https://ccap.ezwel.com}
   llm:
     # WiseN sLLM (vLLM 등 OpenAI 호환 서버) 주소. 비워 두면 규칙 엔진으로 요약·채점한다.
     base-url: ${WISEN_LLM_BASE_URL:}

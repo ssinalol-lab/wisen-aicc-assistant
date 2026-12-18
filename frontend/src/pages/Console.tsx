@@ -190,7 +190,7 @@ export default function Console({ me }: { me: Me }) {
   )
 }
 
-const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }
+export const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }
 function teleSum(t: { k: string; v: number; g: number }[]) {
   const by = (re: RegExp) => t.filter((x) => re.test(x.k)).map((x) => x.v)
   const p = (a: number[]) => a.length ? ms(a.reduce((s, x) => s + x, 0) / a.length) : '-'
@@ -200,7 +200,7 @@ function teleSum(t: { k: string; v: number; g: number }[]) {
 
 const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))
 
-function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string }[] }) {
+export function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string }[] }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
@@ -232,7 +232,7 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
   )
 }
 
-function KmsSearch({ code }: { code?: string }) {
+export function KmsSearch({ code }: { code?: string }) {
   const [q, setQ] = useState('')
   const [res, setRes] = useState<{ items: Rec[]; tokens: string[]; ms: number } | null>(null)
   const { data: same } = useQuery({ queryKey: ['kms-by-code', code], queryFn: () => api<Rec[]>(`/kms?code=${code}`), enabled: !!code })
@@ -266,7 +266,7 @@ function KmsSearch({ code }: { code?: string }) {
  * - 고정(📌)하거나 [상담에 활용]한 문서는 맨 위에 남는다.
  * - 새로 들어온 문서는 NEW, 밀려난 문서는 아래 "이전 추천"에 모인다(최대 5건).
  */
-function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void }) {
+export function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void }) {
   const [shown, setShown] = useState<Rec[]>([]), [pending, setPending] = useState<Rec[] | null>(null)
   const [pins, setPins] = useState<Rec[]>([]), [prev, setPrev] = useState<Rec[]>([]), [fresh, setFresh] = useState<Set<number>>(new Set())
   const [hover, setHover] = useState(false), [open, setOpen] = useState<Set<number>>(new Set())
@@ -320,7 +320,8 @@ function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen
   )
 }
 
-function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => void; say: (m: string) => void }) {
+/** copy: 항목마다 복사 아이콘. onFill: CCAP 입력칸에 반영(iframe 모드, 체크한 후속 조치 포함한 값). */
+export function SummaryEditor({ snap, onCcap, say, copy, onFill }: { snap: Snapshot; onCcap?: () => void; say: (m: string) => void; copy?: boolean; onFill?: (v: { inquiry: string; action: string; result: string }) => void }) {
   const s = snap.summary!
   const [v, setV] = useState({ inquiry: s.inquiry, action: s.action, result: s.result })
   const [note, setNote] = useState(s.confirmed ? '확정됨' : '상담사가 고친 내용은 확정 시 수정 이력으로 남습니다.')
@@ -328,19 +329,23 @@ function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => vo
   const fus = s.followUps || []
   const [fuOn, setFuOn] = useState<Set<number>>(() => new Set(fus.map((_, i) => i)))
   useEffect(() => { setFuOn(new Set((s.followUps || []).map((_, i) => i))) }, [s.followUps])
-  const confirm = async () => {
+  const withFu = () => {
     // 체크한 약속·후속 조치는 '상담 결과' 끝에 한 줄로 붙인다 (이미 들어 있으면 그대로)
     const pick = fus.filter((_, i) => fuOn.has(i)).map((f) => f.text).filter((t) => !v.result.includes(t))
-    const body = pick.length ? { ...v, result: (v.result.trim() + '\n후속 조치: ' + pick.join(' / ')).trim() } : v
+    return { pick, body: pick.length ? { ...v, result: (v.result.trim() + '\n후속 조치: ' + pick.join(' / ')).trim() } : v }
+  }
+  const confirm = async () => {
+    const { pick, body } = withFu()
     try { const r = await api(`/calls/${snap.callId}/summary`, { method: 'PUT', json: body }); setV(body); setNote('확정됨' + (r.agentEdited ? ' · 상담사 수정 반영' : '') + (pick.length ? ` · 후속 조치 ${pick.length}건 포함` : '') + ' · CCAP 저장 대기'); useCall.getState().addLog('요약 확정') } catch (e: any) { say(e.message) }
   }
   const ta = snap.analysis?.ta, EM: Record<string, string> = { neg: '불만', pos: '긍정', neu: '중립' }
   const first = ta?.trend?.[0], last = ta?.trend?.[ta.trend.length - 1]
   const dur = s.durationSec ?? 0, ct = s.consultType
   return <>
-    <label>문의 내용</label><textarea value={v.inquiry} onChange={(e) => setV({ ...v, inquiry: e.target.value })} />
-    <label>처리 내용</label><textarea value={v.action} onChange={(e) => setV({ ...v, action: e.target.value })} />
-    <label>상담 결과</label><textarea value={v.result} onChange={(e) => setV({ ...v, result: e.target.value })} />
+    <label>문의 내용{copy && <CopyBtn text={v.inquiry} what="문의 내용" say={say} />}</label><textarea value={v.inquiry} onChange={(e) => setV({ ...v, inquiry: e.target.value })} />
+    <label>처리 내용{copy && <CopyBtn text={v.action} what="처리 내용" say={say} />}</label><textarea value={v.action} onChange={(e) => setV({ ...v, action: e.target.value })} />
+    <label>상담 결과{copy && <CopyBtn text={withFu().body.result} what="상담 결과(체크한 후속 조치 포함)" say={say} />}</label><textarea value={v.result} onChange={(e) => setV({ ...v, result: e.target.value })} />
+    {onFill && <div className="fillR"><button className="pri" onClick={() => onFill(withFu().body)}>CCAP에 반영</button><span className="mute">상담유형·문의·처리 내용을 CCAP 입력칸에 채웁니다. 안 되면 항목 옆 복사 아이콘을 쓰세요.</span></div>}
     <div className="sumX">
       <section className="sinf" aria-label="상담 정보">
         <h4>상담 정보</h4>
@@ -359,13 +364,26 @@ function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => vo
           : <p className="mute">상담사가 고객에게 약속한 후속 조치가 없습니다.</p>}
       </section>
     </div>
-    <div className="row"><button className="pri" onClick={confirm}>확정</button><button onClick={onCcap}>CCAP 저장 미리보기</button></div>
+    <div className="row"><button className={onFill ? '' : 'pri'} onClick={confirm}>확정</button>{onCcap && <button onClick={onCcap}>CCAP 저장 미리보기</button>}</div>
     <p className="note">{note}</p>
   </>
 }
 
+/** 복사 아이콘: CCAP 가 메시지를 받지 못할 때 붙여넣기용. */
+export function CopyBtn({ text, what, say }: { text: string; what: string; say: (m: string) => void }) {
+  const [ok, setOk] = useState(false)
+  const go = async (e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    try { await navigator.clipboard.writeText(text) } catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() // iframe 에서 clipboard 권한이 없을 때
+    }
+    setOk(true); say(`${what}을(를) 복사했습니다. CCAP 입력칸에 붙여넣으세요`); setTimeout(() => setOk(false), 1500)
+  }
+  return <button type="button" className={'cpy' + (ok ? ' ok' : '')} onClick={go} title={`${what} 복사`} aria-label={`${what} 복사`}>{ok ? '✓' : <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M11 3.5V3a1.5 1.5 0 0 0-1.5-1.5h-6A1.5 1.5 0 0 0 2 3v6A1.5 1.5 0 0 0 3.5 10.5H4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>}</button>
+}
+
 /** 시연용 응대 품질 (백엔드 Scenarios.variant). 감점 사유·모범 화법 확인용. */
-const VR: [string, string][] = [['', '모범 응대'], ['noVerify', '본인 확인 누락'], ['noGreet,noClose', '첫인사·끝인사 누락'], ['noEmpathy', '공감 표현 없음'], ['ban', '금지어 사용'], ['pii', '개인정보 복창'], ['dropCond,vague', '조건 누락·부정확 안내'], ['noGreet,noVerify,noEmpathy,ban,pii,dropCond,noClose', '종합 미흡 (여러 항목)']]
+export const VR: [string, string][] = [['', '모범 응대'], ['noVerify', '본인 확인 누락'], ['noGreet,noClose', '첫인사·끝인사 누락'], ['noEmpathy', '공감 표현 없음'], ['ban', '금지어 사용'], ['pii', '개인정보 복창'], ['dropCond,vague', '조건 누락·부정확 안내'], ['noGreet,noVerify,noEmpathy,ban,pii,dropCond,noClose', '종합 미흡 (여러 항목)']]
 
 const QM: Record<string, string> = { kw_all: '키워드 모두', kw_any: '키워드 하나 이상', kw_ban: '금지어', order: '순서', kms: 'KMS 일치', cond: '핵심 조건', pii: '개인정보 복창', ipcc: 'IPCC 통계' }
 
@@ -478,7 +496,7 @@ function SpecDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** 상담유형: AI 후보 2개(1·2순위)와 상담사 확정. 고르면 추천 지식·요약·CCAP 가 그 유형을 따른다. */
-function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis']>['classification'] & {}; kw: string[]; callId: string; say: (m: string) => void }) {
+export function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis']>['classification'] & {}; kw: string[]; callId: string; say: (m: string) => void }) {
   const [find, setFind] = useState(false), [q, setQ] = useState(''), [busy, setBusy] = useState(false)
   const { data: types } = useQuery({ queryKey: ['types'], queryFn: () => api<any[]>('/consult-types'), enabled: find, staleTime: 300_000 })
   const cands = cls.candidates?.length ? cls.candidates : [cls, ...(cls.alt ? [cls.alt] : [])]
