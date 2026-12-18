@@ -255,8 +255,7 @@ function RecCard({ r, top, callId, words, say }: { r: Rec; top?: boolean; callId
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
   return (
     <div className={'kc2' + (top ? ' top' : '')}>
-      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span><span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
-      {(r.dup?.length || r.conflict || r.date) ? <div className="tags"><DocBadges d={r} /></div> : null}
+      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span>{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}<span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
       <details><summary>원문 보기</summary><pre>{r.answer.replace(/\n{2,}/g, '\n')}</pre></details>
       <div className="ft"><span className="src">{r.path} · {r.channel}</span>
@@ -362,26 +361,27 @@ function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis'
   const path = (t: { large: string; middle: string; small: string }) => `${t.large} › ${t.middle} › ${t.small}`
   return (
     <div className="cls">
-      <div className="path">{cur.large}<em>›</em>{cur.middle}<em>›</em>{cur.small}</div>
+      <div className="path" title={path(cur)}>{cur.large}<em>›</em>{cur.middle}<em>›</em>{cur.small}</div>
       <div className="clsH"><span className="code">{cur.code}</span>{sel ? <span className="badge g dot">상담사 확정 {sel.at?.slice(0, 5)}</span> : <span className="badge p">AI 1순위 {cands[0]?.confidence ?? 0}%</span>}
-        {sel && <button className="lnk" disabled={busy} onClick={() => choose(null)}>AI 자동으로</button>}</div>
+        {sel && <button className="lnk" disabled={busy} onClick={() => choose(null)}>AI 자동으로</button>}
+        {!find && <button className="lnk r" onClick={() => setFind(true)}>다른 유형 선택</button>}</div>
       <ol className="cands" aria-label="상담유형 후보">
         {cands.slice(0, 2).map((c, i) => {
           const on = (sel ? sel.code : cands[0].code) === c.code
           return <li key={c.code} className={on ? 'on' : ''}>
             <span className="rk">{i + 1}</span>
-            <span className="nm" title={path(c)}>{c.small}<small>{c.middle} · {c.code}</small></span>
+            <span className="nm" title={`${path(c)} · ${c.code}`}>{c.small}<small>{c.middle}</small></span>
             <span className="bar6"><i style={{ width: `${c.confidence ?? 0}%` }} /></span><b>{c.confidence ?? 0}%</b>
             {on ? <span className="ok" aria-label="선택됨">✓</span> : <button className="soft sm" disabled={busy} onClick={() => choose(c.code)}>선택</button>}
           </li>
         })}
-        {sel && !cands.slice(0, 2).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={path(sel)}>{sel.small}<small>{sel.middle} · {sel.code} · 상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
+        {sel && !cands.slice(0, 2).some((c) => c.code === sel.code) && <li className="on"><span className="rk">✎</span><span className="nm" title={`${path(sel)} · ${sel.code}`}>{sel.small}<small>상담사 지정</small></span><span /><b /><span className="ok">✓</span></li>}
       </ol>
-      <div className="clsF">{find ? <>
+      {find && <div className="clsF">
         <input type="text" autoFocus placeholder="유형 이름이나 코드로 찾기 (예: 배송지연)" value={q} onChange={(e) => setQ(e.target.value)} aria-label="상담유형 찾기" />
         <ul className="tsel">{types ? hits.length ? hits.map((t) => <li key={t.code}><button disabled={busy} onClick={() => choose(t.code)}><b>{t.middle} › {t.small}</b><small>{t.large} · {t.code}</small></button></li>) : <li className="mute">맞는 유형이 없습니다</li> : <li className="mute">불러오는 중…</li>}</ul>
         <button className="lnk" onClick={() => { setFind(false); setQ('') }}>닫기</button>
-      </> : <button className="lnk" onClick={() => setFind(true)}>후보에 없으면 다른 유형 직접 선택</button>}</div>
+      </div>}
       {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
     </div>
   )

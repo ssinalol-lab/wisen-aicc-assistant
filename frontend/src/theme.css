@@ -170,9 +170,9 @@ header.top .whoSel option{color:#000}
 .chat .bub .pii{background:none;color:var(--warn);font-weight:700}
 .chat .typing .bub{border:1px dashed var(--co)!important}
 .chat .typing .bub::after{content:"";display:inline-block;width:2px;height:1em;background:var(--co);margin-left:3px;vertical-align:-2px;animation:bl 1s steps(1) infinite}
-.nba{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:10px;border:1px solid #bfe2d0;background:linear-gradient(90deg,#f0f8f3,#eaf6f3)}
-.nba .tag{align-self:flex-start;font-size:11.5px;font-weight:700;color:#fff;background:var(--grad);border-radius:99px;padding:2px 9px}
-.nba p{margin:0;font-size:15px;font-weight:700;line-height:1.55}
+.nba{display:flex;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;border:1px solid #bfe2d0;background:linear-gradient(90deg,#f0f8f3,#eaf6f3)}
+.nba .tag{flex:0 0 auto;align-self:center;font-size:11.5px;font-weight:700;color:#fff;background:var(--grad);border-radius:99px;padding:2px 9px}
+.nba p{margin:0;min-width:0;flex:1;font-size:15px;font-weight:700;line-height:1.45}
 .steps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
 .steps li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:#f8f9fc;border:1px solid var(--line2);font-size:13px;font-weight:500}
 .steps li i{flex:0 0 24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}
@@ -187,6 +187,7 @@ header.top .whoSel option{color:#000}
 .kc2{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:9px}
 .kc2.top{border:1.5px solid #b0d9c4;box-shadow:0 4px 14px -2px rgba(8,128,109,.1)}
 .kc2 .hd{display:flex;gap:8px;align-items:baseline}.kc2 .no{font-weight:800;color:var(--acc);font-size:12.5px}.kc2 .tt{font-weight:700;font-size:14.5px;flex:1}
+.kc2 .hd .tags{display:inline-flex;gap:4px;flex:0 0 auto;margin:0}.kc2 .hd .tags .badge{font-size:11px}
 .kc2 .ev{font-size:13.5px;line-height:1.6;color:var(--ink2);padding-left:12px;border-left:3px solid;border-image:var(--grad) 1;white-space:pre-line}
 .kc2 details{font-size:12.5px}.kc2 details summary{cursor:pointer;color:var(--mute)}
 .kc2 details pre{white-space:pre-wrap;font:inherit;background:#f7f8fb;padding:10px;border-radius:8px;max-height:240px;overflow:auto}
