@@ -187,6 +187,15 @@ header.top .whoSel option{color:#000}
 .kc2{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:9px}
 .kc2.top{border:1.5px solid #b0d9c4;box-shadow:0 4px 14px -2px rgba(8,128,109,.1)}
 .kc2 .hd{display:flex;gap:8px;align-items:baseline}.kc2 .no{font-weight:800;color:var(--acc);font-size:12.5px}.kc2 .tt{font-weight:700;font-size:14.5px;flex:1}
+.reclist{display:flex;flex-direction:column;gap:10px}
+.recNew{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;justify-content:center;border:1px solid var(--acc);background:#e9f6f2;color:var(--acc);font-weight:700;font-size:13px;border-radius:99px;padding:6px 14px;cursor:pointer;box-shadow:0 4px 12px -4px rgba(8,128,109,.25)}
+.recNew small{font-weight:500;color:var(--mute);font-size:11.5px}
+.kc2.pin{border-color:var(--acc);background:linear-gradient(0deg,#fff,#f5fbf9)}
+.kc2.old{opacity:.8}
+.kc2 .badge.new{background:#0196ff;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.02em}
+.kc2 .pinb{all:unset;cursor:pointer;font-size:13px;line-height:1;padding:2px 3px;border-radius:6px;filter:grayscale(1);opacity:.45}
+.kc2 .pinb:hover,.kc2 .pinb:focus-visible{opacity:.9;background:var(--soft)}.kc2 .pinb.on{filter:none;opacity:1}
+.more summary small{font-weight:500;color:var(--faint);margin-left:4px}
 .kc2 .hd .tags{display:inline-flex;gap:4px;flex:0 0 auto;margin:0}.kc2 .hd .tags .badge{font-size:11px}
 .kc2 .ev{font-size:13.5px;line-height:1.6;color:var(--ink2);padding-left:12px;border-left:3px solid;border-image:var(--grad) 1;white-space:pre-line}
 .kc2 details{font-size:12.5px}.kc2 details summary{cursor:pointer;color:var(--mute)}

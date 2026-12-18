@@ -115,7 +115,7 @@ export default function Console({ me }: { me: Me }) {
             <div className="card grow">
               <h2 className="ai">Agent Assist · 추천 지식 <span className="sub">근거 문단 포함</span><span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
               <div className="scroll recs">
-                {recs.length ? recs.map((r, i) => <RecCard key={r.n} r={r} top={i === 0} callId={id} words={qWords} say={say} />) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
+                <RecList recs={recs} callId={id} words={qWords} say={say} />
                 {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
                   <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
               </div>
@@ -145,11 +145,12 @@ export default function Console({ me }: { me: Me }) {
           <div className="card">
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
-            {a.ta && <dl className="taR">
-              <dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{EMO[a.ta.emotion]}</span>{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
+            {(a.ta || kw.length > 0) && <dl className="taR">
+              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">분석 중</span>}</dd>
+              {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{EMO[a.ta.emotion]}</span>{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
                 <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={EMO[x]} />)}</div></dd>
               {a.ta.fromStt && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: Contact Lens 제공</dd></>}
-              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">분석 중</span>}</dd>
+              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">분석 중</span>}</dd></>}
             </dl>}
           </div>
           <div className="card grow">
@@ -249,19 +250,61 @@ function KmsSearch({ code }: { code?: string }) {
   )
 }
 
-function RecCard({ r, top, callId, words, say }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void }) {
+/**
+ * 추천 지식 목록. 발화마다 순위가 바뀌어도 상담사가 읽던 문서를 잃지 않게 한다.
+ * - 마우스를 올렸거나 원문을 펼친 동안은 목록을 멈추고 "새 추천 N건" 알림만 띄운다.
+ * - 고정(📌)하거나 [상담에 활용]한 문서는 맨 위에 남는다.
+ * - 새로 들어온 문서는 NEW, 밀려난 문서는 아래 "이전 추천"에 모인다(최대 5건).
+ */
+function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void }) {
+  const [shown, setShown] = useState<Rec[]>([]), [pending, setPending] = useState<Rec[] | null>(null)
+  const [pins, setPins] = useState<Rec[]>([]), [prev, setPrev] = useState<Rec[]>([]), [fresh, setFresh] = useState<Set<number>>(new Set())
+  const [hover, setHover] = useState(false), [open, setOpen] = useState<Set<number>>(new Set())
+  const seen = useRef<Set<number>>(new Set()), shownRef = useRef<Rec[]>([])
+  const hold = hover || open.size > 0
+  useEffect(() => { setShown([]); setPending(null); setPins([]); setPrev([]); setFresh(new Set()); setOpen(new Set()); seen.current = new Set(); shownRef.current = [] }, [callId])
+  const apply = (next: Rec[]) => {
+    const nn = new Set(next.map((r) => r.n))
+    const nw = new Set(next.filter((r) => !seen.current.has(r.n)).map((r) => r.n))
+    if (seen.current.size === 0) nw.clear() // 첫 추천은 모두 새것이라 표시하지 않는다
+    next.forEach((r) => seen.current.add(r.n))
+    const gone = shownRef.current.filter((r) => !nn.has(r.n))
+    setPrev((p) => [...gone, ...p.filter((x) => !gone.some((g) => g.n === x.n))].filter((x) => !nn.has(x.n)).slice(0, 5))
+    setPins((ps) => ps.map((x) => next.find((r) => r.n === x.n) || x)) // 고정 문서도 최신 점수·근거로
+    shownRef.current = next; setShown(next); setPending(null); setFresh(nw)
+  }
+  useEffect(() => { if (!recs.length && !shownRef.current.length) return; const same = recs.map((r) => r.n).join() === shownRef.current.map((r) => r.n).join(); if (hold && shownRef.current.length && !same) setPending(recs); else if (!hold || !shownRef.current.length) apply(recs) }, [recs]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!hold && pending) apply(pending) }, [hold]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pin = (r: Rec, on: boolean) => setPins((ps) => on ? (ps.some((x) => x.n === r.n) ? ps : [...ps, r]) : ps.filter((x) => x.n !== r.n))
+  const toggle = (n: number, o: boolean) => setOpen((s) => { const t = new Set(s); if (o) t.add(n); else t.delete(n); return t })
+  const list = [...pins, ...shown.filter((r) => !pins.some((p) => p.n === r.n))]
+  const pendNew = pending ? pending.filter((r) => !shown.some((x) => x.n === r.n)).length : 0
+  const card = (r: Rec, i: number, old?: boolean) => <RecCard key={r.n} r={r} top={!old && i === 0} callId={callId} words={words} say={say}
+    pinned={pins.some((p) => p.n === r.n)} isNew={fresh.has(r.n)} old={old} onPin={(on) => pin(r, on)} onOpen={(o) => toggle(r.n, o)} />
+  return (
+    <div className="reclist" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      {pending && <button className="recNew" onClick={() => apply(pending)}>{pendNew ? `새 추천 ${pendNew}건` : '추천 순위가 바뀌었습니다'} · 보기 <small>읽는 동안 목록을 멈춰 두었습니다</small></button>}
+      {list.length ? list.map((r, i) => card(r, i)) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
+      {prev.length > 0 && <details className="more"><summary>이전 추천 {prev.length}건 <small>대화가 바뀌며 순위에서 밀린 문서</small></summary>
+        <div className="recs">{prev.filter((r) => !pins.some((p) => p.n === r.n)).map((r, i) => card(r, i, true))}</div></details>}
+    </div>
+  )
+}
+
+function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void; pinned?: boolean; isNew?: boolean; old?: boolean; onPin?: (on: boolean) => void; onOpen?: (open: boolean) => void }) {
   const qc = useQueryClient()
   const [fb, setFb] = useState(0), [cp, setCp] = useState('상담에 활용')
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
   return (
-    <div className={'kc2' + (top ? ' top' : '')}>
-      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span>{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}<span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
+    <div className={'kc2' + (top ? ' top' : '') + (pinned ? ' pin' : '') + (old ? ' old' : '')}>
+      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span>{isNew && <span className="badge new">NEW</span>}{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}<span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span>
+        {onPin && <button className={'pinb' + (pinned ? ' on' : '')} aria-pressed={!!pinned} title={pinned ? '고정 해제' : '맨 위에 고정'} aria-label={pinned ? '고정 해제' : '맨 위에 고정'} onClick={() => onPin(!pinned)}>📌</button>}</div>
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
-      <details><summary>원문 보기</summary><pre>{r.answer.replace(/\n{2,}/g, '\n')}</pre></details>
+      <details onToggle={(e) => onOpen?.((e.currentTarget as HTMLDetailsElement).open)}><summary>원문 보기</summary><pre>{r.answer.replace(/\n{2,}/g, '\n')}</pre></details>
       <div className="ft"><span className="src">{r.path} · {r.channel}</span>
         <button className="ghost sm" onClick={() => vote(1).catch((e) => say(e.message))} aria-pressed={fb > 0}>{fb > 0 ? '적합 반영' : '적합'}</button>
         <button className="ghost sm" onClick={() => vote(-1).catch((e) => say(e.message))} aria-pressed={fb < 0}>{fb < 0 ? '부적합 반영' : '부적합'}</button>
-        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { try { await navigator.clipboard.writeText(r.lead); setCp('복사됨') } catch { setCp('복사 실패') } }}>{cp}</button>
+        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { onPin?.(true); try { await navigator.clipboard.writeText(r.lead); setCp('복사됨 · 고정') } catch { setCp('고정됨') } }}>{cp}</button>
       </div>
     </div>
   )
@@ -382,7 +425,6 @@ function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['analysis'
         <ul className="tsel">{types ? hits.length ? hits.map((t) => <li key={t.code}><button disabled={busy} onClick={() => choose(t.code)}><b>{t.middle} › {t.small}</b><small>{t.large} · {t.code}</small></button></li>) : <li className="mute">맞는 유형이 없습니다</li> : <li className="mute">불러오는 중…</li>}</ul>
         <button className="lnk" onClick={() => { setFind(false); setQ('') }}>닫기</button>
       </div>}
-      {kw.length > 0 && <div className="kws">{kw.map((k) => <span key={k} className="chip"># {k}</span>)}</div>}
     </div>
   )
 }

@@ -104,12 +104,13 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mtabs button small.w{color:#b54708;background:#fef4e6}.mtabs button small.g{color:#067647;background:#e8f8ef}
 #wC>.card.grow{min-height:240px}
 /* 3열: TA 카드는 줄이고 KMS 검색 카드 높이를 지킨다 */
-#wR>.card:first-child{flex:0 1 auto;min-height:0;overflow:auto}
-#wR>.card.grow{min-height:340px}
+#wR{overflow-y:auto;overflow-x:hidden}
+#wR>.card:first-child{flex:0 0 auto}
+#wR>.card.grow{min-height:300px}
 #wR .cls .path{font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wR .cls .path em{margin:0 5px}
-#wR .cls .kws{margin-top:8px;max-height:56px;overflow:hidden}
-#wR .cls .kws .chip{font-size:12px;padding:1px 8px}
+#wR .taR .kws{display:flex;flex-wrap:wrap;gap:4px}
+#wR .taR .kws .chip{font-size:12px;padding:1px 8px;margin:0}
 #wR .taR{margin-top:8px;padding-top:8px;gap:4px 8px}
 .cls .clsH .lnk.r{margin-left:auto}
 
@@ -129,7 +130,8 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .cands li.on b{color:var(--acc)}
 .cands .ok{color:var(--acc);font-weight:800;text-align:center}
 .cands .soft.sm{min-height:26px;padding:2px 8px;font-size:12px}
-.clsF{margin-top:8px;font-size:12.5px}
+.cls{position:relative}
+.clsF{position:absolute;left:0;right:0;top:100%;z-index:6;margin-top:4px;padding:8px;font-size:12.5px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px -8px rgba(15,30,40,.25)}
 .clsF input{width:100%;margin-bottom:6px}
 .tsel{list-style:none;margin:0 0 6px;padding:0;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .tsel li+li{border-top:1px solid var(--line2,#eef1f6)}
