@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCall } from '../lib/session'
-import { OFFLINE, addDockScript, embedDemoUrl, embedSrc } from '../offline/env'
+import { addDockScript, embedDemoUrl, embedSrc } from '../offline/env'
 
 type Dock = { init: (o: any) => any; openWindow: () => boolean; closeWindow: () => void; destroy: () => void; call: (id: string) => void; active: () => boolean }
 const dock = () => (window as any).WisenDock as Dock | undefined
@@ -23,8 +23,7 @@ function loadDock(): Promise<Dock> {
 export function AssistButton({ say }: { say?: (m: string) => void }) {
   const [menu, setMenu] = useState(false), [mode, setMode] = useState<'' | 'panel' | 'window'>('')
   const callId = useCall((s) => s.snap?.callId), box = useRef<HTMLSpanElement>(null)
-  // 단독 HTML 데모는 iFrame 이 자기 시연 통화를 돌린다 (파일끼리는 통화 상태를 나눌 수 없음)
-  useEffect(() => { if (mode && callId && !OFFLINE) dock()?.call(callId) }, [callId, mode])
+  useEffect(() => { if (mode && callId) dock()?.call(callId) }, [callId, mode])
   useEffect(() => {
     if (!menu) return
     const h = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setMenu(false) }
@@ -35,7 +34,7 @@ export function AssistButton({ say }: { say?: (m: string) => void }) {
     setMenu(false)
     try {
       const d = await loadDock(); if (d.active()) d.destroy()
-      d.init({ src: embedSrc(), target: document.getElementById('root'), callId: OFFLINE ? undefined : callId || undefined, mode: m === 'panel' ? 'iframe' : 'none' })
+      d.init({ src: embedSrc(true), target: document.getElementById('root'), callId: callId || undefined, mode: m === 'panel' ? 'iframe' : 'none' })
       if (m === 'window' && !d.openWindow()) { d.destroy(); say?.('팝업이 차단되었습니다. 주소창 오른쪽에서 팝업을 허용해 주세요.'); setMode(''); return }
       setMode(m)
     } catch (e: any) { say?.(e.message) }

@@ -10,9 +10,10 @@ type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<str
 
 let D: Data
 const listeners = new Map<string, Set<(e: Ev) => void>>()
+const mirrors = new Set<Window>() // 이 화면의 통화를 따라가는 AI Assist iFrame 들
 export const bus = {
   on(id: string, f: (e: Ev) => void) { if (!listeners.has(id)) listeners.set(id, new Set()); listeners.get(id)!.add(f); return () => listeners.get(id)?.delete(f) },
-  emit(e: Ev) { listeners.get(e.callId)?.forEach((f) => f(e)) },
+  emit(e: Ev) { listeners.get(e.callId)?.forEach((f) => f(e)); mirrors.forEach((w) => { try { w.postMessage({ type: 'wisen:bus', ev: e }, '*') } catch { mirrors.delete(w) } }) },
 }
 
 const user = () => localStorage.getItem('wisen-user') || 'A1021'
@@ -188,6 +189,23 @@ export async function bootOffline() {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
   D = JSON.parse(txt)
+  // 통합웹(부모) 쪽: iFrame 이 보낸 통화 요청을 대신 처리하고, 이후 통화 이벤트를 그 iFrame 에도 보낸다
+  window.addEventListener('message', async (e) => {
+    const d = e.data || {}
+    if (d.type !== 'wisen:rpc' || !e.source) return
+    const src = e.source as Window; mirrors.add(src)
+    const r = await handle(d.method, new URL(d.url, 'http://offline.local'), d.body)
+    src.postMessage({ type: 'wisen:rpc:res', id: d.id, status: r.status, ct: r.headers.get('content-type'), body: await r.text() }, '*')
+  })
+  // AI Assist iFrame 쪽(?mirror=1): 통화는 부모 화면의 것을 따라간다 (파일로 열면 창끼리 저장소를 나눌 수 없어 메시지로 잇는다)
+  const host: Window | null = window.parent !== window ? window.parent : window.opener // iFrame 이면 부모, 새 창(자석)이면 연 창
+  const mirror = !!host && new URLSearchParams(location.search).get('mirror') === '1'
+  const pending = new Map<number, (r: Response) => void>(); let rid = 0
+  if (mirror) window.addEventListener('message', (e) => {
+    const d = e.data || {}
+    if (d.type === 'wisen:bus' && d.ev) listeners.get(d.ev.callId)?.forEach((f) => f(d.ev))
+    if (d.type === 'wisen:rpc:res' && pending.has(d.id)) { pending.get(d.id)!(new Response(d.body, { status: d.status, headers: { 'content-type': d.ct || 'application/json' } })); pending.delete(d.id) }
+  })
   const real = window.fetch.bind(window)
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -196,6 +214,10 @@ export async function bootOffline() {
     const method = (init?.method || 'GET').toUpperCase()
     let body: any = null
     if (typeof init?.body === 'string') { try { body = JSON.parse(init.body) } catch { body = init.body } }
+    if (mirror && /\/api\/v1\/calls\/[^/]/.test(url.pathname)) {
+      const id = ++rid
+      return new Promise<Response>((ok) => { pending.set(id, ok); host!.postMessage({ type: 'wisen:rpc', id, method, url: url.pathname + url.search, body }, '*') })
+    }
     await new Promise((r) => setTimeout(r, 20))
     return handle(method, url, body)
   }
