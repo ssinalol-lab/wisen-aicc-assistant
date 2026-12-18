@@ -13,7 +13,7 @@ import { RecordingBar } from '../components/Recording'
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 export default function Console({ me }: { me: Me }) {
-  const conRef = useRef<HTMLElement>(null)
+  const conRef = useRef<HTMLElement>(null), lRef = useRef<HTMLElement>(null), rRef = useRef<HTMLElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
@@ -105,7 +105,7 @@ export default function Console({ me }: { me: Me }) {
 
       <div className="wcols">
         {/* 1단: STT 대화록 (인식률 확인용으로 항상 보임) */}
-        <section className="wcol" id="wL">
+        <section className="wcol" id="wL" ref={lRef}>
           <div className="card grow tx">
             <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">{snap.segments.length}줄</span></h2>
             <TranscriptView snap={snap} partial={partial} />
@@ -113,7 +113,7 @@ export default function Console({ me }: { me: Me }) {
           </div>
         </section>
 
-        <Splitter target={conRef} cssVar="--wL" side="l" def={Math.round(Math.min(600, Math.max(400, window.innerWidth * 0.3)))} min={300} max={760} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wL" side="l" ratio measure={lRef} def={0.3} min={300} max={1100} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
 
         {/* 2단: 통화 중 Agent Assist, 통화 종료 후 AI Summary · AI QA 탭 활성 */}
         <section className="wcol" id="wC">
@@ -148,10 +148,10 @@ export default function Console({ me }: { me: Me }) {
           </div>}
         </section>
 
-        <Splitter target={conRef} cssVar="--wR" side="r" def={Math.round(Math.min(440, Math.max(320, window.innerWidth * 0.23)))} min={280} max={640} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />
+        <Splitter target={conRef} cssVar="--wR" side="r" ratio measure={rRef} def={0.235} min={280} max={900} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />
 
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
-        <section className="wcol" id="wR">
+        <section className="wcol" id="wR" ref={rRef}>
           <div className="card">
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}

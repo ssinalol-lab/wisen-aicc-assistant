@@ -337,3 +337,10 @@ header.top button{white-space:nowrap}
 .cands li.on.by{background:#e3f4ec}
 .cands li.on .nm{color:var(--acc)}
 @keyframes candOn{0%{background:#c9ecdc;transform:scale(1.015)}100%{transform:none}}
+/* 가운데 열이 좁아지면(창 축소·패널 도킹) 탭 보조 글씨를 줄여 탭 이름이 잘리지 않게 */
+#wC{container:wcenter/inline-size}
+@container wcenter (max-width:520px){#wC [role=tablist] button small:not(.nw):not(.ing){display:none}#wC [role=tablist] button{padding-left:8px;padding-right:8px}}
+@container wcenter (max-width:400px){#wC [role=tablist] button small{display:none}}
+/* 머리줄(어두운 배경) 버튼은 마우스를 올려도 밝은 배경이 되지 않게 */
+header.top .whoB:hover,header.top .coB:hover,header.top .area:hover{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)}
+header.top .nav button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.1);color:#fff}
