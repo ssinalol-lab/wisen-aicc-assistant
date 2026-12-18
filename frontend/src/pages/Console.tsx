@@ -18,6 +18,8 @@ export default function Console({ me }: { me: Me }) {
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
   const [tab, setTab] = useState<'k' | 't' | 'a'>('k'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
+  const [stepsOpen, setStepsOpen] = useState(() => { const v = localStorage.getItem('wisen-console-steps'); return v == null ? window.innerHeight >= 860 : v === '1' })
+  const toggleSteps = () => setStepsOpen((o) => { try { localStorage.setItem('wisen-console-steps', o ? '0' : '1') } catch { /* 무시 */ } return !o })
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [main, setMain] = useState<'assist' | 'sum' | 'qa'>('assist')
   const nav = useNavigate()
   useCallStream(snap?.callId)
@@ -82,7 +84,7 @@ export default function Console({ me }: { me: Me }) {
           <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
             {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
           </select></label>
-        <label className="scn vr" title="감점이 나는 통화를 재현합니다. 대본의 상담사 발화를 바꿉니다"><span>응대</span>
+        <label className="scn rsp" title="감점이 나는 통화를 재현합니다. 대본의 상담사 발화를 바꿉니다"><span>응대</span>
           <select aria-label="시연 응대 품질" value={vr} disabled={scn === 'NEW'} onChange={(e) => { setVr(e.target.value); run(() => load(scn, e.target.value)) }}>
             {VR.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select></label>
@@ -109,7 +111,6 @@ export default function Console({ me }: { me: Me }) {
             <TranscriptView snap={snap} partial={partial} />
             <p className="note txn">업무용어 밑줄 · 개인정보 가림 · 점선 말풍선은 인식 중(partial)</p>
           </div>
-          <details className="card inpd"><summary>발화 직접 입력 · 전사 붙여넣기</summary><InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} /></details>
         </section>
 
         <Splitter target={conRef} cssVar="--wL" side="l" def={Math.round(Math.min(600, Math.max(400, window.innerWidth * 0.3)))} min={300} max={760} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
@@ -122,8 +123,7 @@ export default function Console({ me }: { me: Me }) {
             <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>
           </div>
           {main === 'assist' && <>
-            <div className="card grow">
-              <h2 className="ai">Agent Assist · 추천 지식 <span className="sub">근거 문단 포함</span><span className="r">{a.timing ? ms(a.timing.assistMs) : ''}</span></h2>
+            <div className="card grow recc">
               <div className="scroll recs">
                 <RecList recs={recs} callId={id} words={qWords} say={say} />
                 {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
@@ -131,10 +131,10 @@ export default function Console({ me }: { me: Me }) {
               </div>
             </div>
             <div className="card nxt">
-              <h2 className="ai">다음 할 일 · 처리 절차 <span className="r">{(a as any).engine && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+              <h2 className="ai">다음 할 일 · 처리 절차 {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
               {a.nextAction ? <>
                 <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>
-                {steps.length > 0 && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+                {steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
               </> : <p className="empty">추천 지식이 정해지면 단계별 처리 절차를 보여줍니다.</p>}
             </div>
           </>}
@@ -303,15 +303,15 @@ function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: string; wo
 
 function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void; pinned?: boolean; isNew?: boolean; old?: boolean; onPin?: (on: boolean) => void; onOpen?: (open: boolean) => void }) {
   const qc = useQueryClient()
-  const [fb, setFb] = useState(0), [cp, setCp] = useState('상담에 활용')
+  const [fb, setFb] = useState(0), [cp, setCp] = useState('상담에 활용'), [raw, setRaw] = useState(false)
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
   return (
     <div className={'kc2' + (top ? ' top' : '') + (pinned ? ' pin' : '') + (old ? ' old' : '')}>
       <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span>{isNew && <span className="badge new">NEW</span>}{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}<span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span>
         {onPin && <button className={'pinb' + (pinned ? ' on' : '')} aria-pressed={!!pinned} title={pinned ? '고정 해제' : '맨 위에 고정'} aria-label={pinned ? '고정 해제' : '맨 위에 고정'} onClick={() => onPin(!pinned)}>📌</button>}</div>
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
-      <details onToggle={(e) => onOpen?.((e.currentTarget as HTMLDetailsElement).open)}><summary>원문 보기</summary><pre>{r.answer.replace(/\n{2,}/g, '\n')}</pre></details>
-      <div className="ft"><span className="src">{r.path} · {r.channel}</span>
+      {raw && <pre className="raw">{r.answer.replace(/\n{2,}/g, '\n')}</pre>}
+      <div className="ft"><button className="rawb" aria-expanded={raw} onClick={() => { setRaw(!raw); onOpen?.(!raw) }}>{raw ? '원문 닫기 ▴' : '원문 보기 ▾'}</button><span className="src" title={`${r.path} · ${r.channel}`}>{r.path} · {r.channel}</span>
         <button className="ghost sm" onClick={() => vote(1).catch((e) => say(e.message))} aria-pressed={fb > 0}>{fb > 0 ? '적합 반영' : '적합'}</button>
         <button className="ghost sm" onClick={() => vote(-1).catch((e) => say(e.message))} aria-pressed={fb < 0}>{fb < 0 ? '부적합 반영' : '부적합'}</button>
         <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { onPin?.(true); try { await navigator.clipboard.writeText(r.lead); setCp('복사됨 · 고정') } catch { setCp('고정됨') } }}>{cp}</button>

@@ -203,4 +203,37 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 #wR>.card.grow input[type=text]{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 #wR .kr{min-width:0}#wR .kr li{overflow-wrap:anywhere}
 .chat .m{max-width:86%}
-.wbar .scn.vr select{max-width:150px}
+.wbar .scn.rsp select{max-width:150px}
+/* 상담 지원: 추천 지식이 최대한 보이도록 위아래 여백 압축 */
+#wcon#wcon{min-height:600px}
+#wcon .wbar{height:60px}
+#wcon .wcols{padding:12px 16px;grid-template-rows:minmax(0,1fr)}
+#wcon .wtick{padding:3px 24px;min-height:0}
+#wcon .wtick .rec .ib,#wcon .wtick button{min-height:0;height:28px}
+#wC .mtabs button{padding-top:6px;padding-bottom:6px;min-height:0}
+#wC>.card.recc{padding:10px 10px 10px 12px}
+#wC>.card.recc>.scroll{padding-right:4px}
+#wC .recs,#wC .reclist{gap:8px}
+#wC .kc2{padding:10px 12px;gap:5px}
+#wC .kc2 .hd .tt{font-size:14px}
+#wC .kc2 .ev{font-size:13.5px;line-height:1.55}
+#wC .kc2 .ft{gap:4px}
+#wC .kc2 .ft .src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#wC .kc2 .ft button.sm{min-height:28px;padding:2px 10px}
+#wC .kc2 .rawb{all:unset;cursor:pointer;font-size:12px;color:var(--mute);white-space:nowrap;padding:2px 4px;border-radius:5px}
+#wC .kc2 .rawb:hover,#wC .kc2 .rawb:focus-visible{background:var(--soft);color:var(--acc)}
+#wC .kc2 pre.raw{white-space:pre-wrap;font:inherit;font-size:12.5px;background:#f7f8fb;padding:8px 10px;border-radius:8px;max-height:220px;overflow:auto;margin:0}
+#wC>.card.nxt{padding:8px 14px}
+#wC>.card.nxt>h2{margin-bottom:4px;font-size:13.5px}
+#wC>.card.nxt>h2::before{flex-basis:20px;height:20px}
+#wC>.card.nxt .stg{margin-left:6px;font-size:12px}
+#wC>.card.nxt .nba{padding:5px 10px}
+#wC>.card.nxt .nba p{font-size:13.5px}
+#wC>.card.nxt .steps{max-height:78px}
+#wC>.card.grow{min-height:200px}
+@media(max-width:1500px){.wbar .scn>span{display:none}.wbar .scn{padding-left:8px}.wbar .scn select{max-width:170px}.wbar .scn.rsp select{max-width:120px}}
+.wbar .scn{flex:0 0 auto}.wbar .scn select{min-width:96px}
+.wbar .info{min-width:0;flex:0 1 auto;overflow:hidden}
+@media(max-width:1500px){#wcon .wbar .scn select{max-width:160px}#wcon .wbar .scn.rsp select{max-width:110px}#wcon .wbar{gap:10px}}
+@media(max-width:1400px){#wcon .wbar .info>div:nth-child(n+2){display:none}#wcon .wbar .wave{display:none}}
+#wcon .wbar .ctl button{white-space:nowrap}
