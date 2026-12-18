@@ -14,7 +14,7 @@ public class CallController {
     private final CallService calls; private final KnowledgeService ks; private final Accounts acc; private final com.gsn.wisen.integration.stt.SttStreamer stt;
     public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt) { this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
 
-    public record CreateInput(String scenarioId) {}
+    public record CreateInput(String scenarioId, java.util.List<String> variants) {}
     public record PlayInput(Integer speed) {}
     public record UtteranceInput(String r, String t) {}
     public record ImportInput(String text) {}
@@ -22,7 +22,7 @@ public class CallController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "통화 세션 만들기 (시나리오 지정)", description = "권한: console")
     @PostMapping
-    public Map<String, Object> create(@RequestBody CreateInput in) { acc.require("console"); return calls.snapshot(calls.create(in.scenarioId())); }
+    public Map<String, Object> create(@RequestBody CreateInput in) { acc.require("console"); return calls.snapshot(calls.create(in.scenarioId(), in.variants())); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "통화 상태 전체 (재연결 복구용)", description = "권한: 로그인")
     @GetMapping("/{id}/snapshot")

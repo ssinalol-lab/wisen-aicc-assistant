@@ -61,18 +61,23 @@ public class CallService {
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
+        public List<String> ops = List.of(); // 시연용 응대 변형 (Scenarios.variant)
         public final List<Map<String, Object>> timings = new ArrayList<>();
     }
 
     // ---------- 세션 ----------
-    public Session create(String scenarioId) {
+    public Session create(String scenarioId) { return create(scenarioId, null); }
+
+    /** variants: 시연용 응대 변형(noGreet, noVerify, noEmpathy, ban, pii, noClose, dropCond, vague). 감점이 나는 통화를 재현한다. */
+    public Session create(String scenarioId, List<String> variants) {
         var me = accounts.me();
         Session s = new Session();
         s.id = "C" + LocalDate.now(ZoneId.of("Asia/Seoul")).toString().replace("-", "") + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase(Locale.ROOT);
         s.agentId = me.id(); s.agentName = me.name();
         if (scenarioId != null && !scenarioId.isBlank() && !"NEW".equals(scenarioId)) {
             var sc = scenarios.byId(scenarioId).orElseThrow(() -> ApiException.notFound("시나리오 " + scenarioId));
-            s.scenarioId = sc.id(); s.title = sc.title(); s.script = new ArrayList<>(sc.lines().stream().map(l -> new Line(l.r(), l.t().replace("김하늘", me.name()))).toList());
+            s.scenarioId = sc.id(); s.title = sc.title(); List<String> ops = variants == null ? List.of() : variants.stream().filter(Set.of("noGreet", "noVerify", "noEmpathy", "ban", "pii", "noClose", "dropCond", "vague")::contains).distinct().toList();
+            s.ops = ops; s.script = new ArrayList<>(scenarios.variant(sc.lines(), ops, me.name()));
         } else { s.scenarioId = "NEW"; s.title = "새 통화 (직접 입력)"; }
         sessions.put(s.id, s);
         audit.log(me.id(), "call", "통화 생성: " + s.id + " " + s.title);
@@ -83,7 +88,7 @@ public class CallService {
 
     public Map<String, Object> snapshot(Session s) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("callId", s.id); m.put("agentId", s.agentId); m.put("agentName", s.agentName); m.put("scenarioId", s.scenarioId); m.put("title", s.title);
+        m.put("callId", s.id); m.put("agentId", s.agentId); m.put("agentName", s.agentName); m.put("scenarioId", s.scenarioId); m.put("title", s.title); m.put("ops", s.ops);
         m.put("status", s.status); m.put("playing", s.playing); m.put("ended", s.ended); m.put("customer", s.customer); m.put("source", s.src);
         m.put("speed", s.speed); m.put("seq", s.seq); m.put("scriptLength", s.script.size()); m.put("position", s.idx);
         m.put("startedAt", s.startedAt); m.put("segments", s.segments); m.put("analysis", s.analysis); m.put("summary", s.summary); m.put("qa", s.qa);
@@ -422,7 +427,7 @@ public class CallService {
         CallEntity e = new CallEntity();
         e.id = s.id; e.agentId = s.agentId; var now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         e.callDate = now.toLocalDate().toString(); e.callTime = String.format("%02d:%02d", now.getHour(), now.getMinute());
-        e.scenarioId = s.scenarioId; e.title = s.title; e.ops = ""; e.seed = false; e.createdAt = Instant.now();
+        e.scenarioId = s.scenarioId; e.title = s.title; e.ops = String.join(",", s.ops); e.seed = false; e.createdAt = Instant.now();
         e.linesJson = json.writeValueAsString(s.lines); e.summaryJson = json.writeValueAsString(s.summary);
         qa.apply(e, r); repo.save(e);
         s.qa = qaMap(r, tQ, s.agentId); send(s, "qa_result", s.qa);

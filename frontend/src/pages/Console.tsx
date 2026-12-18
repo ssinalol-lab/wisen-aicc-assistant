@@ -16,7 +16,7 @@ export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
-  const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2)
+  const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
   const [tab, setTab] = useState<'k' | 't' | 'a'>('k'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [main, setMain] = useState<'assist' | 'sum' | 'qa'>('assist')
   const nav = useNavigate()
@@ -25,9 +25,9 @@ export default function Console({ me }: { me: Me }) {
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2400) }
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
-  const load = async (id: string) => {
-    const s = await api<Snapshot>('/calls', { method: 'POST', json: { scenarioId: id } })
-    useCall.getState().load(s); useCall.getState().addLog(`시나리오 선택: ${id} ${s.title}`)
+  const load = async (id: string, v = vr) => {
+    const s = await api<Snapshot>('/calls', { method: 'POST', json: { scenarioId: id, variants: v ? v.split(',') : [] } })
+    useCall.getState().load(s); useCall.getState().addLog(`시나리오 선택: ${id} ${s.title}${v ? ' · 응대 ' + (VR.find((x) => x[0] === v)?.[1] || v) : ''}`)
     return s
   }
   useEffect(() => { if (!snap || snap.agentName !== me.name) run(() => load(scn)) }, [me.id]) // eslint-disable-line
@@ -81,6 +81,10 @@ export default function Console({ me }: { me: Me }) {
         <label className="scn"><span>시나리오</span>
           <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
             {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
+          </select></label>
+        <label className="scn vr" title="감점이 나는 통화를 재현합니다. 대본의 상담사 발화를 바꿉니다"><span>응대</span>
+          <select aria-label="시연 응대 품질" value={vr} disabled={scn === 'NEW'} onChange={(e) => { setVr(e.target.value); run(() => load(scn, e.target.value)) }}>
+            {VR.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select></label>
         <div className="ctl">
           <button className="pri" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
@@ -333,6 +337,9 @@ function SummaryEditor({ snap, onCcap, say }: { snap: Snapshot; onCcap: () => vo
     <p className="note">{note}</p>
   </>
 }
+
+/** 시연용 응대 품질 (백엔드 Scenarios.variant). 감점 사유·모범 화법 확인용. */
+const VR: [string, string][] = [['', '모범 응대'], ['noVerify', '본인 확인 누락'], ['noGreet,noClose', '첫인사·끝인사 누락'], ['noEmpathy', '공감 표현 없음'], ['ban', '금지어 사용'], ['pii', '개인정보 복창'], ['dropCond,vague', '조건 누락·부정확 안내'], ['noGreet,noVerify,noEmpathy,ban,pii,dropCond,noClose', '종합 미흡 (여러 항목)']]
 
 const QM: Record<string, string> = { kw_all: '키워드 모두', kw_any: '키워드 하나 이상', kw_ban: '금지어', order: '순서', kms: 'KMS 일치', cond: '핵심 조건', pii: '개인정보 복창', ipcc: 'IPCC 통계' }
 

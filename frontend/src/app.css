@@ -203,3 +203,4 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 #wR>.card.grow input[type=text]{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 #wR .kr{min-width:0}#wR .kr li{overflow-wrap:anywhere}
 .chat .m{max-width:86%}
+.wbar .scn.vr select{max-width:150px}
