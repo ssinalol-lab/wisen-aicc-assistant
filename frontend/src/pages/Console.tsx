@@ -203,8 +203,8 @@ function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: strin
   return (
     <div className="scroll chat" ref={ref}>
       {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
-      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r}><span className="av">{l.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(l.r)}</b>{l.at}</div><div className="bub"><Utter t={l.t} terms={l.terms} /></div></div></div>)}
-      {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><span className="av">{p.r === 'c' ? '고' : '상'}</span><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
+      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r}><div><div className="meta"><b>{who(l.r)}</b>{l.at}</div><div className="bub"><Utter t={l.t} terms={l.terms} /></div></div></div>)}
+      {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
     </div>
   )
 }
