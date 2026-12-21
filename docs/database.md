@@ -13,8 +13,9 @@
 | `V2__seed_master.sql` | 계정 19명(상담사 14 · 팀장 3 · QA 1 · 관리자 1)과 역할별 권한, 상담유형 135개, KMS 상담지식 139건, BMT 시연 시나리오 12개(대본 108줄)와 표준 문구, 검색 설정 |
 | `V3__seed_calls.sql` | 채점된 과거 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준 |
 | `V4__engine_link.sql` | 엔진 연동 설정 `engine_link` (POC 연동 서버 주소·API Key·기능별 사용 여부, 키·값) |
+| `V5__assist_recommend.sql` | 고객사 12/18 질의답변(SFR-029) 반영: `kms_doc.kind`(faq·doc, FAQ 22건 지정), 상담 스크립트 `assist_script` 25건, 다음 할 일 룰 `nba_rule` 28건, 추천 이력 `recommend_log` |
 
-스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V4__설명.sql`처럼 새 파일을 추가합니다.
+스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V6__설명.sql`처럼 새 파일을 추가합니다.
 
 ## 테이블
 
@@ -24,9 +25,12 @@
 | | `role_perm` | 역할별 기능 권한 (console, allqa, review, rubric, coach, km, sys, users) |
 | | `audit_log` | 감사 로그 |
 | 지식·검색 | `consult_type` | 상담유형 대 > 중 > 소 |
-| | `kms_doc` | KMS 상담지식 (원문은 `original`에 JSON) |
+| | `kms_doc` | KMS 상담지식 (원문은 `original`에 JSON). `kind` = faq(질문·답변 쌍) · doc(업무지식: KMS·매뉴얼·공지) |
 | | `search_setting` | 하이브리드 검색 가중치·추천 개수·최소 점수·동의어·업무용어 |
 | | `recommend_feedback` | 추천 지식 피드백 점수 |
+| Agent Assist 추천 | `assist_script` | 등록 상담 스크립트: codes(유형 코드 접두어, 쉼표·비우면 모든 유형), stage(open·verify·empathy·guide·hold·close), title, body(`{상담사}` 치환), keywords(\| 구분), kms_no(근거 지식), sort_no, active |
+| | `nba_rule` | 다음 할 일 룰: codes, cond(always·keyword·neg), keywords, action, category(확인·처리·안내·이관·후속), kms_no, priority(작을수록 먼저), active |
+| | `recommend_log` | 추천 이력: call_id, agent_id, shown_at, call_date, kind(doc·faq·script·nba), ref, title, doc_no·doc_title·evidence(근거), type_code, rnk, score, clicked·adopted·vote(+시각), seed(시연용 시드). (call_id, kind, ref) 유일 |
 | 시연 시나리오 | `scenario`, `scenario_line`, `scenario_phrase` | 상담 화면에서 재생하는 대본. 통합 어드민 > 지식 관리 > 시연 시나리오에서 녹취 전사를 붙여 넣어 추가·편집 |
 | 통화·QA | `call_record` | 통화 전사, 요약, AI 채점 원본, 확정 채점, 2차 검수·이의 |
 | | `rubric_set`, `rubric_version` | 평가기준 세트(팀별 적용)와 버전 이력 |
@@ -55,6 +59,10 @@ pg_dump --data-only --column-inserts --rows-per-insert=20 \
 ```
 
 `public.` 접두사와 `SET`·`setval` 줄을 지우고 끝에 `ALTER TABLE rubric_version ALTER COLUMN id RESTART WITH 2;`를 붙입니다 (H2에서도 돌게).
+
+## 추천 이력 시드
+
+`recommend_log` 의 시연용 이력(seed = true)은 SQL 로 넣지 않고, 서버가 뜰 때마다(Bootstrap) 지우고 다시 만듭니다. 과거 평가 통화마다 대화로 다시 검색해 업무지식 3·FAQ 1·스크립트·NBA 를 기록하고 클릭·채택은 통화 ID 기반 고정 난수로 채웁니다(약 2,400건). 실제 상담에서 생긴 이력(seed = false)은 그대로 둡니다.
 
 ## 연결
 

@@ -50,7 +50,7 @@ public class KnowledgeService {
             } else { TypeEntity t = byC.get(c); p = t.large + " > " + t.middle + " > " + t.small; }
             Matcher m = dt.matcher(e.answer); String d = m.find() ? m.group(1) + "." + pad(m.group(2)) + "." + pad(m.group(3)) : "";
             List<Integer> dup = g.get(e.title.replaceAll("\\s", "")).stream().filter(x -> !x.equals(e.n)).toList();
-            out.add(new Doc(e.n, e.title, e.answer, p, c, nz(e.channel), nz(e.conflict), d, dup, nz(e.source)));
+            out.add(new Doc(e.n, e.title, e.answer, p, c, nz(e.channel), nz(e.conflict), d, dup, nz(e.source), e.kind == null ? "doc" : e.kind));
         }
         return out;
     }
@@ -69,7 +69,8 @@ public class KnowledgeService {
     }
 
     // ---------- KMS ----------
-    public record KmsInput(Integer n, String title, String answer, String code, String channel, String conflict) {}
+    /** kind: faq · doc (null 이면 기존 값 유지, 신규는 doc) */
+    public record KmsInput(Integer n, String title, String answer, String code, String channel, String conflict, String kind) {}
 
     @Transactional
     public Doc saveKms(KmsInput in, String actor) {
@@ -79,6 +80,7 @@ public class KnowledgeService {
         if (isNew) { e = new KmsEntity(); e.n = in.n() != null ? in.n() : kms.findAll().stream().mapToInt(x -> x.n).max().orElse(0) + 1; e.source = "신규"; }
         else if ("원본".equals(e.source)) e.source = "수정";
         e.title = in.title().trim(); e.answer = nz(in.answer()); e.code = nz(in.code()); e.channel = nz(in.channel()); e.conflict = nz(in.conflict());
+        if (in.kind() != null && !in.kind().isBlank()) { if (!Set.of("faq", "doc").contains(in.kind())) throw ApiException.bad("구분은 faq 또는 doc 입니다"); e.kind = in.kind(); } else if (e.kind == null) e.kind = "doc";
         TypeEntity t = e.code.isEmpty() ? null : types.findById(e.code).orElse(null);
         e.path = t == null ? nz(e.path) : t.large + " > " + t.middle + " > " + t.small; e.updatedAt = Instant.now();
         kms.save(e);

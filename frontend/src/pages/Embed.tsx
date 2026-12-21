@@ -1,3 +1,4 @@
+import { AssistTabs, NbaList } from '../components/Assist'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, currentUserId, userKey } from '../lib/api'
@@ -7,24 +8,37 @@ import type { Me, Snapshot } from '../lib/types'
 import { ClsBox, CopyBtn, EMO, KmsSearch, RecList, SummaryEditor, TranscriptView, VR } from './Console'
 
 /**
- * CCAP(고객사 상담 앱) 오른쪽 영역에 iframe 으로 넣는 AI Assist 화면. 폭 400~560px 기준.
+ * CCAP(고객사 상담 앱) 옆에 별도 창으로 여는 AI Assist 화면. 폭 400~560px 기준.
+ * 고객사 12/18 답변: iFrame 은 본사 보안정책상 쓸 수 없고, SSO 기반 URL 호출(재로그인 없이)만 허용 → CCAP 메뉴에서 이 주소를 새 창으로 연다.
  *
  * 주소: /embed?callId=…&user=…&origin=https://ccap.ezwel.com
  *  - callId 가 있으면 그 통화를 따라가고(운영: CTI 통화 연결 이벤트로 CCAP 가 넘김), 없으면 시연 컨트롤을 보여 준다.
- *  - user 는 SSO 연동 전 임시 사용자 지정(운영은 CCAP 로그인 토큰).
+ *  - sso 는 CCAP 가 넘기는 일회용 SSO 토큰(운영: SAML 2.0 + AD). 시연에서는 user(사번)로 대신한다.
  *  - origin 은 postMessage 대상(CCAP 주소). 없으면 시연용으로 '*'.
  *
- * CCAP ↔ iframe 메시지
- *  - CCAP → iframe  {type:'wisen:call', callId}            통화 전환
- *  - iframe → CCAP  {type:'wisen:ccap-fill', callId, consultType:{code,large,middle,small}, inquiry, action, result}
- *  - CCAP → iframe  {type:'wisen:ccap-fill:ack', ok:true}   반영 완료 (1.5초 안에 없으면 복사 버튼 안내)
+ * CCAP ↔ AI Assist 창 메시지 (postMessage, window.opener)
+ *  - CCAP → 창  {type:'wisen:call', callId}            통화 전환
+ *  - 창 → CCAP  {type:'wisen:ccap-fill', callId, consultType:{code,large,middle,small}, inquiry, action, result}
+ *  - CCAP → 창  {type:'wisen:ccap-fill:ack', ok:true}   반영 완료 (1.5초 안에 없으면 복사 버튼 안내)
  */
+let ssoOn = false
+const setSso = (v: boolean) => { ssoOn = v }
+
 export default function Embed() {
   const qs = new URLSearchParams(window.location.search)
   const o0 = qs.get('origin'), target = !o0 || o0 === 'null' || o0.startsWith('file:') ? '*' : o0 // file:// 로 열면 origin 이 'null'
   const [ready, setReady] = useState(false)
-  useEffect(() => { const u = qs.get('user'); if (u) localStorage.setItem(userKey, u); else if (!currentUserId()) localStorage.setItem(userKey, 'A1021'); setReady(true) }, []) // eslint-disable-line
-  if (!ready) return null
+  const [ssoErr, setSsoErr] = useState('')
+  useEffect(() => {
+    const t = qs.get('sso'), u = qs.get('user')
+    // SSO 티켓이 있으면 사용자로 바꿔 재로그인 없이 시작한다 (주소창에서 티켓은 지운다)
+    if (t) api<{ userId: string }>('/auth/sso', { method: 'POST', json: { ticket: t } })
+      .then((r) => { localStorage.setItem(userKey, r.userId); setSso(true); const q = new URLSearchParams(location.search); q.delete('sso'); try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash) } catch { /* 무시 */ } setReady(true) })
+      .catch((e) => setSsoErr(e.message))
+    else { if (u) localStorage.setItem(userKey, u); else if (!currentUserId()) localStorage.setItem(userKey, 'A1021'); setReady(true) }
+  }, []) // eslint-disable-line
+  if (ssoErr) return <main className="emb"><p className="empty">SSO 로그인에 실패했습니다: {ssoErr}</p></main>
+  if (!ready) return <main className="emb"><p className="empty">SSO 로그인 중…</p></main>
   return <EmbedBody target={target} fixedCall={qs.get('callId')} />
 }
 
@@ -73,8 +87,10 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
 
   const fill = (v: { inquiry: string; action: string; result: string }) => {
     const msg = { type: 'wisen:ccap-fill', callId: snap.callId, consultType: ct ? { code: ct.code, large: ct.large, middle: ct.middle, small: ct.small } : null, ...v }
-    if (window.parent === window) { say('CCAP 안에서 열려 있지 않습니다 · 복사 아이콘을 쓰세요'); return }
-    window.parent.postMessage(msg, target)
+    // 별도 창으로 열면 CCAP 창(opener)으로 보낸다. 고객사 보안정책상 iFrame 은 쓰지 않는다 (12/18 답변)
+    const host = window.opener && !window.opener.closed ? window.opener : window.parent !== window ? window.parent : null
+    if (!host) { say('CCAP 창과 연결되어 있지 않습니다 · 복사 아이콘을 쓰세요'); return }
+    host.postMessage(msg, target)
     if (ackT.current) clearTimeout(ackT.current)
     ackT.current = window.setTimeout(() => { ackT.current = null; say('CCAP 응답이 없습니다 · 항목 옆 복사 아이콘으로 붙여넣으세요') }, 1500)
   }
@@ -97,11 +113,12 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
       </div>}
       <div className="etk" aria-live="polite">
         <span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span>
+        {ssoOn && <span className="badge sso" title="CCAP 로그인 사용자로 SSO 연동 (재로그인 없음)">SSO · {me.name}</span>}
         {last ? <span className="tx"><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b>{last.p && <i>인식 중</i>}{last.t}</span> : <span className="tx mute">통화가 시작되면 최근 발화가 여기에 보입니다</span>}
       </div>
       <div className="etabs" role="tablist" aria-label="AI Assist">
         <button role="tab" aria-selected={tab === 'stt'} onClick={() => setTab('stt')}>STT 대화록<small>{snap.segments.length}</small></button>
-        <button role="tab" aria-selected={tab === 'assist'} onClick={() => setTab('assist')}>TA · 지식추천{recs.length > 0 && <b>{recs.length}</b>}</button>
+        <button role="tab" aria-selected={tab === 'assist'} onClick={() => setTab('assist')}>TA · 추천{recs.length + (a.faq?.length || 0) + (a.scripts?.length || 0) > 0 && <b>{recs.length + (a.faq?.length || 0) + (a.scripts?.length || 0)}</b>}</button>
         <button role="tab" aria-selected={tab === 'sum'} onClick={() => { setTab('sum'); setSeenSum(true) }} className={sumReady && !seenSum && tab !== 'sum' ? 'fresh' : ''}>유형 · 요약{sumReady ? (!seenSum && tab !== 'sum' ? <small className="nw">완료</small> : null) : snap.ended ? <small className="ing">요약 중</small> : null}</button>
       </div>
 
@@ -114,7 +131,8 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
             {a.ta && <span className={'emo ' + a.ta.emotion} style={{ marginLeft: 'auto' }}><i />{EMO[a.ta.emotion]}</span>}</div>
           {a.nextAction && <div className="nba1"><span className="tag">지금 안내</span>{a.nextAction.text}</div>}
         </div>
-        <div className="erecs recs"><RecList recs={recs} callId={snap.callId} words={words} say={say} /></div>
+        {(a.nba?.length || 0) > 0 && <div className="enba"><h4>다음 할 일 <small className="mute">유형별 룰</small></h4><NbaList nba={a.nba || []} callId={snap.callId} compact /></div>}
+        <div className="erecs"><AssistTabs a={a} callId={snap.callId} say={say} docs={<div className="recs"><RecList recs={recs} callId={snap.callId} words={words} say={say} typeCode={cls?.selected?.code || cls?.code} /></div>} /></div>
         <details className="esrch" open={find} onToggle={(e) => setFind((e.currentTarget as HTMLDetailsElement).open)}><summary>지식 검색</summary>{find && <KmsSearch code={cls?.code} />}</details>
       </section>}
 

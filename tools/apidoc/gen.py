@@ -112,6 +112,30 @@ def collect():
     ex('GET', '/api/v1/calls/{id}/snapshot', f'/api/v1/calls/{cid}/snapshot', user=AG)
     ex('PUT', '/api/v1/calls/{id}/summary', f'/api/v1/calls/{cid}/summary', user=AG, body={'inquiry': '앱 로그인 실패 (비밀번호 오류 횟수 초과)', 'action': '본인 확인 후 비밀번호 초기화 안내', 'result': '고객이 재설정 후 로그인 확인'})
     ex('GET', '/api/v1/calls/{id}/ccap-preview', f'/api/v1/calls/{cid}/ccap-preview', user=AG)
+    # Agent Assist 추천 (12/18 질의답변 SFR-029: FAQ·업무지식·스크립트·NBA·근거·이력)
+    ex('POST', '/api/v1/calls/{id}/recommend-events', f'/api/v1/calls/{cid}/recommend-events', user=AG, body={'kind': 'doc', 'ref': '54', 'action': 'adopt'},
+       note='open = 원문·근거 문서 열기(clicked), adopt = 상담에 활용·복사·처리 완료(adopted), unadopt = 채택 취소, vote = 적합 ±1. 화면에 처음 보인 추천만 이력에 있음')
+    ex('GET', '/api/v1/calls/{id}/recommend-logs', f'/api/v1/calls/{cid}/recommend-logs', user=AG)
+    ex('GET', '/api/v1/assist/scripts', user=ADM)
+    ex('GET', '/api/v1/assist/nba-rules', user=ADM)
+    ex('POST', '/api/v1/assist/preview', user=ADM, body={'code': 'CT1700401', 'text': '주문한 지 4일 됐는데 아직 출고가 안 됐어요. 보상 되나요?', 'neg': True})
+    ex('GET', '/api/v1/assist/recommend-logs', user=ADM, query={'kind': 'nba', 'limit': 5})
+    ex('GET', '/api/v1/assist/recommend-stats', user=ADM, query={'days': 30})
+    sc = req('POST', '/api/v1/assist/scripts', user=ADM, body={'stage': 'guide', 'codes': 'CT1700401', 'title': '예시 스크립트', 'body': '{상담사}입니다. 예시 안내 문구입니다.', 'keywords': '예시', 'sortNo': 99, 'active': True})[1]
+    EX[('POST', '/api/v1/assist/scripts')] = {'status': 200, 'path': '/api/v1/assist/scripts', 'req': {'stage': 'guide', 'codes': 'CT1700401', 'title': '예시 스크립트', 'body': '{상담사}입니다. 예시 안내 문구입니다.', 'keywords': '예시', 'kmsNo': 10, 'sortNo': 99, 'active': True}, 'res': trim(sc),
+        'note': 'stage = open 첫인사·verify 본인확인·empathy 공감·guide 안내·hold 대기·close 마무리. codes 는 유형 코드 접두어(쉼표), 비우면 모든 유형. {상담사} 는 상담사 이름으로 바뀜'}
+    if isinstance(sc, dict) and sc.get('id'):
+        ex('PUT', '/api/v1/assist/scripts/{id}', f"/api/v1/assist/scripts/{sc['id']}", user=ADM, body={**sc, 'title': '예시 스크립트(수정)'})
+        ex('DELETE', '/api/v1/assist/scripts/{id}', f"/api/v1/assist/scripts/{sc['id']}", user=ADM)
+    rl = req('POST', '/api/v1/assist/nba-rules', user=ADM, body={'codes': 'CT1700401', 'cond': 'keyword', 'keywords': '예시', 'action': '예시 룰', 'category': '확인', 'priority': 99, 'active': True})[1]
+    EX[('POST', '/api/v1/assist/nba-rules')] = {'status': 200, 'path': '/api/v1/assist/nba-rules', 'req': {'codes': 'CT1700401', 'cond': 'keyword', 'keywords': '보상|적립금', 'action': '주문완료일 + 영업일 2일 경과 확인', 'category': '확인', 'kmsNo': 10, 'priority': 10, 'active': True}, 'res': trim(rl),
+        'note': 'cond = always(유형이 맞으면 항상)·keyword(고객 발화 키워드, | 구분)·neg(고객 부정 감정). category = 확인·처리·안내·이관·후속. priority 작을수록 먼저, 통화마다 최대 4건'}
+    if isinstance(rl, dict) and rl.get('id'):
+        ex('PUT', '/api/v1/assist/nba-rules/{id}', f"/api/v1/assist/nba-rules/{rl['id']}", user=ADM, body={**rl, 'action': '예시 룰(수정)'})
+        ex('DELETE', '/api/v1/assist/nba-rules/{id}', f"/api/v1/assist/nba-rules/{rl['id']}", user=ADM)
+    tk = ex('POST', '/api/v1/auth/sso-ticket', user=AG, note='통합 어드민·CCAP 가 AI Assist 새 창을 열기 직전에 받는다. 60초·1회용. 운영은 SAML 2.0 + AD SSO 와 연결')
+    if isinstance(tk, dict) and tk.get('ticket'):
+        ex('POST', '/api/v1/auth/sso', user=None, body={'ticket': tk['ticket']}, note='AI Assist 창(/embed?sso=…)이 티켓을 사용자로 바꾼다. 다시 쓰거나 만료되면 400')
     c2 = req('POST', '/api/v1/calls', user=AG, body={'scenarioId': 'NEW'})[1]['callId']
     ex('POST', '/api/v1/calls/{id}/segments:import', f'/api/v1/calls/{c2}/segments:import', user=AG,
        body={'text': '고객: 주문한 지 4일 됐는데 아직 출고가 안 됐어요\n상담사: 불편을 드려 죄송합니다. 주문 내역 확인해 드리겠습니다.'})
@@ -344,7 +368,7 @@ CHANGES = '''**2026-12-19 판 변경점 (2026-12-16 판 대비)**
 | 시연 응대 품질 | `POST /api/v1/calls` 에 `variants` (noGreet·noVerify·noEmpathy·ban·pii·noClose·dropCond·vague). snapshot `ops`, 통화 기록에 저장 |
 | AI QA 결과 | snapshot `qa` 에 `rubric`(id·name·version·기준점·항목별 방식·기준 문구)·`llm`(AI 채점 여부). KMS 일치 사유 문구를 쉬운 문장으로 |
 | AI Summary | summary 에 `followUps`(약속·후속 조치)·`durationSec`·`kmsDocs`(참조 KMS). 엔진 `/summary/consult` 응답에 선택 필드 `follow_ups` |
-| CCAP 임베드 | `/embed` 화면(iFrame), `/wisen-dock.js` 도킹 스크립트. `/embed` 에만 CSP `frame-ancestors 'self' {WISEN_EMBED_FRAME_ANCESTORS}`. postMessage 계약은 설계서 4.2.1 |
+| CCAP 연동 AI Assist | `/embed` 화면(CCAP 에서 SSO 로 여는 별도 창, iFrame 미사용), `/wisen-dock.js` 창 열기·자석 스크립트, SSO 티켓 `POST /auth/sso-ticket` → `POST /auth/sso`. CSP `frame-ancestors 'self'`. postMessage 계약은 설계서 4.2.1 |
 | AI QA 채점 `/qa/score` | AutoQA 채점 API 명세서 v1.0.0 과 정합. 검사 순서 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). id·weight·scope·scope_count·conversation_id 형식 검사, 500 INTERNAL_ERROR 오류 본문 |
 | AI QA 결과 보정 | score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자. score null(status=partial) 항목은 규칙 채점 점수 유지 |
 | AI QA 채점 서버 주소 | `WISEN_AI_QA_BASE_URL` (채점만 별도 서버로). `GET /api/v1/system/engines` 에 `aiQa` |

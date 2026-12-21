@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import type { Analysis, Nba, Rec, Script } from '../lib/types'
+import { useCall } from '../lib/session'
+import { docUrl } from '../offline/env'
+import { opaqueHref } from '../offline/shim'
+import { Mark } from './Hl'
+
+/**
+ * Agent Assist 추천 (고객사 12/18 답변 SFR-029)
+ * - 업무지식 · FAQ · 스크립트를 같은 자리에서 탭으로 나눠 보여 준다 (같은 엔진, 대상만 구분)
+ * - 다음 할 일(NBA)은 상담유형·상황별 룰로 고른 처리 액션
+ * - 근거 문서명·링크 + 근거 단락, 상담사 활용(열기·활용·처리 완료)은 추천 이력에 남는다
+ */
+
+export type RecKind = 'doc' | 'faq' | 'script' | 'nba'
+/** 추천 이력에 상담사 활용을 남긴다 (실패해도 화면은 그대로) */
+export function recEvent(callId: string, kind: RecKind, ref: string | number, action: 'open' | 'adopt' | 'unadopt' | 'vote', value?: number) {
+  api(`/calls/${callId}/recommend-events`, { method: 'POST', json: { kind, ref: String(ref), action, value } }).catch(() => {})
+}
+
+const STG: Record<string, string> = { open: 's1', verify: 's2', empathy: 's3', guide: 's4', hold: 's5', close: 's6' }
+const CAT: Record<string, string> = { 확인: 'c1', 처리: 'c2', 안내: 'c3', 이관: 'c4', 후속: 'c5' }
+
+/** 근거 문서명 + 링크. 새 창으로 원문(근거 단락 표시)을 연다. 주소를 만들 수 없는 미리보기 창이면 화면 안에서 연다 */
+export function DocLink({ n, title, hl, callId, kind, label, refId }: { n: number; title?: string; hl?: string; callId?: string; kind?: RecKind; label?: string; refId?: string | number }) {
+  const [inline, setInline] = useState(false)
+  const url = docUrl(n, hl)
+  const log = () => { if (callId && kind) recEvent(callId, kind, refId ?? n, 'open') }
+  return <>
+    <a className="doclink" href={opaqueHref ? undefined : url} target="_blank" rel="noopener" title={`근거 문서 #${n}${title ? ' ' + title : ''} · 새 창으로 열기`}
+      onClick={(e) => { log(); if (opaqueHref) { e.preventDefault(); setInline(true) } }}>
+      <span aria-hidden="true">📄</span>{label ?? <>#{n}{title ? ' ' + title : ''}</>}<span className="ext" aria-hidden="true">↗</span></a>
+    {inline && createPortal(<div className="dlg" role="dialog" aria-label="근거 문서" onClick={(e) => { if (e.target === e.currentTarget) setInline(false) }}>
+      <div className="box docbox"><button className="x" aria-label="닫기" onClick={() => setInline(false)}>×</button><DocBody n={n} hl={hl} /></div></div>, document.body)}
+  </>
+}
+
+/** 근거 문서 보기 (/doc/:n?hl=근거 단락). 근거 단락이 있는 문단에 표시하고 그 자리로 옮긴다 */
+export function DocBody({ n, hl }: { n: number; hl?: string }) {
+  const { data: d, error } = useQuery({ queryKey: ['kms', n], queryFn: () => api<Rec & { kind: string }>(`/kms/${n}`) })
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'center' }) }, [d])
+  if (error) return <p className="empty">문서를 찾지 못했습니다: {(error as Error).message}</p>
+  if (!d) return <p className="empty">불러오는 중…</p>
+  const key = (hl || '').replace(/[.…]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  const paras = d.answer.split(/\n{2,}|\n(?=[■▶①②③④⑤\[]|\d+\.\s)/).map((x) => x.trim()).filter(Boolean)
+  const flat = (s: string) => s.replace(/\s+/g, ' ')
+  let hit = key ? paras.findIndex((p) => flat(p).includes(key)) : -1
+  if (hit < 0 && key) hit = paras.findIndex((p) => key.split(' ').filter((w) => w.length > 1).some((w) => flat(p).includes(w)))
+  return (
+    <article className="docv">
+      <div className="mute crumb">{d.kind === 'faq' ? 'FAQ' : '업무지식'} · {d.path || '유형 없음'} · {d.channel}{d.date ? ' · 기준일 ' + d.date : ''}</div>
+      <h1>#{d.n} {d.title}</h1>
+      {hit >= 0 && <p className="mute hlnote">노란색 단락이 추천 근거로 쓰인 부분입니다 (검색 단계에서 찾은 단락).</p>}
+      {paras.map((p, i) => i === hit ? <p key={i} className="hl" ref={ref as any}>{p}</p> : <p key={i}>{p}</p>)}
+    </article>
+  )
+}
+
+/** 단독 창: /doc/:n?hl=… */
+export function DocPage() {
+  const path = (location.hash.startsWith('#/doc/') ? location.hash.slice(1) : location.pathname)
+  const n = parseInt(path.split('/doc/')[1] || '0', 10)
+  const qs = new URLSearchParams(path.includes('?') ? path.split('?')[1] : location.search)
+  useEffect(() => { document.title = `근거 문서 #${n} · WiseN` }, [n])
+  return <main className="docpage"><div className="box"><DocBody n={n} hl={qs.get('hl') || undefined} /></div></main>
+}
+
+function FaqCard({ r, callId, say, top }: { r: Rec; callId: string; say: (m: string) => void; top?: boolean }) {
+  const [open, setOpen] = useState(false), [used, setUsed] = useState(false)
+  const q = r.title.replace(/^\[[^\]]+\]\s*/, '')
+  return (
+    <div className={'kc2 faq' + (top ? ' top' : '')}>
+      <div className="hd"><span className="badge faqb">FAQ</span><span className="tt">Q. {q}</span><span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
+      <div className="ev"><b className="qa">A.</b> {r.lead || r.evidence}</div>
+      {open && <pre className="raw">{r.answer.replace(/\n{2,}/g, '\n')}</pre>}
+      <div className="ft"><button className="rawb" aria-expanded={open} onClick={() => { setOpen(!open); if (!open) recEvent(callId, 'faq', r.n, 'open') }}>{open ? '답변 닫기 ▴' : '전체 답변 ▾'}</button>
+        <DocLink n={r.n} title={r.title} hl={r.evidence} callId={callId} kind="faq" label={`#${r.n} 원문`} />
+        <span className="sp" />
+        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { recEvent(callId, 'faq', r.n, 'adopt'); setUsed(true); try { await navigator.clipboard.writeText(r.lead) } catch { say('복사하지 못했습니다') } }}>{used ? '복사됨' : '답변 복사'}</button></div>
+    </div>
+  )
+}
+
+function ScriptCard({ s, callId, say }: { s: Script; callId: string; say: (m: string) => void }) {
+  const [used, setUsed] = useState(false)
+  return (
+    <div className="kc2 scr">
+      <div className="hd"><span className={'stg ' + (STG[s.stage] || '')}>{s.stageName}</span><span className="tt">{s.title}</span><span className="why" title="추천 이유">{s.why}</span></div>
+      <p className="body">{s.body}</p>
+      <div className="ft">{s.kmsNo ? <DocLink n={s.kmsNo} title={s.kmsTitle} callId={callId} kind="script" refId={s.id} label={`근거 #${s.kmsNo}`} /> : <span className="mute" style={{ fontSize: 12 }}>공통 스크립트</span>}
+        <span className="sp" />
+        <button className="soft sm" onClick={async () => { recEvent(callId, 'script', s.id, 'adopt'); setUsed(true); try { await navigator.clipboard.writeText(s.body) } catch { say('복사하지 못했습니다') } }}>{used ? '복사됨' : '문구 복사'}</button></div>
+    </div>
+  )
+}
+
+/** 업무지식 · FAQ · 스크립트 탭. 업무지식 목록은 Console 의 RecList 를 받아 그린다 */
+export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: string; say: (m: string) => void; docs: React.ReactNode }) {
+  const recs = a.recommendations || [], faq = a.faq || [], scripts = a.scripts || []
+  const [tab, setTab] = useState<'doc' | 'faq' | 'script'>('doc')
+  const seen = useRef<Record<string, string>>({}), [fresh, setFresh] = useState<Record<string, boolean>>({})
+  useEffect(() => { setTab('doc'); seen.current = {}; setFresh({}) }, [callId])
+  // 다른 탭에 새 추천이 들어오면 점으로 알린다
+  useEffect(() => {
+    const now = { faq: faq.map((x) => x.n).join(), script: scripts.map((x) => x.id).join() } as Record<string, string>
+    const f: Record<string, boolean> = { ...fresh }
+    for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k] && tab !== k) f[k] = true; seen.current[k] = now[k] }
+    setFresh(f)
+  }, [faq.map((x) => x.n).join(), scripts.map((x) => x.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (k: 'doc' | 'faq' | 'script') => { setTab(k); setFresh((f) => ({ ...f, [k]: false })) }
+  return (
+    <div className="atabs">
+      <div className="seg2" role="tablist" aria-label="추천 대상">
+        <button role="tab" aria-selected={tab === 'doc'} onClick={() => go('doc')}>업무지식<b>{recs.length}</b></button>
+        <button role="tab" aria-selected={tab === 'faq'} onClick={() => go('faq')} className={fresh.faq ? 'nw' : ''}>FAQ<b>{faq.length}</b></button>
+        <button role="tab" aria-selected={tab === 'script'} onClick={() => go('script')} className={fresh.script ? 'nw' : ''}>스크립트<b>{scripts.length}</b></button>
+      </div>
+      <div className="apane">
+        {tab === 'doc' && docs}
+        {tab === 'faq' && (faq.length ? <div className="recs">{faq.map((r, i) => <FaqCard key={r.n} r={r} callId={callId} say={say} top={i === 0} />)}</div>
+          : <p className="empty">질문·답변이 등록된 FAQ 중 지금 대화와 맞는 것이 나오면 보여 줍니다.</p>)}
+        {tab === 'script' && (scripts.length ? <div className="recs">{scripts.map((s) => <ScriptCard key={s.id} s={s} callId={callId} say={say} />)}</div>
+          : <p className="empty">상담유형·대화 단계에 맞는 등록 스크립트를 추천합니다.</p>)}
+      </div>
+    </div>
+  )
+}
+
+/** 다음 할 일 (Next Best Action): 룰 기반 처리 액션. 처리하면 체크 → 추천 이력에 '채택' */
+export function NbaList({ nba, callId, compact }: { nba: Nba[]; callId: string; compact?: boolean }) {
+  const [done, setDone] = useState<Set<number>>(new Set())
+  useEffect(() => setDone(new Set()), [callId])
+  const words = useCall((s) => s.snap?.analysis?.keywords) || []
+  if (!nba.length) return <p className="empty">상담유형이 정해지면 그 유형의 처리 액션(룰)을 보여 줍니다.</p>
+  return (
+    <ol className={'nbal' + (compact ? ' cmp' : '')}>
+      {nba.map((x, i) => {
+        const on = done.has(x.id)
+        return <li key={x.id} className={on ? 'done' : ''}>
+          <button className="chk" role="checkbox" aria-checked={on} title={on ? '처리 완료 취소' : '처리 완료로 표시'}
+            onClick={() => { const t = new Set(done); if (on) t.delete(x.id); else t.add(x.id); setDone(t); recEvent(callId, 'nba', x.id, on ? 'unadopt' : 'adopt') }}>{on ? '✓' : i + 1}</button>
+          <span className={'cat ' + (CAT[x.category] || '')}>{x.category}</span>
+          <span className="act" title={x.why}><Mark s={x.action} words={words} /></span>
+          {x.kmsNo && <DocLink n={x.kmsNo} title={x.kmsTitle} callId={callId} kind="nba" refId={x.id} label={`#${x.kmsNo}`} />}
+        </li>
+      })}
+    </ol>
+  )
+}

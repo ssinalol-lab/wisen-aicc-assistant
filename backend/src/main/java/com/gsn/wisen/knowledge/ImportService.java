@@ -42,7 +42,7 @@ public class ImportService {
         List<Item> all = new ArrayList<>(p.add()); all.addAll(p.chg());
         for (Item i : all) {
             if ("types".equals(p.kind())) ks.saveType(new KnowledgeService.TypeInput(i.c(), i.l(), i.m(), i.s()), actor);
-            else ks.saveKms(new KnowledgeService.KmsInput(i.n(), i.t(), i.a(), i.c(), i.ch(), i.x()), actor);
+            else ks.saveKms(new KnowledgeService.KmsInput(i.n(), i.t(), i.a(), i.c(), i.ch(), i.x(), null), actor);
         }
         return Map.of("applied", all.size(), "index", ks.reindex());
     }

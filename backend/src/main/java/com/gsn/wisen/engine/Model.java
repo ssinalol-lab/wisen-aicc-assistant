@@ -7,7 +7,9 @@ public final class Model {
     private Model() {}
 
     /** 상담지식: n 번호, t 제목, a 답변, p 유형 경로, c 소분류 코드, ch 채널, x 상충 메모, d 기준일, dup 제목 중복 번호, src 원본·수정·신규. */
-    public record Doc(int n, String t, String a, String p, String c, String ch, String x, String d, List<Integer> dup, String src) {}
+    public record Doc(int n, String t, String a, String p, String c, String ch, String x, String d, List<Integer> dup, String src, String k) {
+        public boolean faq() { return "faq".equals(k); }
+    }
 
     public record TypeCode(String c, String l, String m, String s) {}
 

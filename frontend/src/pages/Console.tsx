@@ -1,3 +1,4 @@
+import { AssistTabs, DocLink, NbaList, recEvent } from '../components/Assist'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -18,8 +19,8 @@ export default function Console({ me }: { me: Me }) {
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
   const [tab, setTab] = useState<'k' | 't' | 'a'>('k'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
-  const [stepsOpen, setStepsOpen] = useState(() => { const v = localStorage.getItem('wisen-console-steps'); return v == null ? window.innerHeight >= 860 : v === '1' })
-  const toggleSteps = () => setStepsOpen((o) => { try { localStorage.setItem('wisen-console-steps', o ? '0' : '1') } catch { /* 무시 */ } return !o })
+  const [stepsOpen, setStepsOpen] = useState(() => localStorage.getItem('wisen-console-steps2') === '1') // 다음 할 일(룰)이 위에 있어 처리 절차는 접어 둔다
+  const toggleSteps = () => setStepsOpen((o) => { try { localStorage.setItem('wisen-console-steps2', o ? '0' : '1') } catch { /* 무시 */ } return !o })
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [main, setMain] = useState<'assist' | 'sum' | 'qa'>('assist')
   const nav = useNavigate()
   useCallStream(snap?.callId)
@@ -124,18 +125,19 @@ export default function Console({ me }: { me: Me }) {
           </div>
           {main === 'assist' && <>
             <div className="card grow recc">
-              <div className="scroll recs">
-                <RecList recs={recs} callId={id} words={qWords} say={say} />
+              <AssistTabs a={a} callId={id} say={say} docs={<div className="scroll recs">
+                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} />
                 {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
                   <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
-              </div>
+              </div>} />
             </div>
             <div className="card nxt">
-              <h2 className="ai">다음 할 일 · 처리 절차 {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-              {a.nextAction ? <>
+              <h2 className="ai">다음 할 일 <small className="mute rb">유형별 룰{cls ? ' · ' + (cls.selected?.small || cls.small) : ''}</small> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+              <NbaList nba={a.nba || []} callId={id} />
+              {a.nextAction && <>
                 <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>
                 {steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
-              </> : <p className="empty">추천 지식이 정해지면 단계별 처리 절차를 보여줍니다.</p>}
+              </>}
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
@@ -266,7 +268,7 @@ export function KmsSearch({ code }: { code?: string }) {
  * - 고정(📌)하거나 [상담에 활용]한 문서는 맨 위에 남는다.
  * - 새로 들어온 문서는 NEW, 밀려난 문서는 아래 "이전 추천"에 모인다(최대 5건).
  */
-export function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void }) {
+export function RecList({ recs, callId, words, say, typeCode }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void; typeCode?: string }) {
   const [shown, setShown] = useState<Rec[]>([]), [pending, setPending] = useState<Rec[] | null>(null)
   const [pins, setPins] = useState<Rec[]>([]), [prev, setPrev] = useState<Rec[]>([]), [fresh, setFresh] = useState<Set<number>>(new Set())
   const [hover, setHover] = useState(false), [open, setOpen] = useState<Set<number>>(new Set())
@@ -289,7 +291,7 @@ export function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: str
   const toggle = (n: number, o: boolean) => setOpen((s) => { const t = new Set(s); if (o) t.add(n); else t.delete(n); return t })
   const list = [...pins, ...shown.filter((r) => !pins.some((p) => p.n === r.n))]
   const pendNew = pending ? pending.filter((r) => !shown.some((x) => x.n === r.n)).length : 0
-  const card = (r: Rec, i: number, old?: boolean) => <RecCard key={r.n} r={r} top={!old && i === 0} callId={callId} words={words} say={say}
+  const card = (r: Rec, i: number, old?: boolean) => <RecCard key={r.n} r={r} top={!old && i === 0} callId={callId} words={words} say={say} typeHit={!!typeCode && r.code === typeCode}
     pinned={pins.some((p) => p.n === r.n)} isNew={fresh.has(r.n)} old={old} onPin={(on) => pin(r, on)} onOpen={(o) => toggle(r.n, o)} />
   return (
     <div className="reclist" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
@@ -301,7 +303,7 @@ export function RecList({ recs, callId, words, say }: { recs: Rec[]; callId: str
   )
 }
 
-function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void; pinned?: boolean; isNew?: boolean; old?: boolean; onPin?: (on: boolean) => void; onOpen?: (open: boolean) => void }) {
+function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen, typeHit }: { r: Rec; top?: boolean; callId: string; words: string[]; say: (m: string) => void; pinned?: boolean; isNew?: boolean; old?: boolean; onPin?: (on: boolean) => void; onOpen?: (open: boolean) => void; typeHit?: boolean }) {
   const qc = useQueryClient()
   const [fb, setFb] = useState(0), [cp, setCp] = useState('상담에 활용'), [raw, setRaw] = useState(false)
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
@@ -311,10 +313,11 @@ function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen
         {onPin && <button className={'pinb' + (pinned ? ' on' : '')} aria-pressed={!!pinned} title={pinned ? '고정 해제' : '맨 위에 고정'} aria-label={pinned ? '고정 해제' : '맨 위에 고정'} onClick={() => onPin(!pinned)}>📌</button>}</div>
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
       {raw && <pre className="raw">{r.answer.replace(/\n{2,}/g, '\n')}</pre>}
-      <div className="ft"><button className="rawb" aria-expanded={raw} onClick={() => { setRaw(!raw); onOpen?.(!raw) }}>{raw ? '원문 닫기 ▴' : '원문 보기 ▾'}</button><span className="src" title={`${r.path} · ${r.channel}`}>{r.path} · {r.channel}</span>
+      <div className="ft"><button className="rawb" aria-expanded={raw} onClick={() => { setRaw(!raw); onOpen?.(!raw); if (!raw) recEvent(callId, 'doc', r.n, 'open') }}>{raw ? '원문 닫기 ▴' : '원문 보기 ▾'}</button>
+        <span className="src" title={`근거 문서 · ${r.path} · ${r.channel}`}>{typeHit && <span className="tmatch" title="지금 상담유형(실시간 분류·상담사 지정)과 같은 유형의 지식">✓ 유형 일치</span>}<DocLink n={r.n} title={r.title} hl={r.evidence} callId={callId} kind="doc" label="근거 문서" /> <span className="pth">{r.path}</span></span>
         <button className="ghost sm" onClick={() => vote(1).catch((e) => say(e.message))} aria-pressed={fb > 0}>{fb > 0 ? '적합 반영' : '적합'}</button>
         <button className="ghost sm" onClick={() => vote(-1).catch((e) => say(e.message))} aria-pressed={fb < 0}>{fb < 0 ? '부적합 반영' : '부적합'}</button>
-        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { onPin?.(true); try { await navigator.clipboard.writeText(r.lead); setCp('복사됨 · 고정') } catch { setCp('고정됨') } }}>{cp}</button>
+        <button className={(top ? 'pri' : 'soft') + ' sm'} onClick={async () => { onPin?.(true); recEvent(callId, 'doc', r.n, 'adopt'); try { await navigator.clipboard.writeText(r.lead); setCp('복사됨 · 고정') } catch { setCp('고정됨') } }}>{cp}</button>
       </div>
     </div>
   )

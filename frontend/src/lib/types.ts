@@ -4,11 +4,17 @@ export interface TypeRef { code: string; large: string; middle: string; small: s
 export interface Rec {
   n: number; title: string; answer: string; path: string; code: string; channel: string; conflict: string; date: string
   dup: number[]; source: string; score: number; raw: number; keywordScore: number; vectorScore: number; evidence: string; lead: string
+  /** faq: 질문·답변 쌍 · doc: 문서형 업무지식 */
+  kind?: 'faq' | 'doc'
 }
+/** 추천 스크립트 (등록 문구, 상담유형·대화 단계) */
+export interface Script { id: number; stage: string; stageName: string; title: string; body: string; why: string; kmsNo?: number; kmsTitle?: string }
+/** 다음 할 일 (Next Best Action, 룰 기반) */
+export interface Nba { id: number; action: string; category: string; why: string; kmsNo?: number; kmsTitle?: string }
 export interface Check { id: string; n: string; a: string; w: number; sc: number | null; why: string; ev: number[]; flag: boolean; crit: boolean; pend: boolean }
 export interface Analysis {
   classification?: TypeRef & { alt?: TypeRef; candidates?: TypeRef[]; selected?: TypeRef & { by: string; at: string } }
-  keywords?: string[]; recommendations?: Rec[]
+  keywords?: string[]; recommendations?: Rec[]; faq?: Rec[]; scripts?: Script[]; nba?: Nba[]
   nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
   similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number
   timing?: { taMs: number; assistMs: number }

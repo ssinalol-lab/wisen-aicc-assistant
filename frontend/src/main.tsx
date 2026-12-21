@@ -10,11 +10,12 @@ import './theme.css'
 import App from './App'
 import Embed from './pages/Embed'
 import EmbedDemo from './pages/EmbedDemo'
+import { DocPage } from './components/Assist'
 import { OFFLINE, routePath } from './offline/env'
 
-// /embed: CCAP iframe 용 AI Assist (머리글·메뉴 없음), /embed/demo: CCAP 모형 옆에 붙인 연동 확인 화면
+// /embed: CCAP 옆 별도 창(SSO)으로 여는 AI Assist (머리글·메뉴 없음), /embed/demo: CCAP 모형과 연동 확인 화면, /doc/:n: 추천 근거 문서
 const path = routePath()
-const Root = path.startsWith('/embed/demo') ? EmbedDemo : path.startsWith('/embed') ? Embed : null
+const Root = path.startsWith('/embed/demo') ? EmbedDemo : path.startsWith('/embed') ? Embed : path.startsWith('/doc/') ? DocPage : null
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } })
 

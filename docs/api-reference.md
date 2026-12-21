@@ -1,6 +1,6 @@
 # WiseN AICC 어시스턴트 API 명세서
 
-기준: main `45e2e14` · 2026-12-18 · 예시는 PC 데모 서버에 실제로 보낸 요청과 받은 응답입니다 (긴 배열은 앞 2건만, 긴 문장은 160자에서 자름).
+기준: main `7b683d3` · 2026-12-21 · 예시는 PC 데모 서버에 실제로 보낸 요청과 받은 응답입니다 (긴 배열은 앞 2건만, 긴 문장은 160자에서 자름).
 
 **2026-12-19 판 변경점 (2026-12-16 판 대비)**
 
@@ -11,7 +11,7 @@
 | 시연 응대 품질 | `POST /api/v1/calls` 에 `variants` (noGreet·noVerify·noEmpathy·ban·pii·noClose·dropCond·vague). snapshot `ops`, 통화 기록에 저장 |
 | AI QA 결과 | snapshot `qa` 에 `rubric`(id·name·version·기준점·항목별 방식·기준 문구)·`llm`(AI 채점 여부). KMS 일치 사유 문구를 쉬운 문장으로 |
 | AI Summary | summary 에 `followUps`(약속·후속 조치)·`durationSec`·`kmsDocs`(참조 KMS). 엔진 `/summary/consult` 응답에 선택 필드 `follow_ups` |
-| CCAP 임베드 | `/embed` 화면(iFrame), `/wisen-dock.js` 도킹 스크립트. `/embed` 에만 CSP `frame-ancestors 'self' {WISEN_EMBED_FRAME_ANCESTORS}`. postMessage 계약은 설계서 4.2.1 |
+| CCAP 연동 AI Assist | `/embed` 화면(CCAP 에서 SSO 로 여는 별도 창, iFrame 미사용), `/wisen-dock.js` 창 열기·자석 스크립트, SSO 티켓 `POST /auth/sso-ticket` → `POST /auth/sso`. CSP `frame-ancestors 'self'`. postMessage 계약은 설계서 4.2.1 |
 | AI QA 채점 `/qa/score` | AutoQA 채점 API 명세서 v1.0.0 과 정합. 검사 순서 형식(422) → 발화(400) → 길이(400) → 평가 항목(422) → KMS(404). id·weight·scope·scope_count·conversation_id 형식 검사, 500 INTERNAL_ERROR 오류 본문 |
 | AI QA 결과 보정 | score 0.5점 단위·0~weight, evidence 범위 안·중복 제거·오름차순·최대 8개, reason·comment 200자. score null(status=partial) 항목은 규칙 채점 점수 유지 |
 | AI QA 채점 서버 주소 | `WISEN_AI_QA_BASE_URL` (채점만 별도 서버로). `GET /api/v1/system/engines` 에 `aiQa` |
@@ -50,17 +50,17 @@
 
 HTTP 400
 ```json
-{"traceId": "8199b5de", "code": "bad_request", "message": "발화를 입력하세요"}
+{"code": "bad_request", "traceId": "c36ad8fa", "message": "발화를 입력하세요"}
 ```
 
 HTTP 403
 ```json
-{"traceId": "9d10bf36", "code": "forbidden", "message": "권한이 없습니다"}
+{"code": "forbidden", "traceId": "e4a38479", "message": "권한이 없습니다"}
 ```
 
 HTTP 404
 ```json
-{"traceId": "6e2a9898", "code": "not_found", "message": "통화 NOPE을(를) 찾을 수 없습니다"}
+{"code": "not_found", "traceId": "1758d6e4", "message": "통화 NOPE을(를) 찾을 수 없습니다"}
 ```
 
 **형식.** 시각은 Asia/Seoul ISO-8601, 통화 ID 는 `C{yyyyMMdd}-{6자리}`, 평가 통화 ID 는 `{상담사}-{날짜}-{순번}`. 동작 API 는 `:play` 처럼 경로 끝에 동사를 붙입니다.
@@ -88,6 +88,8 @@ HTTP 404
 | 계정·권한 | `GET /api/v1/admin/users` | 사용자 목록 (비활성 포함) | users |
 | 계정·권한 | `POST /api/v1/admin/users` | 사용자 추가 | users |
 | 계정·권한 | `PUT /api/v1/admin/users/{id}` | 사용자 수정 (이름·팀·역할·사용 여부) | users |
+| 계정·권한 | `POST /api/v1/auth/sso` | SSO 티켓을 사용자로 교환 (AI Assist 창이 재로그인 없이 시작) | 없음 (티켓 서명·만료·1회 사용 확인) |
+| 계정·권한 | `POST /api/v1/auth/sso-ticket` | AI Assist 창용 일회용 SSO 티켓 발급 (60초, 1회) | 로그인 |
 | 계정·권한 | `GET /api/v1/me` | 현재 사용자와 기능 권한 | 로그인 |
 | 상담 지원 | `POST /api/v1/calls` | 통화 세션 만들기 (시나리오 지정) | console |
 | 상담 지원 | `GET /api/v1/calls/{id}/ccap-preview` | CCAP 저장 데이터 미리보기 | console |
@@ -111,7 +113,7 @@ HTTP 404
 | 지식 관리 | `DELETE /api/v1/consult-types/{code}` | 상담유형 삭제 | km |
 | 지식 관리 | `POST /api/v1/import/{id}:apply` | 미리보기 반영 후 재색인 | km |
 | 지식 관리 | `POST /api/v1/import:preview` | 파일 반영 미리보기 (kind = kms·type, 신규·변경·삭제) | km |
-| 지식 관리 | `GET /api/v1/kms` | KMS 목록 (q 검색어, code 상담유형) | 로그인 |
+| 지식 관리 | `GET /api/v1/kms` | KMS 목록 (q 검색어, code 상담유형, kind faq·doc) | 로그인 |
 | 지식 관리 | `POST /api/v1/kms` | KMS 신규 등록 | km |
 | 지식 관리 | `GET /api/v1/kms/search` | KMS 검색 (원격 AI 엔진이면 엔진 /kms/search) | 로그인 |
 | 지식 관리 | `GET /api/v1/kms/{n}` | KMS 한 건 | 로그인 |
@@ -164,9 +166,25 @@ HTTP 404
 | 시스템 | `GET /api/v1/audit-logs` | 변경 이력 (target 필터) | 로그인 |
 | 시스템 | `GET /api/v1/system/interfaces` | 연동 인터페이스 목록 (IF-01~21) | 로그인 |
 | 시스템 | `GET /api/v1/system/status` | 구성 요소 상태 (KMS·색인·sLLM) | 로그인 |
+| 엔진 상태 | `GET /api/v1/admin/engine-link` | 엔진 연동 설정 조회 |  |
+| 엔진 상태 | `PUT /api/v1/admin/engine-link` | 엔진 연동 설정 저장 |  |
+| 엔진 상태 | `POST /api/v1/admin/engine-link/test` | POC 연동 서버 연결 시험 |  |
 | 엔진 상태 | `POST /api/v1/admin/kms-index` | KMS 사전 처리 시작 (엔진 /kms/index) |  |
 | 엔진 상태 | `GET /api/v1/admin/kms-index/{jobId}` | KMS 사전 처리 진행 확인 |  |
 | 엔진 상태 | `GET /api/v1/system/engines` | 엔진 연결 상태 |  |
+| Agent Assist 추천 | `GET /api/v1/assist/nba-rules` | Next Best Action 룰 목록 (조건: always 유형 일치 · keyword 고객 발화 키워드 · neg 부정 감정) | 로그인 |
+| Agent Assist 추천 | `POST /api/v1/assist/nba-rules` | NBA 룰 추가 | km |
+| Agent Assist 추천 | `PUT /api/v1/assist/nba-rules/{id}` | NBA 룰 수정 | km |
+| Agent Assist 추천 | `DELETE /api/v1/assist/nba-rules/{id}` | NBA 룰 삭제 | km |
+| Agent Assist 추천 | `POST /api/v1/assist/preview` | 룰 미리보기: 상담유형·고객 발화를 넣으면 추천될 스크립트·다음 할 일 | km |
+| Agent Assist 추천 | `GET /api/v1/assist/recommend-logs` | 추천 이력 조회 (최근 300건 안에서 상담사·종류·유형·채택 여부 필터) | km |
+| Agent Assist 추천 | `GET /api/v1/assist/recommend-stats` | 추천 통계: 추천 건수, 클릭률·채택률, 종류별·상담유형별·지식별·일자별, 보완 대상 지식 | km |
+| Agent Assist 추천 | `GET /api/v1/assist/scripts` | 스크립트 목록 (단계: open·verify·empathy·guide·hold·close) | 로그인 |
+| Agent Assist 추천 | `POST /api/v1/assist/scripts` | 스크립트 추가 | km |
+| Agent Assist 추천 | `PUT /api/v1/assist/scripts/{id}` | 스크립트 수정 | km |
+| Agent Assist 추천 | `DELETE /api/v1/assist/scripts/{id}` | 스크립트 삭제 | km |
+| Agent Assist 추천 | `POST /api/v1/calls/{id}/recommend-events` | 상담사 활용 기록 (action: open 원문·근거 열기 · adopt 상담에 활용·복사·처리 완료 · unadopt · vote ±1) | 로그인 |
+| Agent Assist 추천 | `GET /api/v1/calls/{id}/recommend-logs` | 통화 한 건의 추천 이력 (추천 결과·근거 문서·클릭·채택) | 로그인 |
 
 ### 2.1 계정·권한
 
@@ -210,8 +228,8 @@ HTTP 404
 응답 200
 ```json
 {
-  "features": [{"name": "상담 화면", "code": "console"}, "… 외 7건"],
-  "roles": [{"users": 14, "role": "agent", "features": ["console"], "name": "상담사"}, "… 외 3건"]
+  "roles": [{"name": "상담사", "features": ["console"], "role": "agent", "users": 14}, "… 외 3건"],
+  "features": [{"code": "console", "name": "상담 화면"}, "… 외 7건"]
 }
 ```
 
@@ -227,7 +245,7 @@ HTTP 404
 
 응답 200
 ```json
-{"role": "lead", "features": ["console", "coach"]}
+{"features": ["console", "coach"], "role": "lead"}
 ```
 
 #### `GET /api/v1/admin/users`
@@ -298,6 +316,42 @@ HTTP 404
 }
 ```
 
+#### `POST /api/v1/auth/sso`
+
+SSO 티켓을 사용자로 교환 (AI Assist 창이 재로그인 없이 시작). 권한: 없음 (티켓 서명·만료·1회 사용 확인)
+
+참고: AI Assist 창(/embed?sso=…)이 티켓을 사용자로 바꾼다. 다시 쓰거나 만료되면 400
+
+요청: `POST /api/v1/auth/sso`
+
+```json
+{
+  "ticket": "QTEwMjEuMTc5Nzg2MTEyODU1OS45NzI5NjljOTBmMGFmZmNh.j9in-reYKE_0zXeYROgExVpJJdk-djVtbTAREiVcEVM"
+}
+```
+
+응답 200
+```json
+{"name": "김하늘", "team": "복지몰 1팀", "userId": "A1021", "role": "agent"}
+```
+
+#### `POST /api/v1/auth/sso-ticket`
+
+AI Assist 창용 일회용 SSO 티켓 발급 (60초, 1회). 권한: 로그인
+
+참고: 통합 어드민·CCAP 가 AI Assist 새 창을 열기 직전에 받는다. 60초·1회용. 운영은 SAML 2.0 + AD SSO 와 연결
+
+요청: `POST /api/v1/auth/sso-ticket`
+
+응답 200
+```json
+{
+  "ticket": "QTEwMjEuMTc5Nzg2MTEyODU1OS45NzI5NjljOTBmMGFmZmNh.j9in-reYKE_0zXeYROgExVpJJdk-djVtbTAREiVcEVM",
+  "expiresInSec": 60,
+  "userId": "A1021"
+}
+```
+
 #### `GET /api/v1/me`
 
 현재 사용자와 기능 권한. 권한: 로그인
@@ -334,7 +388,7 @@ HTTP 404
 응답 200
 ```json
 {
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "scenarioId": "S01",
@@ -362,16 +416,16 @@ HTTP 404
 
 CCAP 저장 데이터 미리보기. 권한: console
 
-요청: `GET /api/v1/calls/C20261219-65E218/ccap-preview`
+요청: `GET /api/v1/calls/C20261221-87A9C6/ccap-preview`
 
 응답 200
 ```json
 {
-  "callId": "C20261219-65E218",
-  "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+  "callId": "C20261221-87A9C6",
+  "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
   "summary": {
-    "action": "본인 확인 후 비밀번호 초기화 안내",
     "result": "고객이 재설정 후 로그인 확인",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
     "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)"
   },
   "keywords": ["로그인", "… 외 3건"],
@@ -387,7 +441,7 @@ CCAP 저장 데이터 미리보기. 권한: console
 
 참고: code 를 null 로 보내면 AI 자동 분류로 되돌림. 이후 analysis.classification.selected 에 반영되고, 통화 종료 시 요약·CCAP consultType(by=agent)이 이 유형을 따름
 
-요청: `PUT /api/v1/calls/C20261219-65E218/classification`
+요청: `PUT /api/v1/calls/C20261221-87A9C6/classification`
 
 ```json
 {"code": "CT2000201"}
@@ -396,12 +450,12 @@ CCAP 저장 데이터 미리보기. 권한: console
 응답 200
 ```json
 {
-  "code": "CT2000201",
-  "small": "로그인방법문의",
-  "middle": "사이트 로그인",
   "large": "시스템문의",
+  "middle": "사이트 로그인",
+  "small": "로그인방법문의",
+  "code": "CT2000201",
   "by": "agent",
-  "at": "04:27:43"
+  "at": "22:51:02"
 }
 ```
 
@@ -409,7 +463,7 @@ CCAP 저장 데이터 미리보기. 권한: console
 
 추천 지식 적합(+1)·부적합(-1) 피드백. 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218/feedback`
+요청: `POST /api/v1/calls/C20261221-87A9C6/feedback`
 
 ```json
 {"kmsNo": 54, "vote": 1}
@@ -417,14 +471,14 @@ CCAP 저장 데이터 미리보기. 권한: console
 
 응답 200
 ```json
-{"54": 3}
+{"54": 1}
 ```
 
 #### `POST /api/v1/calls/{id}/segments:import`
 
 전사 텍스트·Contact Lens JSON 붙여넣기 적재. 권한: console
 
-요청: `POST /api/v1/calls/C20261219-C72E27/segments:import`
+요청: `POST /api/v1/calls/C20261221-8E26A0/segments:import`
 
 ```json
 {"text": "고객: 주문한 지 4일 됐는데 아직 출고가 안 됐어요\n상담사: 불편을 드려 죄송합니다. 주문 내역 확인해 드리겠습니다."}
@@ -439,12 +493,12 @@ CCAP 저장 데이터 미리보기. 권한: console
 
 통화 상태 전체 (재연결 복구용). 권한: 로그인
 
-요청: `GET /api/v1/calls/C20261219-65E218/snapshot`
+요청: `GET /api/v1/calls/C20261221-87A9C6/snapshot`
 
 응답 200
 ```json
 {
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "scenarioId": "S01",
@@ -456,10 +510,10 @@ CCAP 저장 데이터 미리보기. 권한: console
   "customer": "-",
   "source": "시연 대본",
   "speed": 0,
-  "seq": 39,
+  "seq": 40,
   "scriptLength": 11,
   "position": 1,
-  "startedAt": 1797622062995,
+  "startedAt": 1797861062595,
   "segments": [
     {
       "idx": 0,
@@ -474,41 +528,41 @@ CCAP 저장 데이터 미리보기. 권한: console
   ],
   "analysis": {
     "classification": {
-      "code": "CT2000203",
-      "confidence": 77,
-      "small": "ID/PW문의",
-      "middle": "사이트 로그인",
       "large": "시스템문의",
+      "middle": "사이트 로그인",
+      "small": "ID/PW문의",
+      "confidence": 74,
+      "code": "CT2000203",
       "alt": {
-        "code": "CT2000201",
-        "confidence": 14,
-        "small": "로그인방법문의",
+        "large": "시스템문의",
         "middle": "사이트 로그인",
-        "large": "시스템문의"
+        "small": "로그인방법문의",
+        "confidence": 15,
+        "code": "CT2000201"
       },
       "candidates": [
         {
-          "code": "CT2000203",
-          "confidence": 77,
-          "small": "ID/PW문의",
+          "large": "시스템문의",
           "middle": "사이트 로그인",
-          "large": "시스템문의"
+          "small": "ID/PW문의",
+          "confidence": 74,
+          "code": "CT2000203"
         },
         {
-          "code": "CT2000201",
-          "confidence": 14,
-          "small": "로그인방법문의",
+          "large": "시스템문의",
           "middle": "사이트 로그인",
-          "large": "시스템문의"
+          "small": "로그인방법문의",
+          "confidence": 15,
+          "code": "CT2000201"
         }
       ],
       "selected": {
-        "code": "CT2000201",
-        "small": "로그인방법문의",
-        "middle": "사이트 로그인",
         "large": "시스템문의",
+        "middle": "사이트 로그인",
+        "small": "로그인방법문의",
+        "code": "CT2000201",
         "by": "agent",
-        "at": "04:27:43"
+        "at": "22:51:02"
       }
     },
     "similar": [{"n": 1, "title": "[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)"}, "… 외 4건"],
@@ -525,6 +579,7 @@ CCAP 저장 데이터 미리보기. 권한: console
         "date": "",
         "dup": [],
         "source": "원본",
+        "kind": "doc",
         "score": 100,
         "raw": 1.0,
         "keywordScore": 0.0,
@@ -532,11 +587,50 @@ CCAP 저장 데이터 미리보기. 권한: console
         "evidence": "1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내",
         "lead": "본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다.\n1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내\n2. 비밀번호를 분실한 경우 :…"
       },
-      "… 외 2건"
+      {
+        "n": 53,
+        "title": "[복지몰] 비밀번호 초기화 > 본인인증 미운영",
+        "answer": "본인인증을 운영하지 않는 근무처는 미인증 상태로 이용하므로 아래 내용에 따라 업무를 처리합니다.\n1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도…",
+        "path": "시스템문의 > 사이트 로그인 > ID/PW문의",
+        "code": "CT2000203",
+        "channel": "복지몰",
+        "conflict": "",
+        "date": "",
+        "dup": [],
+        "source": "원본",
+        "kind": "doc",
+        "score": 80,
+        "raw": 0.8,
+        "keywordScore": 0.0,
+        "vectorScore": 0.0,
+        "evidence": "1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내",
+        "lead": "본인인증을 운영하지 않는 근무처는 미인증 상태로 이용하므로 아래 내용에 따라 업무를 처리합니다.\n1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도…"
+      }
+    ],
+    "faq": [
+      {
+        "n": 58,
+        "title": "[복지몰] PC에서 로그인은 어떻게 하나요?",
+        "answer": "복지몰 접속 후 아래 단계로 로그인 가능합니다. \n1. 복지몰 홈페이지 접속 \n2. 그룹사을 선택합니다. (생략되는 고객사 있음)\n3. 아이디(사번)와 비밀번호를 입력하여 로그인합니다.\n* 아이디나 비밀번호를 분실하…",
+        "path": "시스템문의 > 사이트 로그인 > 로그인방법문의",
+        "code": "CT2000201",
+        "channel": "복지몰",
+        "conflict": "",
+        "date": "",
+        "dup": [],
+        "source": "원본",
+        "kind": "faq",
+        "score": 90,
+        "raw": 0.9,
+        "keywordScore": 0.0,
+        "vectorScore": 0.0,
+        "evidence": "* 아이디나 비밀번호를 분실하신 경우, 로그인 화면 하단의 [사번/아이디 찾기] 또는 [비밀번호 재설정]을 이용하도록 안내 필요",
+        "lead": "복지몰 접속 후 아래 단계로 로그인 가능합니다. \n1. 복지몰 홈페이지 접속 \n2. 그룹사을 선택합니다. (생략되는 고객사 있음)\n3. 아이디(사번)와 비밀번호를 입력하여 로그인합니다.\n* 아이디나 비밀번호를 분실하…"
+      }
     ],
     "nextAction": {
-      "sourceKmsNo": 54,
       "text": "본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…",
+      "sourceKmsNo": 54,
       "steps": ["초기비밀번호 정책 언급가능 / 실제 초기비밀번호 언급 불가", "… 외 3건"],
       "answer": "본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…",
       "answerSources": [{"kms_no": 54, "title": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객"}]
@@ -558,25 +652,40 @@ CCAP 저장 데이터 미리보기. 권한: console
     ],
     "ta": {"emotion": "neg", "trend": ["neg"], "negCount": 1, "fromStt": false, "intents": []},
     "maskTotal": 0,
-    "timing": {"taMs": 2.667913, "assistMs": 0.906159},
+    "timing": {"taMs": 2.115802, "assistMs": 1.447152},
     "engine": {
       "mode": "remote",
-      "ta": {"ms": 1, "status": "ok"},
-      "recommend": {"ms": 1, "status": "ok"},
-      "answer": {"ms": 0, "status": "ok"}
-    }
+      "ta": {"ms": 1, "matched": true, "status": "ok"},
+      "recommend": {"status": "ok", "ms": 1},
+      "answer": {"status": "ok", "ms": 0}
+    },
+    "scripts": [
+      {
+        "id": 1,
+        "stage": "open",
+        "stageName": "첫인사",
+        "title": "첫인사",
+        "body": "감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?",
+        "why": "단계: 첫인사"
+      },
+      "… 외 2건"
+    ],
+    "nba": [
+      {"id": 91, "action": "고객 불만 감지: 공감 표현 후 처리 예상 시간부터 안내", "category": "안내", "why": "고객 부정 감정"},
+      "… 외 3건"
+    ]
   },
   "summary": {
-    "ms": 3016.288298,
-    "keywords": ["로그인", "… 외 3건"],
-    "edited": false,
-    "inquiry": "사이트 로그인 · 로그인방법문의 — 고객: \"앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요\"",
-    "confirmed": false,
-    "action": "",
-    "by": "rule",
-    "recommendedKms": [58, "… 외 2건"],
     "result": " (후속 조치 없음)",
-    "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+    "recommendedKms": [58, "… 외 2건"],
+    "by": "rule",
+    "action": "",
+    "confirmed": false,
+    "inquiry": "사이트 로그인 · 로그인방법문의 — 고객: \"앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요\"",
+    "edited": false,
+    "keywords": ["로그인", "… 외 3건"],
+    "ms": 3023.352459,
+    "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
     "followUps": [],
     "durationSec": 3,
     "kmsDocs": [{"n": 58, "title": "[복지몰] PC에서 로그인은 어떻게 하나요?"}, "… 외 2건"]
@@ -610,13 +719,13 @@ CCAP 저장 데이터 미리보기. 권한: console
     "grade": "D",
     "pass": false,
     "engine": "rule",
-    "ms": 1.042813,
+    "ms": 1.516255,
     "rubric": {
       "id": "ksqi",
       "name": "KSQI 기본안",
       "version": 1,
       "std": "KSQI",
-      "th": {"review": 85.0, "conf": 60, "pass": 91.0},
+      "th": {"conf": 60, "review": 85.0, "pass": 91.0},
       "items": {
         "ivr": {
           "m": "ipcc",
@@ -663,7 +772,7 @@ CCAP 저장 데이터 미리보기. 권한: console
     },
     "llm": true
   },
-  "timings": [{"k": "발화 #1 분류", "v": 1.283546, "g": 3000}, "… 외 15건"]
+  "timings": [{"v": 1.602413, "k": "발화 #1 분류", "g": 3000}, "… 외 15건"]
 }
 ```
 
@@ -671,7 +780,7 @@ CCAP 저장 데이터 미리보기. 권한: console
 
 AI Summary 확정 (상담사 수정본). 권한: console
 
-요청: `PUT /api/v1/calls/C20261219-65E218/summary`
+요청: `PUT /api/v1/calls/C20261221-87A9C6/summary`
 
 ```json
 {
@@ -684,11 +793,11 @@ AI Summary 확정 (상담사 수정본). 권한: console
 응답 200
 ```json
 {
-  "callId": "C20261219-65E218",
-  "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+  "callId": "C20261221-87A9C6",
+  "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
   "summary": {
-    "action": "본인 확인 후 비밀번호 초기화 안내",
     "result": "고객이 재설정 후 로그인 확인",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
     "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)"
   },
   "keywords": ["로그인", "… 외 3건"],
@@ -702,7 +811,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 
 발화 직접 입력 (r = c 고객 · a 상담사). 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218/utterance`
+요청: `POST /api/v1/calls/C20261221-87A9C6/utterance`
 
 ```json
 {"r": "c", "t": "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"}
@@ -717,7 +826,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 
 통화 종료 (요약·AI QA 채점 시작, 녹취 송출 중지). 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218:end`
+요청: `POST /api/v1/calls/C20261221-87A9C6:end`
 
 응답 200
 ```json
@@ -728,7 +837,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 
 재생 일시정지. 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218:pause`
+요청: `POST /api/v1/calls/C20261221-87A9C6:pause`
 
 응답 200
 ```json
@@ -739,7 +848,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 
 시나리오 재생 시작 (speed 1·2·4·0=즉시). 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218:play`
+요청: `POST /api/v1/calls/C20261221-87A9C6:play`
 
 ```json
 {"speed": 0}
@@ -754,7 +863,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 
 한 줄 진행. 권한: console
 
-요청: `POST /api/v1/calls/C20261219-65E218:step`
+요청: `POST /api/v1/calls/C20261221-87A9C6:step`
 
 응답 200
 ```json
@@ -770,8 +879,8 @@ AI Summary 확정 (상담사 수정본). 권한: console
 응답 200
 ```json
 [
-  {"title": "모바일 앱 로그인 실패", "lines": 11, "id": "S01"},
-  {"title": "출고지연보상 신청", "lines": 11, "id": "S02"},
+  {"lines": 11, "title": "모바일 앱 로그인 실패", "id": "S01"},
+  {"lines": 11, "title": "출고지연보상 신청", "id": "S02"},
   "… 외 11건"
 ]
 ```
@@ -787,7 +896,7 @@ AI Summary 확정 (상담사 수정본). 권한: console
 | `url` | string |  |
 | `speed` | number |  |
 
-요청: `POST /api/v1/calls/C20261219-3E16EB/recording`
+요청: `POST /api/v1/calls/C20261221-6C74EE/recording`
 
 multipart: `speed=4`, `file=@call.wav`
 
@@ -803,8 +912,8 @@ multipart: `speed=4`, `file=@call.wav`
   "chunkMs": 200,
   "speed": 4.0,
   "sessions": [
-    {"speaker": "상담사", "direction": "TX", "channel": 1},
-    {"speaker": "고객", "direction": "RX", "channel": 0}
+    {"channel": 1, "direction": "TX", "speaker": "상담사"},
+    {"channel": 0, "direction": "RX", "speaker": "고객"}
   ]
 }
 ```
@@ -813,7 +922,7 @@ multipart: `speed=4`, `file=@call.wav`
 
 녹취 송출 중지
 
-요청: `POST /api/v1/calls/C20261219-3E16EB/recording:stop`
+요청: `POST /api/v1/calls/C20261221-6C74EE/recording:stop`
 
 응답 200
 ```json
@@ -824,7 +933,7 @@ multipart: `speed=4`, `file=@call.wav`
 
 (엔진 → WiseN) STT 전사 결과 수신. push 방식 STT 게이트웨이용. 헤더 X-Engine-Token. is_final=false 는 화면 자막만 갱신.
 
-요청: `POST /api/v1/ingest/stt/C20261219-C72E27/segments`
+요청: `POST /api/v1/ingest/stt/C20261221-8E26A0/segments`
 
 ```json
 {
@@ -855,19 +964,19 @@ multipart: `speed=4`, `file=@call.wav`
 ```json
 [
   {
-    "middle": "상품문의",
-    "source": "원본",
-    "code": "CT1000101",
-    "large": "주문/결제",
     "small": "상품문의",
+    "large": "주문/결제",
+    "code": "CT1000101",
+    "source": "원본",
+    "middle": "상품문의",
     "kmsCount": 16
   },
   {
-    "middle": "상품문의",
-    "source": "원본",
-    "code": "CT1000102",
-    "large": "주문/결제",
     "small": "상품제안",
+    "large": "주문/결제",
+    "code": "CT1000102",
+    "source": "원본",
+    "middle": "상품문의",
     "kmsCount": 1
   },
   "… 외 133건"
@@ -916,21 +1025,21 @@ multipart: `speed=4`, `file=@call.wav`
 
 미리보기 반영 후 재색인. 권한: km
 
-요청: `POST /api/v1/import/77c0cd43-07d2-4888-aa08-f18dda6d5e63:apply`
+요청: `POST /api/v1/import/5dbdc161-d718-4e40-a680-b45f381e6b36:apply`
 
 응답 200
 ```json
 {
+  "applied": 0,
   "index": {
     "docs": 139,
     "chunks": 354,
     "vocab": 3578,
     "dims": 4096,
     "used": 3227,
-    "builtAtMillis": 1797622069641,
-    "buildMs": 91
-  },
-  "applied": 0
+    "builtAtMillis": 1797861069495,
+    "buildMs": 107
+  }
 }
 ```
 
@@ -949,24 +1058,25 @@ multipart: `kind=kms`, `file=@kms.csv`
 응답 200
 ```json
 {
-  "id": "77c0cd43-07d2-4888-aa08-f18dda6d5e63",
+  "id": "5dbdc161-d718-4e40-a680-b45f381e6b36",
   "kind": "kms",
   "fileName": "kms.csv",
   "add": [],
   "chg": [],
   "same": 139,
-  "at": 1797622069531
+  "at": 1797861069370
 }
 ```
 
 #### `GET /api/v1/kms`
 
-KMS 목록 (q 검색어, code 상담유형). 권한: 로그인
+KMS 목록 (q 검색어, code 상담유형, kind faq·doc). 권한: 로그인
 
 | 쿼리 | 형식 | 필수 |
 |---|---|---|
 | `q` | string |  |
 | `code` | string |  |
+| `kind` | string |  |
 
 요청: `GET /api/v1/kms?code=CT1300401`
 
@@ -983,7 +1093,8 @@ KMS 목록 (q 검색어, code 상담유형). 권한: 로그인
     "conflict": "",
     "date": "",
     "dup": [92],
-    "source": "원본"
+    "source": "원본",
+    "kind": "doc"
   },
   {
     "n": 65,
@@ -995,7 +1106,8 @@ KMS 목록 (q 검색어, code 상담유형). 권한: 로그인
     "conflict": "",
     "date": "",
     "dup": [],
-    "source": "원본"
+    "source": "원본",
+    "kind": "doc"
   },
   {
     "n": 92,
@@ -1007,7 +1119,8 @@ KMS 목록 (q 검색어, code 상담유형). 권한: 로그인
     "conflict": "",
     "date": "",
     "dup": [48],
-    "source": "원본"
+    "source": "원본",
+    "kind": "doc"
   }
 ]
 ```
@@ -1040,7 +1153,8 @@ KMS 신규 등록. 권한: km
   "conflict": "",
   "date": "",
   "dup": [],
-  "source": "신규"
+  "source": "신규",
+  "kind": "doc"
 }
 ```
 
@@ -1058,6 +1172,9 @@ KMS 검색 (원격 AI 엔진이면 엔진 /kms/search). 권한: 로그인
 응답 200
 ```json
 {
+  "tokens": ["출고", "… 외 3건"],
+  "engine": {"status": "ok", "ms": 1},
+  "ms": 36.489694,
   "items": [
     {
       "n": 17,
@@ -1070,6 +1187,7 @@ KMS 검색 (원격 AI 엔진이면 엔진 /kms/search). 권한: 로그인
       "date": "",
       "dup": [],
       "source": "원본",
+      "kind": "doc",
       "score": 75,
       "raw": 0.75,
       "keywordScore": 0.0,
@@ -1080,10 +1198,7 @@ KMS 검색 (원격 AI 엔진이면 엔진 /kms/search). 권한: 로그인
       "representative": true
     },
     "… 외 2건"
-  ],
-  "ms": 22.121026,
-  "engine": {"ms": 1, "status": "ok"},
-  "tokens": ["출고", "… 외 3건"]
+  ]
 }
 ```
 
@@ -1105,7 +1220,8 @@ KMS 한 건. 권한: 로그인
   "conflict": "15번 문서와 출고지연 기준이 다름(2영업일 vs 3영업일)",
   "date": "",
   "dup": [18],
-  "source": "원본"
+  "source": "원본",
+  "kind": "doc"
 }
 ```
 
@@ -1137,7 +1253,8 @@ KMS 수정. 권한: km
   "conflict": "",
   "date": "",
   "dup": [],
-  "source": "신규"
+  "source": "신규",
+  "kind": "doc"
 }
 ```
 
@@ -1167,7 +1284,8 @@ KMS 원본으로 되돌리기. 권한: km
   "conflict": "15번 문서와 출고지연 기준이 다름(2영업일 vs 3영업일)",
   "date": "",
   "dup": [18],
-  "source": "원본"
+  "source": "원본",
+  "kind": "doc"
 }
 ```
 
@@ -1187,7 +1305,7 @@ KMS 내보내기 (xlsx). 권한: km
 
 응답 200
 ```json
-[{"title": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객", "n": 54, "score": 3}]
+[{"n": 54, "title": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객", "score": 1}]
 ```
 
 #### `DELETE /api/v1/search/feedback`
@@ -1214,8 +1332,8 @@ KMS 내보내기 (xlsx). 권한: km
   "vocab": 3578,
   "dims": 4096,
   "used": 3227,
-  "builtAtMillis": 1797622070281,
-  "buildMs": 113
+  "builtAtMillis": 1797861069976,
+  "buildMs": 98
 }
 ```
 
@@ -1233,8 +1351,8 @@ KMS 내보내기 (xlsx). 권한: km
   "vocab": 3578,
   "dims": 4096,
   "used": 3227,
-  "builtAtMillis": 1797622070383,
-  "buildMs": 82
+  "builtAtMillis": 1797861070089,
+  "buildMs": 96
 }
 ```
 
@@ -1275,16 +1393,16 @@ KMS 내보내기 (xlsx). 권한: km
 응답 200
 ```json
 {
-  "count": 173,
-  "avg": 90.1,
-  "passRate": 61,
-  "items": [{"name": "첫인사 (인사·소속·이름)", "rate": 92}, "… 외 7건"],
-  "passLine": 91.0,
-  "review": 60,
+  "days": [{"count": 4, "date": "2026-12-14", "avg": 95.0}, "… 외 5건"],
+  "types": [{"type": "포인트문의", "count": 5}, "… 외 5건"],
+  "agents": [{"name": "김하늘", "avg": 93.5, "id": "A1021", "count": 23, "team": "복지몰 1팀", "passRate": 70}],
   "scope": "agent",
-  "agents": [{"passRate": 61, "team": "복지몰 1팀", "count": 173, "id": "A1021", "avg": 90.1, "name": "김하늘"}],
-  "types": [{"count": 98, "type": "ID/PW문의"}, "… 외 5건"],
-  "days": [{"date": "2026-12-11", "count": 4, "avg": 95.0}, "… 외 6건"]
+  "review": 4,
+  "passLine": 91.0,
+  "items": [{"name": "첫인사 (인사·소속·이름)", "rate": 96}, "… 외 7건"],
+  "passRate": 70,
+  "avg": 93.5,
+  "count": 23
 }
 ```
 
@@ -1305,12 +1423,12 @@ AI QA 결과 목록 (역할별 기본 범위, full=true 면 항목 포함). 권�
 ```json
 [
   {
-    "id": "C20261219-65E218",
+    "id": "C20261221-87A9C6",
     "agentId": "A1021",
     "agentName": "김하늘",
     "team": "복지몰 1팀",
-    "date": "2026-12-19",
-    "time": "04:27",
+    "date": "2026-12-21",
+    "time": "22:51",
     "scenarioId": "S01",
     "title": "모바일 앱 로그인 실패",
     "total": 35.0,
@@ -1321,22 +1439,22 @@ AI QA 결과 목록 (역할별 기본 범위, full=true 면 항목 포함). 권�
     "pass": false
   },
   {
-    "id": "C20261219-4FC457",
+    "id": "A1021-2026-12-17-1",
     "agentId": "A1021",
     "agentName": "김하늘",
     "team": "복지몰 1팀",
-    "date": "2026-12-19",
-    "time": "04:27",
-    "scenarioId": "S03",
-    "title": "제도마감 후 취소·환불",
+    "date": "2026-12-21",
+    "time": "11:18",
+    "scenarioId": "S11",
+    "title": "H.Point 연동",
     "total": 100.0,
     "grade": "S",
     "status": "auto",
-    "seed": false,
-    "live": true,
+    "seed": true,
+    "live": false,
     "pass": true
   },
-  "… 외 171건"
+  "… 외 21건"
 ]
 ```
 
@@ -1344,17 +1462,17 @@ AI QA 결과 목록 (역할별 기본 범위, full=true 면 항목 포함). 권�
 
 QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). 권한: 로그인
 
-요청: `GET /api/v1/qa/results/C20261219-65E218`
+요청: `GET /api/v1/qa/results/C20261221-87A9C6`
 
 응답 200
 ```json
 {
-  "id": "C20261219-65E218",
+  "id": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
-  "date": "2026-12-19",
-  "time": "04:27",
+  "date": "2026-12-21",
+  "time": "22:51",
   "scenarioId": "S01",
   "title": "모바일 앱 로그인 실패",
   "total": 35.0,
@@ -1448,16 +1566,16 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
     "engine": "rule"
   },
   "summary": {
-    "ms": 3016.288298,
-    "keywords": ["로그인", "… 외 3건"],
-    "edited": true,
-    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
-    "confirmed": true,
-    "action": "본인 확인 후 비밀번호 초기화 안내",
-    "by": "rule",
-    "recommendedKms": [58, "… 외 2건"],
     "result": "고객이 재설정 후 로그인 확인",
-    "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+    "recommendedKms": [58, "… 외 2건"],
+    "by": "rule",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
+    "confirmed": true,
+    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
+    "edited": true,
+    "keywords": ["로그인", "… 외 3건"],
+    "ms": 3023.352459,
+    "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
     "followUps": [],
     "durationSec": 3,
     "kmsDocs": [{"n": 58, "title": "[복지몰] PC에서 로그인은 어떻게 하나요?"}, "… 외 2건"]
@@ -1471,7 +1589,7 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
 
 다른 루브릭으로 채점 (저장 안 함). 권한: allqa
 
-요청: `POST /api/v1/qa/results/C20261219-65E218/alt-score`
+요청: `POST /api/v1/qa/results/C20261221-87A9C6/alt-score`
 
 ```json
 {"rubricId": "ksqi"}
@@ -1480,8 +1598,8 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
 응답 200
 ```json
 {
-  "name": "KSQI 기본안",
   "version": 1,
+  "name": "KSQI 기본안",
   "result": {
     "items": [
       {
@@ -1519,7 +1637,7 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
 
 이의제기 등록(상담사)·처리 완료(QA). 권한: 로그인
 
-요청: `POST /api/v1/qa/results/C20261219-65E218/appeal`
+요청: `POST /api/v1/qa/results/C20261221-87A9C6/appeal`
 
 ```json
 {"reason": "본인 확인은 통화 앞부분에서 했습니다"}
@@ -1528,12 +1646,12 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
 응답 200
 ```json
 {
-  "id": "C20261219-65E218",
+  "id": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
-  "date": "2026-12-19",
-  "time": "04:27",
+  "date": "2026-12-21",
+  "time": "22:51",
   "scenarioId": "S01",
   "title": "모바일 앱 로그인 실패",
   "total": 35.0,
@@ -1627,21 +1745,21 @@ QA 결과 상세 (항목별 점수·사유·근거 발화, 전사, AI 원본). �
     "engine": "rule"
   },
   "summary": {
-    "ms": 3016.288298,
-    "keywords": ["로그인", "… 외 3건"],
-    "edited": true,
-    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
-    "confirmed": true,
-    "action": "본인 확인 후 비밀번호 초기화 안내",
-    "by": "rule",
-    "recommendedKms": [58, "… 외 2건"],
     "result": "고객이 재설정 후 로그인 확인",
-    "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+    "recommendedKms": [58, "… 외 2건"],
+    "by": "rule",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
+    "confirmed": true,
+    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
+    "edited": true,
+    "keywords": ["로그인", "… 외 3건"],
+    "ms": 3023.352459,
+    "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
     "followUps": [],
     "durationSec": 3,
     "kmsDocs": [{"n": 58, "title": "[복지몰] PC에서 로그인은 어떻게 하나요?"}, "… 외 2건"]
   },
-  "rv": {"ap": {"msg": "본인 확인은 통화 앞부분에서 했습니다", "at": "2026-12-19 04:27", "by": "A1021", "byName": "김하늘"}},
+  "rv": {"ap": {"by": "A1021", "at": "2026-12-21 22:51", "msg": "본인 확인은 통화 앞부분에서 했습니다", "byName": "김하늘"}},
   "…": "외 3개 필드"
 }
 ```
@@ -1652,18 +1770,18 @@ AI 재채점 (AI 엔진 /qa/score 또는 sLLM). 권한: allqa
 
 참고: AI QA 채점 서버(WISEN_AI_QA_BASE_URL), AI 엔진(WISEN_AI_MODE=remote) 또는 sLLM 중 하나가 연결돼 있어야 함. 없으면 400
 
-요청: `POST /api/v1/qa/results/C20261219-65E218/llm`
+요청: `POST /api/v1/qa/results/C20261221-87A9C6/llm`
 
 응답 400
 ```json
-{"traceId": "6071cdc2", "code": "bad_request", "message": "AI 채점 엔진이 응답하지 않았습니다. 규칙 채점 결과를 유지합니다"}
+{"code": "bad_request", "traceId": "0d25129e", "message": "AI 채점 엔진이 응답하지 않았습니다. 규칙 채점 결과를 유지합니다"}
 ```
 
 #### `POST /api/v1/qa/results/{id}/review`
 
 2차 검수 확정·항목 점수 조정. 권한: review
 
-요청: `POST /api/v1/qa/results/C20261219-65E218/review`
+요청: `POST /api/v1/qa/results/C20261221-87A9C6/review`
 
 ```json
 {"adjust": {"empathy": 10}, "memo": "공감 표현 확인, 만점 조정"}
@@ -1672,12 +1790,12 @@ AI 재채점 (AI 엔진 /qa/score 또는 sLLM). 권한: allqa
 응답 200
 ```json
 {
-  "id": "C20261219-65E218",
+  "id": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
-  "date": "2026-12-19",
-  "time": "04:27",
+  "date": "2026-12-21",
+  "time": "22:51",
   "scenarioId": "S01",
   "title": "모바일 앱 로그인 실패",
   "total": 45.0,
@@ -1771,16 +1889,16 @@ AI 재채점 (AI 엔진 /qa/score 또는 sLLM). 권한: allqa
     "engine": "rule"
   },
   "summary": {
-    "ms": 3016.288298,
-    "keywords": ["로그인", "… 외 3건"],
-    "edited": true,
-    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
-    "confirmed": true,
-    "action": "본인 확인 후 비밀번호 초기화 안내",
-    "by": "rule",
-    "recommendedKms": [58, "… 외 2건"],
     "result": "고객이 재설정 후 로그인 확인",
-    "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+    "recommendedKms": [58, "… 외 2건"],
+    "by": "rule",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
+    "confirmed": true,
+    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
+    "edited": true,
+    "keywords": ["로그인", "… 외 3건"],
+    "ms": 3023.352459,
+    "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
     "followUps": [],
     "durationSec": 3,
     "kmsDocs": [{"n": 58, "title": "[복지몰] PC에서 로그인은 어떻게 하나요?"}, "… 외 2건"]
@@ -1788,7 +1906,7 @@ AI 재채점 (AI 엔진 /qa/score 또는 sLLM). 권한: allqa
   "rv": {
     "adj": {"empathy": 10.0},
     "cm": "공감 표현 확인, 만점 조정",
-    "ok": {"by": "M0101", "at": "2026-12-19 04:27", "byName": "한지수"}
+    "ok": {"by": "M0101", "at": "2026-12-21 22:51", "byName": "한지수"}
   },
   "…": "외 3개 필드"
 }
@@ -1798,17 +1916,17 @@ AI 재채점 (AI 엔진 /qa/score 또는 sLLM). 권한: allqa
 
 AI 판정으로 되돌리기. 권한: review
 
-요청: `POST /api/v1/qa/results/C20261219-65E218/review:undo`
+요청: `POST /api/v1/qa/results/C20261221-87A9C6/review:undo`
 
 응답 200
 ```json
 {
-  "id": "C20261219-65E218",
+  "id": "C20261221-87A9C6",
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
-  "date": "2026-12-19",
-  "time": "04:27",
+  "date": "2026-12-21",
+  "time": "22:51",
   "scenarioId": "S01",
   "title": "모바일 앱 로그인 실패",
   "total": 35.0,
@@ -1902,16 +2020,16 @@ AI 판정으로 되돌리기. 권한: review
     "engine": "rule"
   },
   "summary": {
-    "ms": 3016.288298,
-    "keywords": ["로그인", "… 외 3건"],
-    "edited": true,
-    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
-    "confirmed": true,
-    "action": "본인 확인 후 비밀번호 초기화 안내",
-    "by": "rule",
-    "recommendedKms": [58, "… 외 2건"],
     "result": "고객이 재설정 후 로그인 확인",
-    "consultType": {"small": "로그인방법문의", "middle": "사이트 로그인", "code": "CT2000201", "large": "시스템문의", "by": "agent"},
+    "recommendedKms": [58, "… 외 2건"],
+    "by": "rule",
+    "action": "본인 확인 후 비밀번호 초기화 안내",
+    "confirmed": true,
+    "inquiry": "앱 로그인 실패 (비밀번호 오류 횟수 초과)",
+    "edited": true,
+    "keywords": ["로그인", "… 외 3건"],
+    "ms": 3023.352459,
+    "consultType": {"large": "시스템문의", "code": "CT2000201", "middle": "사이트 로그인", "small": "로그인방법문의", "by": "agent"},
     "followUps": [],
     "durationSec": 3,
     "kmsDocs": [{"n": 58, "title": "[복지몰] PC에서 로그인은 어떻게 하나요?"}, "… 외 2건"]
@@ -1933,12 +2051,12 @@ AI 판정으로 되돌리기. 권한: review
   {
     "agentId": "A1021",
     "team": "복지몰 1팀",
-    "date": "2026-12-11",
+    "date": "2026-12-14",
     "total": 100.0,
     "pass": true,
     "status": "auto",
     "eng": "rule",
-    "items": [{"sc": 10.0, "w": 10, "id": "greet", "a": "맞이인사"}, "… 외 7건"],
+    "items": [{"id": "greet", "w": 10, "sc": 10.0, "a": "맞이인사"}, "… 외 7건"],
     "type": "택배사지연분실",
     "kw": ["배송완료", "… 외 2건"],
     "neg": true
@@ -1946,17 +2064,17 @@ AI 판정으로 되돌리기. 권한: review
   {
     "agentId": "A1021",
     "team": "복지몰 1팀",
-    "date": "2026-12-11",
+    "date": "2026-12-14",
     "total": 100.0,
     "pass": true,
     "status": "auto",
     "eng": "rule",
-    "items": [{"sc": 10.0, "w": 10, "id": "greet", "a": "맞이인사"}, "… 외 7건"],
+    "items": [{"id": "greet", "w": 10, "sc": 10.0, "a": "맞이인사"}, "… 외 7건"],
     "type": "배송지연보상",
     "kw": ["출고지연", "… 외 3건"],
     "neg": true
   },
-  "… 외 457건"
+  "… 외 307건"
 ]
 ```
 
@@ -1974,18 +2092,18 @@ AI 판정으로 되돌리기. 권한: review
 ```json
 [
   {
-    "item": "empathy",
-    "calls": 173,
-    "rate": 83,
+    "examples": ["A1021-2026-12-10-2", "… 외 4건"],
     "name": "공감·쿠션 표현",
-    "examples": ["A1021-2026-12-10-2", "… 외 4건"]
+    "rate": 70,
+    "calls": 23,
+    "item": "empathy"
   },
   {
-    "item": "close",
-    "calls": 173,
-    "rate": 85,
+    "examples": ["A1021-2026-12-10-2", "… 외 2건"],
     "name": "추가 문의 확인·끝인사",
-    "examples": ["A1021-2026-12-10-2", "… 외 4건"]
+    "rate": 87,
+    "calls": 23,
+    "item": "close"
   },
   "… 외 6건"
 ]
@@ -2002,17 +2120,11 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "engine": "llm",
-  "variants": {
-    "noVerify": "본인 확인 누락",
-    "noGreet": "첫인사 소속·이름 누락",
-    "noEmpathy": "공감 표현 없음",
-    "ban": "금지어 사용",
-    "pii": "개인정보 복창",
-    "noClose": "끝인사 누락",
-    "dropCond": "기간·조건 안내 누락",
-    "vague": "부정확한 안내"
-  },
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2031,11 +2143,17 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"]
+  "variants": {
+    "noVerify": "본인 확인 누락",
+    "noGreet": "첫인사 소속·이름 누락",
+    "noEmpathy": "공감 표현 없음",
+    "ban": "금지어 사용",
+    "pii": "개인정보 복창",
+    "noClose": "끝인사 누락",
+    "dropCond": "기간·조건 안내 누락",
+    "vague": "부정확한 안내"
+  },
+  "engine": "llm"
 }
 ```
 
@@ -2052,17 +2170,11 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "engine": "llm",
-  "variants": {
-    "noVerify": "본인 확인 누락",
-    "noGreet": "첫인사 소속·이름 누락",
-    "noEmpathy": "공감 표현 없음",
-    "ban": "금지어 사용",
-    "pii": "개인정보 복창",
-    "noClose": "끝인사 누락",
-    "dropCond": "기간·조건 안내 누락",
-    "vague": "부정확한 안내"
-  },
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2081,7 +2193,7 @@ AI 판정으로 되돌리기. 권한: review
       }
     },
     {
-      "id": "rsmxtdrmxz",
+      "id": "rsmxxc287b",
       "name": "예시 루브릭",
       "desc": "API 명세 예시",
       "teams": [],
@@ -2097,11 +2209,17 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"]
+  "variants": {
+    "noVerify": "본인 확인 누락",
+    "noGreet": "첫인사 소속·이름 누락",
+    "noEmpathy": "공감 표현 없음",
+    "ban": "금지어 사용",
+    "pii": "개인정보 복창",
+    "noClose": "끝인사 누락",
+    "dropCond": "기간·조건 안내 누락",
+    "vague": "부정확한 안내"
+  },
+  "engine": "llm"
 }
 ```
 
@@ -2114,8 +2232,8 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "model": "",
   "engine": "llm",
+  "model": "",
   "rubric": {
     "id": "default",
     "name": "KSQI 기본안",
@@ -2188,8 +2306,8 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "model": "",
   "engine": "llm",
+  "model": "",
   "rubric": {
     "id": "default",
     "name": "KSQI 기본안",
@@ -2224,7 +2342,7 @@ AI 판정으로 되돌리기. 권한: review
 
 응답 200
 ```json
-{"rescored": 459}
+{"rescored": 309}
 ```
 
 #### `POST /api/v1/rubrics/test`
@@ -2304,7 +2422,7 @@ AI 판정으로 되돌리기. 권한: review
 
 루브릭 저장 (새 버전, 재채점). 권한: rubric
 
-요청: `PUT /api/v1/rubrics/rsmxtdrmxz`
+요청: `PUT /api/v1/rubrics/rsmxxc287b`
 
 ```json
 {
@@ -2338,17 +2456,11 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "engine": "llm",
-  "variants": {
-    "noVerify": "본인 확인 누락",
-    "noGreet": "첫인사 소속·이름 누락",
-    "noEmpathy": "공감 표현 없음",
-    "ban": "금지어 사용",
-    "pii": "개인정보 복창",
-    "noClose": "끝인사 누락",
-    "dropCond": "기간·조건 안내 누락",
-    "vague": "부정확한 안내"
-  },
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2367,14 +2479,14 @@ AI 판정으로 되돌리기. 권한: review
       }
     },
     {
-      "id": "rsmxtdrmxz",
+      "id": "rsmxxc287b",
       "name": "예시 루브릭",
       "desc": "이름·설명 변경 예시",
       "teams": [],
       "isDefault": false,
       "version": 2,
       "rubric": {
-        "id": "rsmxtdrmxz",
+        "id": "rsmxxc287b",
         "name": "예시 루브릭",
         "std": "KSQI",
         "version": 2,
@@ -2383,25 +2495,6 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"],
-  "rescored": 0
-}
-```
-
-#### `DELETE /api/v1/rubrics/{id}`
-
-루브릭 삭제 (기본 루브릭은 불가). 권한: rubric
-
-요청: `DELETE /api/v1/rubrics/rsmxtdrmxz`
-
-응답 200
-```json
-{
-  "engine": "llm",
   "variants": {
     "noVerify": "본인 확인 누락",
     "noGreet": "첫인사 소속·이름 누락",
@@ -2412,6 +2505,25 @@ AI 판정으로 되돌리기. 권한: review
     "dropCond": "기간·조건 안내 누락",
     "vague": "부정확한 안내"
   },
+  "engine": "llm",
+  "rescored": 0
+}
+```
+
+#### `DELETE /api/v1/rubrics/{id}`
+
+루브릭 삭제 (기본 루브릭은 불가). 권한: rubric
+
+요청: `DELETE /api/v1/rubrics/rsmxxc287b`
+
+응답 200
+```json
+{
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2430,11 +2542,17 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"]
+  "variants": {
+    "noVerify": "본인 확인 누락",
+    "noGreet": "첫인사 소속·이름 누락",
+    "noEmpathy": "공감 표현 없음",
+    "ban": "금지어 사용",
+    "pii": "개인정보 복창",
+    "noClose": "끝인사 누락",
+    "dropCond": "기간·조건 안내 누락",
+    "vague": "부정확한 안내"
+  },
+  "engine": "llm"
 }
 ```
 
@@ -2452,7 +2570,7 @@ AI 판정으로 되돌리기. 권한: review
 
 루브릭 이름·설명 변경. 권한: rubric
 
-요청: `PUT /api/v1/rubrics/rsmxtdrmxz/meta`
+요청: `PUT /api/v1/rubrics/rsmxxc287b/meta`
 
 ```json
 {"name": "예시 루브릭", "desc": "이름·설명 변경 예시"}
@@ -2461,17 +2579,11 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "engine": "llm",
-  "variants": {
-    "noVerify": "본인 확인 누락",
-    "noGreet": "첫인사 소속·이름 누락",
-    "noEmpathy": "공감 표현 없음",
-    "ban": "금지어 사용",
-    "pii": "개인정보 복창",
-    "noClose": "끝인사 누락",
-    "dropCond": "기간·조건 안내 누락",
-    "vague": "부정확한 안내"
-  },
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2490,7 +2602,7 @@ AI 판정으로 되돌리기. 권한: review
       }
     },
     {
-      "id": "rsmxtdrmxz",
+      "id": "rsmxxc287b",
       "name": "예시 루브릭",
       "desc": "이름·설명 변경 예시",
       "teams": [],
@@ -2506,11 +2618,17 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"]
+  "variants": {
+    "noVerify": "본인 확인 누락",
+    "noGreet": "첫인사 소속·이름 누락",
+    "noEmpathy": "공감 표현 없음",
+    "ban": "금지어 사용",
+    "pii": "개인정보 복창",
+    "noClose": "끝인사 누락",
+    "dropCond": "기간·조건 안내 누락",
+    "vague": "부정확한 안내"
+  },
+  "engine": "llm"
 }
 ```
 
@@ -2518,7 +2636,7 @@ AI 판정으로 되돌리기. 권한: review
 
 적용 팀 지정 (바뀐 팀 재채점). 권한: rubric
 
-요청: `PUT /api/v1/rubrics/rsmxtdrmxz/teams`
+요청: `PUT /api/v1/rubrics/rsmxxc287b/teams`
 
 ```json
 {"teams": []}
@@ -2527,17 +2645,11 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "engine": "llm",
-  "variants": {
-    "noVerify": "본인 확인 누락",
-    "noGreet": "첫인사 소속·이름 누락",
-    "noEmpathy": "공감 표현 없음",
-    "ban": "금지어 사용",
-    "pii": "개인정보 복창",
-    "noClose": "끝인사 누락",
-    "dropCond": "기간·조건 안내 누락",
-    "vague": "부정확한 안내"
-  },
+  "methods": ["ipcc", "… 외 7건"],
+  "def": "ksqi",
+  "teams": ["복지몰 1팀", "… 외 2건"],
+  "model": "",
+  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
   "list": [
     {
       "id": "ksqi",
@@ -2556,7 +2668,7 @@ AI 판정으로 되돌리기. 권한: review
       }
     },
     {
-      "id": "rsmxtdrmxz",
+      "id": "rsmxxc287b",
       "name": "예시 루브릭",
       "desc": "이름·설명 변경 예시",
       "teams": [],
@@ -2572,11 +2684,17 @@ AI 판정으로 되돌리기. 권한: review
       }
     }
   ],
-  "teamAgents": {"복지몰 2팀": 5, "복지몰 1팀": 5, "수련원·여가": 4},
-  "model": "",
-  "teams": ["복지몰 1팀", "… 외 2건"],
-  "def": "ksqi",
-  "methods": ["cond", "… 외 7건"]
+  "variants": {
+    "noVerify": "본인 확인 누락",
+    "noGreet": "첫인사 소속·이름 누락",
+    "noEmpathy": "공감 표현 없음",
+    "ban": "금지어 사용",
+    "pii": "개인정보 복창",
+    "noClose": "끝인사 누락",
+    "dropCond": "기간·조건 안내 누락",
+    "vague": "부정확한 안내"
+  },
+  "engine": "llm"
 }
 ```
 
@@ -2650,67 +2768,25 @@ AI 판정으로 되돌리기. 권한: review
 ```json
 [
   {
-    "id": 3,
-    "agentId": "A1021",
-    "agentName": "김하늘",
-    "team": "복지몰 1팀",
-    "coachId": "M0101",
-    "coachName": "한지수",
-    "callId": "C20261219-65E218",
-    "itemId": "empathy",
-    "itemName": "공감·쿠션 표현",
-    "title": "공감 표현 연습",
-    "note": "고객 불편 직후 공감 한 문장",
-    "due": "2026-12-25",
-    "status": "open",
-    "statusName": "진행 중",
-    "agentComment": null,
-    "result": null,
-    "createdAt": "2026-12-18T19:27:52.088854Z",
-    "ackAt": null,
-    "doneAt": null
-  },
-  {
-    "id": 2,
-    "agentId": "A1021",
-    "agentName": "김하늘",
-    "team": "복지몰 1팀",
-    "coachId": "M0101",
-    "coachName": "한지수",
-    "callId": "C20261219-F5A034",
-    "itemId": "empathy",
-    "itemName": "공감·쿠션 표현",
-    "title": "공감 표현 연습",
-    "note": "고객 불편 직후 공감 한 문장",
-    "due": "2026-12-25",
-    "status": "done",
-    "statusName": "완료",
-    "agentComment": "확인했습니다",
-    "result": "다음 통화부터 이행 확인",
-    "createdAt": "2026-12-18T19:24:29.150907Z",
-    "ackAt": "2026-12-18T19:24:29.181450Z",
-    "doneAt": "2026-12-18T19:24:29.191700Z"
-  },
-  {
     "id": 1,
     "agentId": "A1021",
     "agentName": "김하늘",
     "team": "복지몰 1팀",
     "coachId": "M0101",
     "coachName": "한지수",
-    "callId": "C20261219-FB4F4D",
+    "callId": "C20261221-87A9C6",
     "itemId": "empathy",
     "itemName": "공감·쿠션 표현",
     "title": "공감 표현 연습",
     "note": "고객 불편 직후 공감 한 문장",
-    "due": "2026-12-25",
-    "status": "done",
-    "statusName": "완료",
-    "agentComment": "확인했습니다",
-    "result": "다음 통화부터 이행 확인",
-    "createdAt": "2026-12-18T16:26:51.267359Z",
-    "ackAt": "2026-12-18T16:26:51.287057Z",
-    "doneAt": "2026-12-18T16:26:51.294873Z"
+    "due": "2026-12-28",
+    "status": "open",
+    "statusName": "진행 중",
+    "agentComment": null,
+    "result": null,
+    "createdAt": "2026-12-21T13:51:11.088972Z",
+    "ackAt": null,
+    "doneAt": null
   }
 ]
 ```
@@ -2724,34 +2800,34 @@ AI 판정으로 되돌리기. 권한: review
 ```json
 {
   "agentId": "A1021",
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "itemId": "empathy",
   "title": "공감 표현 연습",
   "note": "고객 불편 직후 공감 한 문장",
-  "due": "2026-12-25"
+  "due": "2026-12-28"
 }
 ```
 
 응답 200
 ```json
 {
-  "id": 3,
+  "id": 1,
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
   "coachId": "M0101",
   "coachName": "한지수",
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "itemId": "empathy",
   "itemName": "공감·쿠션 표현",
   "title": "공감 표현 연습",
   "note": "고객 불편 직후 공감 한 문장",
-  "due": "2026-12-25",
+  "due": "2026-12-28",
   "status": "open",
   "statusName": "진행 중",
   "agentComment": null,
   "result": null,
-  "createdAt": "2026-12-18T19:27:52.088853552Z",
+  "createdAt": "2026-12-21T13:51:11.088971987Z",
   "ackAt": null,
   "doneAt": null
 }
@@ -2765,7 +2841,7 @@ AI 판정으로 되돌리기. 권한: review
 
 응답 200
 ```json
-{"A1021_2026-12-18": "2026-12-19 04:24"}
+{}
 ```
 
 #### `POST /api/v1/coachings/acks`
@@ -2775,19 +2851,19 @@ AI 판정으로 되돌리기. 권한: review
 요청: `POST /api/v1/coachings/acks`
 
 ```json
-{"day": "2026-12-18"}
+{"day": "2026-12-21"}
 ```
 
 응답 200
 ```json
-{"A1021_2026-12-18": "2026-12-19 04:27"}
+{"A1021_2026-12-21": "2026-12-21 22:51"}
 ```
 
 #### `POST /api/v1/coachings/{id}:ack`
 
 코칭 과제 확인 (상담사). 권한: 로그인
 
-요청: `POST /api/v1/coachings/3:ack`
+요청: `POST /api/v1/coachings/1:ack`
 
 ```json
 {"comment": "확인했습니다"}
@@ -2796,24 +2872,24 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "id": 3,
+  "id": 1,
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
   "coachId": "M0101",
   "coachName": "한지수",
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "itemId": "empathy",
   "itemName": "공감·쿠션 표현",
   "title": "공감 표현 연습",
   "note": "고객 불편 직후 공감 한 문장",
-  "due": "2026-12-25",
+  "due": "2026-12-28",
   "status": "ack",
   "statusName": "상담사 확인",
   "agentComment": "확인했습니다",
   "result": null,
-  "createdAt": "2026-12-18T19:27:52.088854Z",
-  "ackAt": "2026-12-18T19:27:52.108591699Z",
+  "createdAt": "2026-12-21T13:51:11.088972Z",
+  "ackAt": "2026-12-21T13:51:11.105138747Z",
   "doneAt": null
 }
 ```
@@ -2822,7 +2898,7 @@ AI 판정으로 되돌리기. 권한: review
 
 코칭 과제 완료. 권한: coach
 
-요청: `POST /api/v1/coachings/3:done`
+요청: `POST /api/v1/coachings/1:done`
 
 ```json
 {"result": "다음 통화부터 이행 확인"}
@@ -2831,25 +2907,25 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "id": 3,
+  "id": 1,
   "agentId": "A1021",
   "agentName": "김하늘",
   "team": "복지몰 1팀",
   "coachId": "M0101",
   "coachName": "한지수",
-  "callId": "C20261219-65E218",
+  "callId": "C20261221-87A9C6",
   "itemId": "empathy",
   "itemName": "공감·쿠션 표현",
   "title": "공감 표현 연습",
   "note": "고객 불편 직후 공감 한 문장",
-  "due": "2026-12-25",
+  "due": "2026-12-28",
   "status": "done",
   "statusName": "완료",
   "agentComment": "확인했습니다",
   "result": "다음 통화부터 이행 확인",
-  "createdAt": "2026-12-18T19:27:52.088854Z",
-  "ackAt": "2026-12-18T19:27:52.108592Z",
-  "doneAt": "2026-12-18T19:27:52.116767609Z"
+  "createdAt": "2026-12-21T13:51:11.088972Z",
+  "ackAt": "2026-12-21T13:51:11.105139Z",
+  "doneAt": "2026-12-21T13:51:11.109712523Z"
 }
 ```
 
@@ -2977,19 +3053,18 @@ AI 판정으로 되돌리기. 권한: review
 [
   {
     "actor": "M0101",
-    "at": "2026-12-18T19:27:50.383954Z",
-    "id": 584,
+    "at": "2026-12-21T13:51:10.090166Z",
+    "id": 26,
     "message": "다시 학습 (재색인): 조각 354개",
     "target": "search"
   },
   {
     "actor": "M0101",
-    "at": "2026-12-18T19:27:50.156114Z",
-    "id": 583,
+    "at": "2026-12-21T13:51:09.870460Z",
+    "id": 25,
     "message": "검색 설정 저장: 키워드↔의미 0.5, 추천 개수 3, 최소 적합도 0.12, 동의어 0줄, 업무용어 0개",
     "target": "search"
-  },
-  "… 외 4건"
+  }
 ]
 ```
 
@@ -3003,18 +3078,18 @@ AI 판정으로 되돌리기. 권한: review
 ```json
 [
   {
-    "status": "구축 예정",
-    "flow": "Amazon Connect → WiseN",
-    "name": "콜 이벤트",
+    "id": "IF-01",
     "method": "EventBridge → SQS",
-    "id": "IF-01"
+    "name": "콜 이벤트",
+    "flow": "Amazon Connect → WiseN",
+    "status": "구축 예정"
   },
   {
-    "status": "구축 예정",
-    "flow": "Amazon Connect → STT 게이트웨이",
-    "name": "실시간 통화 음성",
+    "id": "IF-02",
     "method": "Kinesis Video Streams",
-    "id": "IF-02"
+    "name": "실시간 통화 음성",
+    "flow": "Amazon Connect → STT 게이트웨이",
+    "status": "구축 예정"
   },
   "… 외 19건"
 ]
@@ -3029,24 +3104,60 @@ AI 판정으로 되돌리기. 권한: review
 응답 200
 ```json
 {
-  "llm": {"model": "", "enabled": false},
-  "stt": "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)",
-  "components": [["콜 인프라 (Amazon Connect)", "… 외 2건"], "… 외 8건"],
-  "time": "2026-12-18T19:27:52.190Z",
+  "llm": {"enabled": false, "model": ""},
   "kms": {"docs": 139, "types": 135, "dup": 14, "conflict": 4, "noType": 1},
+  "components": [["콜 인프라 (Amazon Connect)", "… 외 2건"], "… 외 8건"],
+  "time": "2026-12-21T13:51:11.156Z",
+  "poc": {"summarize": false, "classify": false, "stt": false},
+  "stt": "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)",
   "index": {
     "docs": 139,
     "chunks": 354,
     "vocab": 3578,
     "dims": 4096,
     "used": 3227,
-    "builtAtMillis": 1797622070383,
-    "buildMs": 82
+    "builtAtMillis": 1797861070089,
+    "buildMs": 96
   }
 }
 ```
 
 ### 2.10 엔진 상태
+
+#### `GET /api/v1/admin/engine-link`
+
+엔진 연동 설정 조회. POC 연동 서버 주소, API Key 등록 여부(끝 4자리), STT·분류·요약 사용 여부.
+
+요청: `GET /api/v1/admin/engine-link`
+
+응답 200
+```json
+{
+  "baseUrl": "https://hyundai-ezwell-poc.wisenstt.com",
+  "wsUrl": "wss://hyundai-ezwell-poc.wisenstt.com/v1/stt",
+  "keySet": false,
+  "keyHint": "",
+  "stt": false,
+  "classify": false,
+  "summarize": false,
+  "sampleRate": 8000,
+  "customerChannel": "left",
+  "topK": 5,
+  "classifyMs": 3000,
+  "summarizeMs": 20000,
+  "active": {"summarize": false, "classify": false, "stt": false},
+  "updatedAt": null,
+  "updatedBy": null
+}
+```
+
+#### `PUT /api/v1/admin/engine-link`
+
+엔진 연동 설정 저장. 저장하면 바로 적용된다 (재시작 불필요). apiKey 를 빼면 기존 키 유지, 빈 문자열이면 삭제.
+
+#### `POST /api/v1/admin/engine-link/test`
+
+POC 연동 서버 연결 시험. 저장 전 값으로도 시험할 수 있다 (apiKey 를 비우면 저장된 키). /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize(선택) → WS /v1/stt start·ready·end·done(선택).
 
 #### `POST /api/v1/admin/kms-index`
 
@@ -3060,19 +3171,19 @@ KMS 사전 처리 시작 (엔진 /kms/index)
 
 응답 200
 ```json
-{"job_id": "idx_20261218_01", "total": 2, "status": "queued"}
+{"job_id": "idx_20261221_01", "total": 2, "status": "queued"}
 ```
 
 #### `GET /api/v1/admin/kms-index/{jobId}`
 
 KMS 사전 처리 진행 확인
 
-요청: `GET /api/v1/admin/kms-index/idx_20261218_01`
+요청: `GET /api/v1/admin/kms-index/idx_20261221_01`
 
 응답 200
 ```json
 {
-  "job_id": "idx_20261218_01",
+  "job_id": "idx_20261221_01",
   "status": "done",
   "total": 2,
   "done": 2,
@@ -3111,54 +3222,621 @@ KMS 사전 처리 진행 확인
 ```json
 {
   "aiQa": {
-    "breaker": {
-      "name": "ai-engine",
-      "lastMs": 7,
-      "calls": 33,
-      "open": false,
-      "lastAt": 1797622070677,
-      "errors": 0,
-      "lastError": ""
-    },
-    "separate": false,
-    "baseUrl": "http://localhost:8080/engine-api",
-    "health": {"status": "ok", "llm": "down", "index": "ready", "kms_count": 139, "model": "local-rule"},
+    "timeoutMs": 30000,
     "mode": "remote",
-    "timeoutMs": 30000
+    "health": {"status": "ok", "llm": "down", "index": "ready", "kms_count": 139, "model": "local-rule"},
+    "baseUrl": "http://localhost:8080/engine-api",
+    "separate": false,
+    "breaker": {
+      "errors": 0,
+      "lastAt": 1797861070292,
+      "open": false,
+      "calls": 13,
+      "lastMs": 7,
+      "name": "ai-engine",
+      "lastError": ""
+    }
   },
   "ai": {
-    "mode": "remote",
-    "timeoutsMs": {"qa": 30000, "summary": 5000, "answer": 3000, "ta": 1500, "search": 3000, "recommend": 1500},
+    "baseUrl": "http://localhost:8080/engine-api",
+    "health": {"status": "ok", "llm": "down", "index": "ready", "kms_count": 139, "model": "local-rule"},
     "breaker": {
-      "name": "ai-engine",
-      "lastMs": 7,
-      "calls": 33,
-      "open": false,
-      "lastAt": 1797622070677,
       "errors": 0,
+      "lastAt": 1797861070292,
+      "open": false,
+      "calls": 13,
+      "lastMs": 7,
+      "name": "ai-engine",
       "lastError": ""
     },
-    "health": {"status": "ok", "llm": "down", "index": "ready", "kms_count": 139, "model": "local-rule"},
-    "baseUrl": "http://localhost:8080/engine-api"
+    "timeoutsMs": {"recommend": 1500, "search": 3000, "ta": 1500, "answer": 3000, "summary": 5000, "qa": 30000},
+    "mode": "remote"
   },
   "stt": {
-    "breaker": {
-      "name": "stt",
-      "lastMs": 13,
-      "calls": 7,
-      "open": false,
-      "lastAt": 1797622066189,
-      "errors": 0,
-      "lastError": ""
-    },
-    "sampleRate": 8000,
-    "wsUrl": "ws://127.0.0.1:8080/stt-sim/stream",
-    "mode": "sim",
+    "chunkMs": 200,
     "agentChannel": 1,
-    "chunkMs": 200
+    "mode": "sim",
+    "wsUrl": "ws://127.0.0.1:8080/stt-sim/stream",
+    "sampleRate": 8000,
+    "breaker": {
+      "errors": 0,
+      "lastAt": 0,
+      "open": false,
+      "calls": 0,
+      "lastMs": -1,
+      "name": "stt",
+      "lastError": ""
+    }
   },
-  "llm": {"use": "AI QA 채점(qa_score)·요약 대체 경로", "model": "", "mode": "off"}
+  "poc": {
+    "classify": false,
+    "keySet": false,
+    "summarize": false,
+    "baseUrl": "https://hyundai-ezwell-poc.wisenstt.com",
+    "stt": false,
+    "breaker": {
+      "errors": 0,
+      "lastAt": 0,
+      "open": false,
+      "calls": 0,
+      "lastMs": -1,
+      "name": "poc-v1",
+      "lastError": ""
+    }
+  },
+  "llm": {"model": "", "use": "AI QA 채점(qa_score)·요약 대체 경로", "mode": "off"}
 }
+```
+
+### 2.11 Agent Assist 추천
+
+#### `GET /api/v1/assist/nba-rules`
+
+Next Best Action 룰 목록 (조건: always 유형 일치 · keyword 고객 발화 키워드 · neg 부정 감정). 권한: 로그인
+
+요청: `GET /api/v1/assist/nba-rules`
+
+응답 200
+```json
+[
+  {
+    "action": "민원 위험: 팀장 연결 여부 확인, 상담이력에 민원 키워드 기록",
+    "active": true,
+    "category": "이관",
+    "codes": "",
+    "cond": "keyword",
+    "id": 92,
+    "keywords": "책임자|윗사람|민원|소송|신고|소비자원",
+    "kmsNo": null,
+    "priority": 1,
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  {
+    "action": "고객 불만 감지: 공감 표현 후 처리 예상 시간부터 안내",
+    "active": true,
+    "category": "안내",
+    "codes": "",
+    "cond": "neg",
+    "id": 91,
+    "keywords": "",
+    "kmsNo": null,
+    "priority": 5,
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  "… 외 26건"
+]
+```
+
+#### `POST /api/v1/assist/nba-rules`
+
+NBA 룰 추가. 권한: km
+
+참고: cond = always(유형이 맞으면 항상)·keyword(고객 발화 키워드, | 구분)·neg(고객 부정 감정). category = 확인·처리·안내·이관·후속. priority 작을수록 먼저, 통화마다 최대 4건
+
+요청: `POST /api/v1/assist/nba-rules`
+
+```json
+{
+  "codes": "CT1700401",
+  "cond": "keyword",
+  "keywords": "보상|적립금",
+  "action": "주문완료일 + 영업일 2일 경과 확인",
+  "category": "확인",
+  "kmsNo": 10,
+  "priority": 10,
+  "active": true
+}
+```
+
+응답 200
+```json
+{
+  "action": "예시 룰",
+  "active": true,
+  "category": "확인",
+  "codes": "CT1700401",
+  "cond": "keyword",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "priority": 99,
+  "updatedAt": "2026-12-21T13:51:08.530295492Z",
+  "updatedBy": "S0001"
+}
+```
+
+#### `PUT /api/v1/assist/nba-rules/{id}`
+
+NBA 룰 수정. 권한: km
+
+요청: `PUT /api/v1/assist/nba-rules/93`
+
+```json
+{
+  "action": "예시 룰(수정)",
+  "active": true,
+  "category": "확인",
+  "codes": "CT1700401",
+  "cond": "keyword",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "priority": 99,
+  "updatedAt": "2026-12-21T13:51:08.530295492Z",
+  "updatedBy": "S0001"
+}
+```
+
+응답 200
+```json
+{
+  "action": "예시 룰(수정)",
+  "active": true,
+  "category": "확인",
+  "codes": "CT1700401",
+  "cond": "keyword",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "priority": 99,
+  "updatedAt": "2026-12-21T13:51:08.542318113Z",
+  "updatedBy": "S0001"
+}
+```
+
+#### `DELETE /api/v1/assist/nba-rules/{id}`
+
+NBA 룰 삭제. 권한: km
+
+요청: `DELETE /api/v1/assist/nba-rules/93`
+
+응답 200: 본문 없음
+
+#### `POST /api/v1/assist/preview`
+
+룰 미리보기: 상담유형·고객 발화를 넣으면 추천될 스크립트·다음 할 일. 권한: km
+
+요청: `POST /api/v1/assist/preview`
+
+```json
+{"code": "CT1700401", "text": "주문한 지 4일 됐는데 아직 출고가 안 됐어요. 보상 되나요?", "neg": true}
+```
+
+응답 200
+```json
+{
+  "nba": [
+    {"id": 91, "action": "고객 불만 감지: 공감 표현 후 처리 예상 시간부터 안내", "category": "안내", "why": "고객 부정 감정"},
+    "… 외 3건"
+  ],
+  "scripts": [
+    {
+      "id": 21,
+      "stage": "guide",
+      "stageName": "안내",
+      "title": "출고지연보상 신청 안내",
+      "body": "주문완료일로부터 영업일 2일이 지나도 출고되지 않았다면 출고지연 보상을 신청하실 수 있습니다. 복지몰 주문내역조회의 보상신청/조회 메뉴에서 신청해 주시면 됩니다.",
+      "why": "유형 배송지연보상 · '출고'",
+      "kmsNo": 10,
+      "kmsTitle": "[복지SHOP] 출고지연보상 신청 방법 문의"
+    },
+    "… 외 2건"
+  ]
+}
+```
+
+#### `GET /api/v1/assist/recommend-logs`
+
+추천 이력 조회 (최근 300건 안에서 상담사·종류·유형·채택 여부 필터). 권한: km
+
+| 쿼리 | 형식 | 필수 |
+|---|---|---|
+| `agentId` | string |  |
+| `kind` | string |  |
+| `code` | string |  |
+| `adopted` | boolean |  |
+| `limit` | integer |  |
+
+요청: `GET /api/v1/assist/recommend-logs?kind=nba&limit=5`
+
+응답 200
+```json
+[
+  {
+    "id": 2423,
+    "callId": "C20261221-87A9C6",
+    "agentId": "A1021",
+    "date": "2026-12-21",
+    "shownAt": "2026-12-21T22:51:02",
+    "kind": "nba",
+    "kindName": "다음 할 일",
+    "ref": "4",
+    "title": "앱 최신 버전·캐시 삭제 후 재로그인 되는지 통화 중 확인",
+    "docNo": 26,
+    "docTitle": "[복지몰 App 접속] 오류가이드 (모바일복지몰 앱)",
+    "evidence": "유형 ID/PW문의 · 키워드 '앱'",
+    "typeCode": "CT2000203",
+    "typeName": "사이트 로그인 > ID/PW문의",
+    "rank": 4,
+    "score": null,
+    "clicked": false,
+    "adopted": false,
+    "vote": 0,
+    "seed": false
+  },
+  {
+    "id": 2422,
+    "callId": "C20261221-87A9C6",
+    "agentId": "A1021",
+    "date": "2026-12-21",
+    "shownAt": "2026-12-21T22:51:02",
+    "kind": "nba",
+    "kindName": "다음 할 일",
+    "ref": "2",
+    "title": "CCAP 기간계 인증정보에서 초기비밀번호 정책 확인 후 PW 오류횟수 초기화",
+    "docNo": 1,
+    "docTitle": "[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)",
+    "evidence": "유형 ID/PW문의",
+    "typeCode": "CT2000203",
+    "typeName": "사이트 로그인 > ID/PW문의",
+    "rank": 3,
+    "score": null,
+    "clicked": false,
+    "adopted": false,
+    "vote": 0,
+    "seed": false
+  },
+  "… 외 3건"
+]
+```
+
+#### `GET /api/v1/assist/recommend-stats`
+
+추천 통계: 추천 건수, 클릭률·채택률, 종류별·상담유형별·지식별·일자별, 보완 대상 지식. 권한: km
+
+| 쿼리 | 형식 | 필수 |
+|---|---|---|
+| `days` | integer |  |
+
+요청: `GET /api/v1/assist/recommend-stats?days=30`
+
+응답 200
+```json
+{
+  "from": "2026-11-22",
+  "to": "2026-12-21",
+  "days": 30,
+  "total": {
+    "shown": 2423,
+    "clicked": 1556,
+    "adopted": 1114,
+    "up": 233,
+    "down": 82,
+    "clickRate": 64.2,
+    "adoptRate": 46.0
+  },
+  "calls": 309,
+  "byKind": [
+    {
+      "shown": 927,
+      "clicked": 528,
+      "adopted": 333,
+      "up": 74,
+      "down": 38,
+      "clickRate": 57.0,
+      "adoptRate": 35.9,
+      "kind": "doc",
+      "name": "업무지식"
+    },
+    "… 외 3건"
+  ],
+  "byType": [
+    {
+      "shown": 392,
+      "clicked": 266,
+      "adopted": 191,
+      "up": 38,
+      "down": 13,
+      "clickRate": 67.9,
+      "adoptRate": 48.7,
+      "code": "CT1800201",
+      "name": "제도 > 포인트 > 포인트문의",
+      "calls": 60
+    },
+    "… 외 11건"
+  ],
+  "byItem": [
+    {
+      "shown": 82,
+      "clicked": 53,
+      "adopted": 28,
+      "up": 3,
+      "down": 1,
+      "clickRate": 64.6,
+      "adoptRate": 34.1,
+      "kind": "faq",
+      "kindName": "FAQ",
+      "ref": "71",
+      "title": "[이지웰PAY] 이지웰 페이란?",
+      "docNo": 71,
+      "avgRank": 1.0
+    },
+    "… 외 19건"
+  ],
+  "weak": [
+    {
+      "shown": 28,
+      "clicked": 12,
+      "adopted": 3,
+      "up": 0,
+      "down": 1,
+      "clickRate": 42.9,
+      "adoptRate": 10.7,
+      "kind": "doc",
+      "kindName": "업무지식",
+      "ref": "65",
+      "title": "[환불] 결제수단별 환불기준",
+      "docNo": 65,
+      "avgRank": 3.0
+    },
+    "… 외 5건"
+  ],
+  "daily": [
+    {
+      "shown": 472,
+      "clicked": 300,
+      "adopted": 211,
+      "up": 41,
+      "down": 21,
+      "clickRate": 63.6,
+      "adoptRate": 44.7,
+      "date": "2026-12-14"
+    },
+    "… 외 5건"
+  ],
+  "seedShare": 99
+}
+```
+
+#### `GET /api/v1/assist/scripts`
+
+스크립트 목록 (단계: open·verify·empathy·guide·hold·close). 권한: 로그인
+
+요청: `GET /api/v1/assist/scripts`
+
+응답 200
+```json
+[
+  {
+    "active": true,
+    "body": "감사합니다. 이지웰 고객센터 상담사 {상담사}입니다. 무엇을 도와드릴까요?",
+    "codes": "",
+    "id": 1,
+    "keywords": "",
+    "kmsNo": null,
+    "sortNo": 1,
+    "stage": "open",
+    "title": "첫인사",
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  {
+    "active": true,
+    "body": "정확한 안내를 위해 본인 확인 부탁드립니다. 성함과 생년월일 앞 6자리 말씀해 주시겠어요?",
+    "codes": "",
+    "id": 2,
+    "keywords": "",
+    "kmsNo": null,
+    "sortNo": 2,
+    "stage": "verify",
+    "title": "본인 확인 요청",
+    "updatedAt": null,
+    "updatedBy": null
+  },
+  "… 외 23건"
+]
+```
+
+#### `POST /api/v1/assist/scripts`
+
+스크립트 추가. 권한: km
+
+참고: stage = open 첫인사·verify 본인확인·empathy 공감·guide 안내·hold 대기·close 마무리. codes 는 유형 코드 접두어(쉼표), 비우면 모든 유형. {상담사} 는 상담사 이름으로 바뀜
+
+요청: `POST /api/v1/assist/scripts`
+
+```json
+{
+  "stage": "guide",
+  "codes": "CT1700401",
+  "title": "예시 스크립트",
+  "body": "{상담사}입니다. 예시 안내 문구입니다.",
+  "keywords": "예시",
+  "kmsNo": 10,
+  "sortNo": 99,
+  "active": true
+}
+```
+
+응답 200
+```json
+{
+  "active": true,
+  "body": "{상담사}입니다. 예시 안내 문구입니다.",
+  "codes": "CT1700401",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "sortNo": 99,
+  "stage": "guide",
+  "title": "예시 스크립트",
+  "updatedAt": "2026-12-21T13:51:08.488009376Z",
+  "updatedBy": "S0001"
+}
+```
+
+#### `PUT /api/v1/assist/scripts/{id}`
+
+스크립트 수정. 권한: km
+
+요청: `PUT /api/v1/assist/scripts/93`
+
+```json
+{
+  "active": true,
+  "body": "{상담사}입니다. 예시 안내 문구입니다.",
+  "codes": "CT1700401",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "sortNo": 99,
+  "stage": "guide",
+  "title": "예시 스크립트(수정)",
+  "updatedAt": "2026-12-21T13:51:08.488009376Z",
+  "updatedBy": "S0001"
+}
+```
+
+응답 200
+```json
+{
+  "active": true,
+  "body": "{상담사}입니다. 예시 안내 문구입니다.",
+  "codes": "CT1700401",
+  "id": 93,
+  "keywords": "예시",
+  "kmsNo": null,
+  "sortNo": 99,
+  "stage": "guide",
+  "title": "예시 스크립트(수정)",
+  "updatedAt": "2026-12-21T13:51:08.503399197Z",
+  "updatedBy": "S0001"
+}
+```
+
+#### `DELETE /api/v1/assist/scripts/{id}`
+
+스크립트 삭제. 권한: km
+
+요청: `DELETE /api/v1/assist/scripts/93`
+
+응답 200: 본문 없음
+
+#### `POST /api/v1/calls/{id}/recommend-events`
+
+상담사 활용 기록 (action: open 원문·근거 열기 · adopt 상담에 활용·복사·처리 완료 · unadopt · vote ±1). 권한: 로그인
+
+참고: open = 원문·근거 문서 열기(clicked), adopt = 상담에 활용·복사·처리 완료(adopted), unadopt = 채택 취소, vote = 적합 ±1. 화면에 처음 보인 추천만 이력에 있음
+
+요청: `POST /api/v1/calls/C20261221-87A9C6/recommend-events`
+
+```json
+{"kind": "doc", "ref": "54", "action": "adopt"}
+```
+
+응답 200
+```json
+{
+  "id": 2411,
+  "callId": "C20261221-87A9C6",
+  "agentId": "A1021",
+  "date": "2026-12-21",
+  "shownAt": "2026-12-21T22:51:02",
+  "kind": "doc",
+  "kindName": "업무지식",
+  "ref": "54",
+  "title": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객",
+  "docNo": 54,
+  "docTitle": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객",
+  "evidence": "1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내",
+  "typeCode": "CT2000203",
+  "typeName": "사이트 로그인 > ID/PW문의",
+  "rank": 1,
+  "score": 100,
+  "clicked": true,
+  "adopted": true,
+  "vote": 1,
+  "seed": false
+}
+```
+
+#### `GET /api/v1/calls/{id}/recommend-logs`
+
+통화 한 건의 추천 이력 (추천 결과·근거 문서·클릭·채택). 권한: 로그인
+
+요청: `GET /api/v1/calls/C20261221-87A9C6/recommend-logs`
+
+응답 200
+```json
+[
+  {
+    "id": 2411,
+    "callId": "C20261221-87A9C6",
+    "agentId": "A1021",
+    "date": "2026-12-21",
+    "shownAt": "2026-12-21T22:51:02",
+    "kind": "doc",
+    "kindName": "업무지식",
+    "ref": "54",
+    "title": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객",
+    "docNo": 54,
+    "docTitle": "[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객",
+    "evidence": "1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내",
+    "typeCode": "CT2000203",
+    "typeName": "사이트 로그인 > ID/PW문의",
+    "rank": 1,
+    "score": 100,
+    "clicked": true,
+    "adopted": true,
+    "vote": 1,
+    "seed": false
+  },
+  {
+    "id": 2412,
+    "callId": "C20261221-87A9C6",
+    "agentId": "A1021",
+    "date": "2026-12-21",
+    "shownAt": "2026-12-21T22:51:02",
+    "kind": "doc",
+    "kindName": "업무지식",
+    "ref": "53",
+    "title": "[복지몰] 비밀번호 초기화 > 본인인증 미운영",
+    "docNo": 53,
+    "docTitle": "[복지몰] 비밀번호 초기화 > 본인인증 미운영",
+    "evidence": "1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내",
+    "typeCode": "CT2000203",
+    "typeName": "사이트 로그인 > ID/PW문의",
+    "rank": 2,
+    "score": 88,
+    "clicked": false,
+    "adopted": false,
+    "vote": 0,
+    "seed": false
+  },
+  "… 외 11건"
+]
 ```
 
 ## 3. 실시간 이벤트 (STOMP, IF-10)
@@ -3708,7 +4386,7 @@ AutoQA 채점 API 명세서 v1.0.0 과 같은 계약 (채점 전용 서버는 WI
   "confidence": 92,
   "comment": "",
   "status": "ok",
-  "elapsed_ms": 1,
+  "elapsed_ms": 2,
   "timing": {"llm_ms": 0}
 }
 ```
@@ -3772,7 +4450,7 @@ KMS 사전 처리 시작 (처리 절차·기준일·중복·상충)
 
 응답 202
 ```json
-{"job_id": "idx_20261218_02", "total": 1, "status": "queued"}
+{"job_id": "idx_20261221_02", "total": 1, "status": "queued"}
 ```
 
 오류: 422 VALIDATION_ERROR
@@ -3784,7 +4462,7 @@ KMS 사전 처리 진행 확인
 응답 200
 ```json
 {
-  "job_id": "idx_20261218_02",
+  "job_id": "idx_20261221_02",
   "status": "done",
   "total": 1,
   "done": 1,

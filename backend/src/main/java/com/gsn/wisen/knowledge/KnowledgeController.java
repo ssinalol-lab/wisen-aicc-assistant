@@ -58,15 +58,15 @@ public class KnowledgeController {
     public static Map<String, Object> doc(Doc d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("n", d.n()); m.put("title", d.t()); m.put("answer", d.a()); m.put("path", d.p()); m.put("code", d.c()); m.put("channel", d.ch());
-        m.put("conflict", d.x()); m.put("date", d.d()); m.put("dup", d.dup()); m.put("source", d.src());
+        m.put("conflict", d.x()); m.put("date", d.d()); m.put("dup", d.dup()); m.put("source", d.src()); m.put("kind", d.k());
         return m;
     }
 
     // ----- KMS -----
-    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 목록 (q 검색어, code 상담유형)", description = "권한: 로그인")
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS 목록 (q 검색어, code 상담유형, kind faq·doc)", description = "권한: 로그인")
     @GetMapping("/kms")
-    public List<Map<String, Object>> kmsList(@RequestParam(required = false) String q, @RequestParam(required = false) String code) {
-        return ks.docs().stream().filter(d -> code == null || code.isBlank() || code.equals(d.c()))
+    public List<Map<String, Object>> kmsList(@RequestParam(required = false) String q, @RequestParam(required = false) String code, @RequestParam(required = false) String kind) {
+        return ks.docs().stream().filter(d -> code == null || code.isBlank() || code.equals(d.c())).filter(d -> kind == null || kind.isBlank() || kind.equals(d.k()))
                 .filter(d -> q == null || q.isBlank() || (d.t() + " " + d.a() + " " + d.p() + " " + d.n()).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)))
                 .map(KnowledgeController::doc).toList();
     }
@@ -79,11 +79,11 @@ public class KnowledgeController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "KMS 신규 등록", description = "권한: km")
     @PostMapping("/kms")
-    public Map<String, Object> createKms(@RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(null, in.title(), in.answer(), in.code(), in.channel(), in.conflict()), a.id())); }
+    public Map<String, Object> createKms(@RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(null, in.title(), in.answer(), in.code(), in.channel(), in.conflict(), in.kind()), a.id())); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "KMS 수정", description = "권한: km")
     @PutMapping("/kms/{n}")
-    public Map<String, Object> updateKms(@PathVariable int n, @RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(n, in.title(), in.answer(), in.code(), in.channel(), in.conflict()), a.id())); }
+    public Map<String, Object> updateKms(@PathVariable int n, @RequestBody KnowledgeService.KmsInput in) { var a = acc.require("km"); return doc(ks.saveKms(new KnowledgeService.KmsInput(n, in.title(), in.answer(), in.code(), in.channel(), in.conflict(), in.kind()), a.id())); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "KMS 삭제", description = "권한: km")
     @DeleteMapping("/kms/{n}")

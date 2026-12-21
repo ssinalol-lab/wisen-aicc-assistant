@@ -5,13 +5,14 @@
  * - 변경(저장·확정 등): 이 브라우저 메모리에만 반영한다. 새로고침하면 처음 상태로 돌아간다.
  */
 import * as live from './live'
+import * as AS from './assist'
 type Ev = { type: string; callId: string; seq: number; data: any }
 type Rec = { scenarioId: string; variant: string; speed: number; snap0: any; events: [number, Ev][]; ccap: any }
 type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<string, string> }; calls: Rec[] }
 
 let D: Data
 const listeners = new Map<string, Set<(e: Ev) => void>>()
-const mirrors = new Set<Window>() // 이 화면의 통화를 따라가는 AI Assist iFrame 들
+const mirrors = new Set<Window>() // 이 화면의 통화를 따라가는 AI Assist 새 창들
 export const bus = {
   on(id: string, f: (e: Ev) => void) { if (!listeners.has(id)) listeners.set(id, new Set()); listeners.get(id)!.add(f); return () => listeners.get(id)?.delete(f) },
   emit(e: Ev) { listeners.get(e.callId)?.forEach((f) => f(e)); mirrors.forEach((w) => { try { w.postMessage({ type: 'wisen:bus', ev: e }, '*') } catch { mirrors.delete(w) } }) },
@@ -42,7 +43,7 @@ class Sim {
   }
   /** POC 실연동(LiveCall)이 이벤트를 넣는 입구. */
   liveCall() {
-    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [] })
+    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [], assist: (c, L, neg) => ({ scripts: AS.scripts(actx(), c, L, meName(), neg), nba: AS.nba(actx(), c, L, neg) }) })
     return this.live
   }
   private send(type: string, data: any) {
@@ -54,7 +55,7 @@ class Sim {
     switch (e.type) {
       case 'status': Object.assign(s, { status: e.data.status, playing: e.data.playing, position: e.data.position, customer: e.data.customer, source: e.data.source }); break
       case 'segment': s.segments = [...s.segments, e.data]; if (!s.startedAt) s.startedAt = Date.now(); break
-      case 'analysis': s.analysis = e.data; break
+      case 'analysis': s.analysis = e.data; logShown(this.id, e.data); break
       case 'summary_draft': s.summary = e.data; break
       case 'qa_result': s.qa = e.data; break
       case 'call_ended': s.ended = true; s.playing = false; s.status = '통화 종료'; break
@@ -65,7 +66,7 @@ class Sim {
     let d = e.data
     if (e.type === 'analysis' && this.chosen && d?.classification) d = { ...d, classification: { ...d.classification, selected: this.chosen } }
     if (e.type === 'summary_draft' && this.chosen && d) { const ct = { ...this.chosen, by: 'agent' }; delete ct.at; d = { ...d, consultType: ct } }
-    if (e.type === 'status' && this.i < this.rec.events.length - 1) d = { ...d, playing: this.playing || d.playing }
+    if (e.type === 'status' && this.i < this.rec.events.length - 1) d = { ...d, playing: this.playing }
     this.send(e.type, d)
   }
   private next() {
@@ -112,6 +113,40 @@ class Sim {
 }
 const sims = new Map<string, Sim>()
 
+// ---------------- 추천 이력 (이 브라우저 메모리) ----------------
+const KINDS: Record<string, string> = { doc: '업무지식', faq: 'FAQ', script: '스크립트', nba: '다음 할 일' }
+const recLogs: any[] = []; let recId = 900000
+const meName = () => (get('/me')?.[1] || {}).name || '상담사'
+const kmsDoc = (n: number) => (get('/kms')?.[1] || []).find((x: any) => x.n === n)
+const actx = (): AS.Ctx => ({ scripts: get('/assist/scripts')?.[1] || [], rules: get('/assist/nba-rules')?.[1] || [], types: get('/consult-types')?.[1] || [], kms: kmsDoc })
+const typeName = (code: string | null) => { const t = code ? (get('/consult-types')?.[1] || []).find((x: any) => x.code === code) : null; return t ? t.middle + ' > ' + t.small : '' }
+function logShown(callId: string, a: any) {
+  if (!a) return
+  const code = a.classification?.selected?.code || a.classification?.code || null, now = new Date()
+  const at = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
+  const put = (kind: string, items: any[]) => (items || []).forEach((it, i) => {
+    const ref = String(kind === 'doc' || kind === 'faq' ? it.n : it.id)
+    if (recLogs.some((r) => r.callId === callId && r.kind === kind && r.ref === ref)) return
+    const d = kind === 'doc' || kind === 'faq'
+    recLogs.push({ id: ++recId, callId, agentId: user(), date: at.slice(0, 10), shownAt: at, kind, kindName: KINDS[kind], ref,
+      title: d ? it.title : kind === 'nba' ? it.action : it.title, docNo: d ? it.n : it.kmsNo ?? null, docTitle: d ? it.title : it.kmsTitle ?? null,
+      evidence: d ? it.evidence ?? it.lead ?? null : it.why, typeCode: code, typeName: typeName(code), rank: i + 1, score: d ? it.score ?? null : null,
+      clicked: false, adopted: false, vote: 0, seed: false })
+  })
+  put('doc', a.recommendations); put('faq', a.faq); put('script', a.scripts); put('nba', a.nba)
+}
+function recEvent(callId: string, b: any) {
+  const e = recLogs.find((r) => r.callId === callId && r.kind === b?.kind && r.ref === String(b?.ref))
+  if (!e) return { callId, kind: b?.kind, ref: b?.ref, logged: false }
+  if (b.action === 'open') e.clicked = true
+  if (b.action === 'adopt') { e.clicked = true; e.adopted = true }
+  if (b.action === 'unadopt') e.adopted = false
+  if (b.action === 'vote') e.vote = Math.sign(Number(b.value || 0))
+  return e
+}
+// SSO 티켓 (단독 HTML: 서명 없이 1회용·60초만 흉내)
+const usedTickets = new Set<string>()
+
 // ---------------- KMS 검색 (녹화한 목록으로 간단 계산) ----------------
 const toks = (s: string) => (s.toLowerCase().match(/[가-힣a-z0-9]{2,}/g) || [])
 function kmsSearch(q: string, topK: number) {
@@ -154,7 +189,9 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     if (rest === '/classification') { try { return ok(s.choose(body?.code ?? null)) } catch (e: any) { return err(400, e.message) } }
     if (rest === '/ccap-preview') { const c = clone(s.rec.ccap); if (s.snap.summary) { c.summary = { inquiry: s.snap.summary.inquiry, action: s.snap.summary.action, result: s.snap.summary.result }; if (s.snap.summary.consultType) c.consultType = s.snap.summary.consultType } return ok(c) }
     if (rest === '/summary') { const sm = { ...s.snap.summary, ...body, confirmed: true, edited: true }; s.snap.summary = sm; bus.emit({ type: 'summary_draft', callId: s.id, seq: ++s.seq, data: sm }); s.snap.seq = s.seq; return s.rec.ccap ? handle('GET', new URL(url.origin + '/api/v1/calls/' + s.id + '/ccap-preview'), null) : ok({ ok: true }) }
-    if (rest === '/feedback') return ok({ [body?.kmsNo]: 1 })
+    if (rest === '/feedback') { if (body?.kmsNo != null) for (const k of ['doc', 'faq']) recEvent(s.id, { kind: k, ref: body.kmsNo, action: 'vote', value: body.vote ?? body.value ?? 1 }); return ok({ [body?.kmsNo]: 1 }) }
+    if (rest === '/recommend-events' && method === 'POST') return ok(clone(recEvent(s.id, body)))
+    if (rest === '/recommend-logs') return ok(clone(recLogs.filter((r) => r.callId === s.id)))
     if (rest === '/recording' && method === 'POST') {
       if (!live.on.stt()) return err(400, '녹취 STT 는 통합 어드민 > 시스템 > 엔진 연동 설정에서 POC 서버 주소·웹 전용 API Key 를 넣고 실시간 STT 를 켜면 쓸 수 있습니다')
       const f = body instanceof FormData ? body.get('file') : null
@@ -163,6 +200,28 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     }
     return ok({ ok: true })
   }
+  // SSO: 통합 어드민에서 받은 1회용 티켓으로 AI Assist 새 창이 같은 계정으로 들어온다
+  if (p === '/auth/sso-ticket' && method === 'POST') { const exp = Date.now() + 60000; return ok({ ticket: btoa(encodeURIComponent([user(), exp, Math.random().toString(36).slice(2)].join('|'))), expiresInSec: 60, userId: user() }) }
+  if (p === '/auth/sso' && method === 'POST') {
+    let u = '', exp = 0; try { [u, exp] = decodeURIComponent(atob(String(body?.ticket || ''))).split('|') as any; exp = Number(exp) } catch { return err(400, 'SSO 티켓이 올바르지 않습니다') }
+    if (!u || Date.now() > exp) return err(400, 'SSO 티켓이 만료되었습니다'); if (usedTickets.has(body.ticket)) return err(400, '이미 사용한 SSO 티켓입니다')
+    usedTickets.add(body.ticket); localStorage.setItem('wisen-user', u)
+    const me: any = ([] as any[]).concat(get('/accounts')?.[1] || []).find((x: any) => x.id === u) || {}
+    return ok({ userId: u, name: me.name || u, team: me.team || '', role: me.role || '' })
+  }
+  // Agent Assist 추천 관리: 등록 스크립트·NBA 룰 (이 브라우저에서만 반영)
+  if ((m = p.match(/^\/assist\/(scripts|nba-rules)(?:\/(\d+))?$/)) && method !== 'GET') {
+    const key = '/assist/' + m[1], list: any[] = get(key)?.[1] || [], id = m[2] ? Number(m[2]) : null
+    if (method === 'DELETE') { local.set('* ' + key, list.filter((x) => x.id !== id)); return ok({ ok: true }) }
+    const e = { ...(id ? list.find((x) => x.id === id) : {}), ...body, id: id ?? list.reduce((mx, x) => Math.max(mx, x.id), 0) + 1, updatedAt: new Date().toISOString(), updatedBy: user() }
+    local.set('* ' + key, id ? list.map((x) => (x.id === id ? e : x)) : [...list, e]); return ok(e)
+  }
+  if (p === '/assist/preview' && method === 'POST') return ok(AS.preview(actx(), body?.code || null, body?.text || '', !!body?.neg))
+  if (p === '/assist/recommend-logs' && method === 'GET') {
+    const ag = q.get('agentId') || '', kd = q.get('kind') || '', cd = q.get('code') || '', ad = q.get('adopted'), lim = Math.max(1, Math.min(300, Number(q.get('limit') || 100)))
+    const rows = [...recLogs].reverse().concat(([] as any[]).concat(Array.isArray(get('/assist/recommend-logs?limit=300')?.[1]) ? get('/assist/recommend-logs?limit=300')![1] : []))
+    return ok(rows.filter((e: any) => (!ag || e.agentId === ag) && (!kd || e.kind === kd) && (!cd || String(e.typeCode || '').startsWith(cd)) && (ad == null || ad === '' || String(e.adopted) === ad)).slice(0, lim))
+  }
   // 엔진 연동 설정: 이 브라우저에만 저장, 브라우저가 POC 서버를 직접 부른다
   if (p === '/admin/engine-link' && method === 'GET') return ok(live.view())
   if (p === '/admin/engine-link' && method === 'PUT') return ok(live.save(body, user()))
@@ -170,6 +229,7 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), poc: { stt: live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
   if (method === 'GET') {
     if ((m = p.match(/^\/kms\/(\d+)$/))) { const d = (get('/kms')?.[1] || []).find((x: any) => String(x.n) === m![1]); return d ? ok(d) : err(404, 'KMS 문서가 없습니다') }
+    if (p === '/kms' && q.get('kind') && !q.get('code') && !q.get('q')) return ok((get('/kms')?.[1] || []).filter((x: any) => (x.kind || 'doc') === q.get('kind')))
     if (p === '/kms' && q.get('code')) return ok((get('/kms')?.[1] || []).filter((x: any) => x.code === q.get('code')))
     if (p === '/kms' && q.get('q')) { const t = q.get('q')!.toLowerCase(); return ok((get('/kms')?.[1] || []).filter((x: any) => (x.title + x.answer).toLowerCase().includes(t))) }
     if (p === '/kms/search') return ok(kmsSearch(q.get('q') || '', Number(q.get('topK') || 5)))
@@ -208,7 +268,7 @@ export async function bootOffline() {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
   D = JSON.parse(txt)
-  // 통합웹(부모) 쪽: iFrame 이 보낸 통화 요청을 대신 처리하고, 이후 통화 이벤트를 그 iFrame 에도 보낸다
+  // 통합웹(연 창) 쪽: AI Assist 새 창이 보낸 통화 요청을 대신 처리하고, 이후 통화 이벤트를 그 창에도 보낸다
   window.addEventListener('message', async (e) => {
     const d = e.data || {}
     if (d.type !== 'wisen:rpc' || !e.source) return
@@ -216,8 +276,8 @@ export async function bootOffline() {
     const r = await handle(d.method, new URL(d.url, 'http://offline.local'), d.body)
     src.postMessage({ type: 'wisen:rpc:res', id: d.id, status: r.status, ct: r.headers.get('content-type'), body: await r.text() }, '*')
   })
-  // AI Assist iFrame 쪽(?mirror=1): 통화는 부모 화면의 것을 따라간다 (파일로 열면 창끼리 저장소를 나눌 수 없어 메시지로 잇는다)
-  const host: Window | null = window.parent !== window ? window.parent : window.opener // iFrame 이면 부모, 새 창(자석)이면 연 창
+  // AI Assist 새 창 쪽(?mirror=1): 통화는 연 화면의 것을 따라간다 (파일로 열면 창끼리 저장소를 나눌 수 없어 메시지로 잇는다)
+  const host: Window | null = window.parent !== window ? window.parent : window.opener // 새 창(자석)이면 연 창
   const mirror = !!host && new URLSearchParams(location.search).get('mirror') === '1'
   const pending = new Map<number, (r: Response) => void>(); let rid = 0
   if (mirror) window.addEventListener('message', (e) => {

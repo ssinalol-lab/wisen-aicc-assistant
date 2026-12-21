@@ -40,10 +40,11 @@ public class CallService {
     private final ExecutorService llmPool = Executors.newFixedThreadPool(2);
     private final ExecutorService aiPool = Executors.newFixedThreadPool(4);
     private final com.gsn.wisen.integration.ai.AiEngines ai;
+    private final com.gsn.wisen.assist.AssistService assist;
 
     public CallService(SearchEngine engine, QaScorer scorer, QaService qa, Summarizer summarizer, Scenarios scenarios, CallRepo repo,
-                       SimpMessagingTemplate ws, ObjectMapper json, Accounts accounts, Audit audit, KnowledgeController kc, com.gsn.wisen.integration.ai.AiEngines ai) {
-        this.ai = ai;
+                       SimpMessagingTemplate ws, ObjectMapper json, Accounts accounts, Audit audit, KnowledgeController kc, com.gsn.wisen.integration.ai.AiEngines ai, com.gsn.wisen.assist.AssistService assist) {
+        this.ai = ai; this.assist = assist;
         this.engine = engine; this.scorer = scorer; this.qa = qa; this.summarizer = summarizer; this.scenarios = scenarios; this.repo = repo;
         this.ws = ws; this.json = json; this.accounts = accounts; this.audit = audit; this.kc = kc;
     }
@@ -236,7 +237,13 @@ public class CallService {
     }
 
     // ---------- 분석 (데모 analyze) ----------
-    private void analyze(Session s) {
+    private void analyze(Session s) { analyze(s, true); }
+
+    /** POC 분류가 바뀌었을 때: 그 유형으로 지식 추천·스크립트·다음 할 일을 다시 계산한다 (엔진 호출은 다시 하지 않음). */
+    private synchronized void reanalyze(Session s) { if (!s.ended && !s.lines.isEmpty()) analyze(s, false); }
+
+    /** follow=false 면 원격·POC 엔진 호출을 다시 걸지 않는다. */
+    private void analyze(Session s, boolean follow) {
         long t0 = System.nanoTime();
         var q = engine.qOf(s.lines);
         Map<String, Object> a = new LinkedHashMap<>();
@@ -245,10 +252,20 @@ public class CallService {
         List<Intent> it = engine.intent(rs, s.lines);
         List<Intent> aiIt = it; // AI 가 본 후보 (상담사 선택 전)
         if (s.chosenType != null) { rs = preferHits(rs, (String) s.chosenType.get("code")); it = preferIntent(it, (String) s.chosenType.get("code")); }
+        else if (!ai.remote() && ai.pocTa() && s.analysis != null && s.analysis.containsKey("engine") && s.analysis.get("classification") instanceof Map<?, ?> pc && pc.get("code") instanceof String pcode)
+            rs = preferHits(rs, pcode); // 실시간 분류 결과(POC)를 지식 추천에 쓴다 (SFR-029: 분류 결과를 추천에 활용)
         List<String> kw = engine.terms(String.join(" ", s.lines.stream().filter(l -> !Text.isMeta(l.t())).map(Line::t).toList()));
         double tTA = (System.nanoTime() - t0) / 1e6; t0 = System.nanoTime();
         int topk = engine.settings().topk();
-        List<Hit> top = rs.subList(0, Math.min(topk, rs.size())); double mx = top.isEmpty() ? 1 : top.stream().mapToDouble(Hit::s).max().orElse(1); // 상담사가 고른 유형을 앞으로 당기면 첫 건이 최고점이 아닐 수 있다
+        // FAQ(질문·답변 쌍)와 업무지식(문서형)은 같은 색인에서 찾고 대상만 나눠 보여 준다 (고객사 12/18 답변)
+        List<Hit> docHits = rs.stream().filter(h -> !h.d().faq()).toList();
+        List<Hit> top = docHits.subList(0, Math.min(topk, docHits.size()));
+        double mx = rs.stream().limit(topk + 3).mapToDouble(Hit::s).max().orElse(1); if (mx <= 0) mx = 1; // 상담사가 고른 유형을 앞으로 당기면 첫 건이 최고점이 아닐 수 있다
+        final double mx0 = mx;
+        // FAQ 는 지금 상담유형과 대분류가 같거나 점수가 아주 높은 것만 (짧은 답변이 우연히 걸리는 것을 막는다)
+        String fc = s.chosenType != null ? (String) s.chosenType.get("code") : !it.isEmpty() ? it.get(0).t().c() : null;
+        String fl = fc == null || fc.length() < 4 ? null : fc.substring(0, 4);
+        List<Hit> faqTop = rs.stream().filter(h -> h.d().faq() && h.s() >= .45 * mx0 && (fl == null || h.d().c().startsWith(fl) || h.s() >= .8 * mx0)).limit(3).toList();
         if (!it.isEmpty()) {
             var i0 = aiIt.isEmpty() ? it.get(0) : aiIt.get(0);
             Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", i0.t().c(), "large", i0.t().l(), "middle", i0.t().m(), "small", i0.t().s(), "confidence", i0.p()));
@@ -260,7 +277,8 @@ public class CallService {
             a.put("similar", engine.docs().stream().filter(d -> d.c().equals(i0.t().c()) && top.stream().noneMatch(r -> r.d().n() == d.n())).limit(5).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
         }
         a.put("keywords", kw);
-        a.put("recommendations", top.stream().map(r -> kc.hit(r, q, mx)).toList());
+        a.put("recommendations", top.stream().map(r -> kc.hit(r, q, mx0)).toList());
+        a.put("faq", faqTop.stream().map(r -> kc.hit(r, q, mx0)).toList());
         if (!top.isEmpty()) { Doc d0 = top.get(0).d(); s.lastTop = d0.n(); a.put("nextAction", Map.of("text", engine.nba(d0, s.lines), "steps", Text.steps(d0.a()), "sourceKmsNo", d0.n())); }
         a.put("checks", scorer.live(s.lines, qa.rubricFor(s.agentId)));
         a.put("ta", ta(s));
@@ -271,16 +289,38 @@ public class CallService {
         s.timings.add(Map.of("k", "발화 #" + n + " 분류", "v", tTA, "g", 3000)); s.timings.add(Map.of("k", "발화 #" + n + " 지식 추천", "v", tAS, "g", 3000));
         // 원격 엔진 모드: 분류·추천·답변은 엔진 결과를 유지하고 (새 결과가 오면 덮어씀), 내장 엔진은 실시간 QA·감정·마스킹만 갱신
         if (ai.remote() && s.analysis != null && s.analysis.containsKey("engine"))
-            for (String k : List.of("classification", "keywords", "recommendations", "nextAction", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
+            for (String k : List.of("classification", "keywords", "recommendations", "faq", "nextAction", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
         // POC 분류 모드: 분류만 엔진 결과를 유지하고, 키워드·지식 추천·실시간 QA 는 내장 엔진 그대로
         if (!ai.remote() && ai.pocTa() && s.analysis != null && s.analysis.containsKey("engine"))
             for (String k : List.of("classification", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
         if (a.get("classification") instanceof Map<?, ?> c0) { @SuppressWarnings("unchecked") Map<String, Object> c = new LinkedHashMap<>((Map<String, Object>) c0); if (s.chosenType != null) c.put("selected", s.chosenType); else c.remove("selected"); a.put("classification", c); }
+        assist(s, a);
         s.analysis = a;
         send(s, "analysis", a);
+        if (!follow) return;
         Line last = s.lines.get(s.lines.size() - 1);
         if (ai.remote() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
         else if (ai.pocTa() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> pocClassify(s, at, fin), aiPool); }
+    }
+
+    /** 지금 상담유형(상담사 지정 > 실시간 분류). */
+    private static String effCode(Session s, Map<String, Object> a) {
+        if (s.chosenType != null) return (String) s.chosenType.get("code");
+        return a.get("classification") instanceof Map<?, ?> c && c.get("code") instanceof String x ? x : null;
+    }
+
+    /** 스크립트 추천·Next Best Action(룰 기반)을 붙이고, 처음 나온 추천을 이력에 남긴다. */
+    @SuppressWarnings("unchecked")
+    private void assist(Session s, Map<String, Object> a) {
+        String code = effCode(s, a);
+        boolean neg = false;
+        for (int i = s.segments.size() - 1; i >= 0; i--) { var g = s.segments.get(i); if ("c".equals(g.get("r")) && g.get("sent") != null) { neg = "neg".equals(g.get("sent")); break; } }
+        var sc = assist.scripts(code, s.lines, s.agentName, neg); var nb = assist.nba(code, s.lines, neg);
+        a.put("scripts", sc); a.put("nba", nb);
+        assist.logShown(s.id, s.agentId, code, "doc", (List<Map<String, Object>>) a.getOrDefault("recommendations", List.of()));
+        assist.logShown(s.id, s.agentId, code, "faq", (List<Map<String, Object>>) a.getOrDefault("faq", List.of()));
+        assist.logShown(s.id, s.agentId, code, "script", sc);
+        assist.logShown(s.id, s.agentId, code, "nba", nb);
     }
 
     /** POC 연동 서버 /v1/classify: 고객 발화가 확정될 때마다 분류 후보만 받아 덮어쓴다 (matched=false 면 직전 분류 유지). */
@@ -295,7 +335,10 @@ public class CallService {
                 return;
             }
             Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "poc");
+            String before = s.analysis == null ? null : effCode(s, s.analysis); boolean hadEngine = s.analysis != null && s.analysis.containsKey("engine");
             applyTa(s, ta, eng, false);
+            String after = effCode(s, s.analysis);
+            if (s.chosenType == null && after != null && (!after.equals(before) || !hadEngine)) reanalyze(s); // 분류가 바뀌면 그 유형으로 추천을 다시
             timing(s, "POC 분류 #" + n, ta.elapsed_ms(), 1000);
             timing(s, "발화 확정 → 유형 후보 표시 #" + n, System.currentTimeMillis() - finalAt, 1500);
         } catch (Exception e) { engineNotice(s, "POC 분류 처리 실패: " + e.getMessage()); }
@@ -320,7 +363,7 @@ public class CallService {
             a.put("classification", cls);
         }
         if (keywords && ta.keywords() != null) a.put("keywords", ta.keywords());
-        eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms(), "matched", ta.category() != null)); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+        eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms(), "matched", ta.category() != null)); a.put("engine", eng); assist(s, a); s.analysis = a; send(s, "analysis", a);
         return a;
     }
 
@@ -344,9 +387,9 @@ public class CallService {
             var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), s.chosenType != null ? (String) s.chosenType.get("code") : ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
             List<Map<String, Object>> recs = new ArrayList<>(); int i = 0;
             for (var src : rec.sources()) { Doc d = engine.doc(src.kms_no()); if (d == null) continue; recs.add(kc.hit(new Hit(d, 1 - .1 * i++, 0, 0, ""), q, 1)); s.kmsRefs.add(d.n()); }
-            a = new LinkedHashMap<>(a); a.put("recommendations", recs);
+            a = new LinkedHashMap<>(a); a.put("recommendations", recs.stream().filter(m -> !"faq".equals(m.get("kind"))).toList()); a.put("faq", recs.stream().filter(m -> "faq".equals(m.get("kind"))).limit(3).toList());
             if (!rec.sources().isEmpty()) a.put("nextAction", new LinkedHashMap<>(Map.of("text", "", "steps", rec.steps() == null ? List.of() : rec.steps(), "sourceKmsNo", rec.sources().get(0).kms_no())));
-            eng = new LinkedHashMap<>(eng); eng.put("recommend", Map.of("status", rec.status(), "ms", rec.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+            eng = new LinkedHashMap<>(eng); eng.put("recommend", Map.of("status", rec.status(), "ms", rec.elapsed_ms())); a.put("engine", eng); assist(s, a); s.analysis = a; send(s, "analysis", a);
             timing(s, "엔진 지식 추천 #" + n, rec.elapsed_ms(), 1500);
             timing(s, "발화 확정 → 출처·절차 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
 

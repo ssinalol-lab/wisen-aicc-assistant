@@ -15,7 +15,8 @@ def rec(p, u):
 accs = json.loads(get('/accounts', 'S0001')[1])
 COMMON = ['/accounts', '/me', '/scenarios', '/consult-types', '/system/status', '/system/interfaces', '/system/engines', '/search/settings', '/search/feedback',
           '/search/index', '/rubrics', '/rubrics/defaults', '/rubrics/default', '/qa/stats', '/qa/results?full=true', '/kms', '/dashboards/me', '/coachings',
-          '/coachings/acks', '/audit-logs?target=', '/audit-logs?target=rubric', '/audit-logs', '/admin/users', '/admin/roles', '/admin/scenarios']
+          '/coachings/acks', '/audit-logs?target=', '/audit-logs?target=rubric', '/audit-logs', '/admin/users', '/admin/roles', '/admin/scenarios',
+          '/assist/scripts', '/assist/nba-rules', '/assist/recommend-stats?days=7', '/assist/recommend-stats?days=30', '/assist/recommend-stats?days=90', '/assist/recommend-logs?limit=300']
 for a in accs:
     u = a['id']
     for p in COMMON: rec(p, u)

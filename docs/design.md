@@ -1,6 +1,6 @@
 # WiseN 상담 어시스턴트 설계서 (React · Spring Boot)
 
-기준: main 저장소 현재 코드 (2026-12-19). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md), [기능 대조표](feature-parity.md)에 있습니다.
+기준: main 저장소 현재 코드 (2026-12-21). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md), [기능 대조표](feature-parity.md)에 있습니다.
 
 ## 0. 이번 판에서 바뀐 점
 
@@ -13,6 +13,22 @@
 | 연결 시험 | /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize → WS /v1/stt, 단계별 결과·시간 |
 | 변환 | 분류: 마지막 고객 발화(불확실하면 이어 붙여 재시도, 그래도 불확실하면 직전 분류 유지), score×100 = 신뢰도. 요약: 고객→문의, 상담사→처리, 전체→결과. STT: 통화 1건 = 스테레오 세션 1개, 100ms PCM16 인터리브 |
 | 내장 유지 | TA 키워드, 지식 추천·추천 답변·AI QA·KMS 검색 (명세서 8장 제공 예정). 실패 시 기능별 내장 대체·화면 알림 |
+
+### 0.0a 2026-12-21 추가: 고객사 12/18 질의답변 반영 (SFR-029 추천 범위, iFrame 불가)
+
+고객사 답변: FAQ 추천과 업무지식 추천은 같은 엔진에서 대상만 나눠도 되고, 스크립트는 등록분 검색·추천이면 충분하며, NBA 는 유형별 룰(관리자 등록·수정), 근거는 문서명·링크·검색 단락, 추천 이력·통계는 DB 집계로 구현해도 됩니다(sLLM·GPU 불필요). 또 iFrame 은 본사 보안정책상 쓸 수 없고 SSO 기반 URL 호출만 허용됩니다(12.16 접수 4번, SFR-001/020).
+
+| 답변 항목 | 구현 | 화면 · API |
+|---|---|---|
+| FAQ ↔ 업무지식 분리 | `kms_doc.kind`(faq·doc). 같은 하이브리드 검색 한 번에서 업무지식 상위 N 과 FAQ 를 나눔. FAQ 는 최고 점수의 45% 이상이고 현재 상담유형과 대분류가 같거나 80% 이상일 때만 | 추천 카드 탭 [업무지식 / FAQ / 스크립트], 새 항목 빨간 점. `analysis.recommendations`·`analysis.faq`, `GET /kms?kind=` |
+| 스크립트 추천 | 등록 스크립트(`assist_script`)를 상담유형 코드 접두어·대화 단계(첫인사·본인확인·공감·안내·대기·마무리)·키워드로 골라 최대 3건. `{상담사}` 치환. AI 생성 없음 | 스크립트 탭(복사 = 채택). 어드민 > Agent Assist 추천 > 상담 스크립트. `analysis.scripts`, `/assist/scripts` |
+| 의도(유형) 분류 → 추천 | 실시간 분류(또는 상담사 지정) 코드로 업무지식 순위·FAQ 필터·스크립트·NBA 를 다시 계산. 분류가 바뀌면 재분석 | 추천 카드 "✓ 유형 일치" |
+| 룰 기반 NBA | `nba_rule`(조건 always·keyword·neg, 구분 확인·처리·안내·이관·후속, 우선순위, 근거 지식). 통화마다 최대 4건. 관리자 등록·수정·미리보기 | [다음 할 일 · 유형별 룰] 카드(체크 = 처리 완료). 어드민 > 다음 할 일(NBA) 룰. `analysis.nba`, `/assist/nba-rules`, `/assist/preview` |
+| 근거 문서 | 추천마다 문서명·[근거 문서 ↗] 링크·검색 단락. 링크는 `/doc/{n}?hl=` 새 창에서 그 단락을 노란색으로 표시 | DocLink · DocPage |
+| 추천 이력·통계 | `recommend_log`: 통화·상담사·종류·대상·근거·유형·순위·점수·클릭·채택·피드백. 처음 보인 항목만 기록. 통계: 건수·열어 본 비율·채택률·종류별·유형별·지식별·일자별·보완 대상(추천 5건 이상, 채택 15% 미만) | 어드민 > 추천 이력 · 통계. `/calls/{id}/recommend-events`, `/calls/{id}/recommend-logs`, `/assist/recommend-logs`, `/assist/recommend-stats` |
+| iFrame 불가 → 별도 창 + SSO | AI Assist(/embed)는 CCAP·통합 어드민에서 새 창으로 열고(자석: CCAP 창 오른쪽에 붙어 따라감), 1회용 SSO 티켓(60초, HMAC 서명)으로 재로그인 없이 같은 계정. CCAP 반영은 `window.opener` postMessage + 복사 아이콘. iFrame 패널 모드 제거, CSP `frame-ancestors 'self'` | `/wisen-dock.js`, `POST /auth/sso-ticket` → `/embed?sso=` → `POST /auth/sso`. 운영은 SAML 2.0 + AD SSO 와 연결 |
+
+단독 HTML 데모도 같은 규칙(offline/assist.ts)과 같은 화면으로 동작합니다(이력은 그 브라우저 메모리, SSO 는 흉내).
 
 ### 0.1 2026-12-19 판 (2026-12-16 판 대비)
 
@@ -153,18 +169,18 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | AI Summary (2단 탭, 종료 후) | 통화 종료 시 문의·처리·결과 초안, 상담사 수정 후 확정, CCAP 저장 미리보기 | SummaryEditor · CcapDialog | summary_draft, PUT /summary, GET /ccap-preview |
 | AI QA (2단 탭, 종료 후) | 통화 중에는 루브릭 항목 이행·진행 중·미이행 점검. 종료 후에는 이 통화를 상담사 팀의 평가기준(루브릭)으로 AutoQA 채점한 결과: 총점·등급·판정·신뢰도·채점 엔진(규칙 → AutoQA(LLM) 도착 시 갱신), 적용 기준 이름·버전·합격/검수 기준, 영역별 소계, 점수 바로 아래 "감점 요약"(감점 큰 순, 한 줄 사유, AI 총평, 누르면 해당 항목으로 이동), 항목별 점수 막대·이행/부분/미이행/감지·사유. 감점 항목을 펼치면 감점 사유(AutoQA reason)·근거 발화(없으면 "해당 발화 없음")·개선 제안(평가기준 모범 문구), 만점 항목은 평가 기준 문구와 근거 발화. "감점 항목만" 필터. 상세 보기는 품질 관리 화면 | QaNow | analysis.checks, qa_result(rubric·llm 포함) |
 
-### 4.2.1 CCAP 임베드 AI Assist (/embed)
+### 4.2.1 CCAP 연동 AI Assist 창 (/embed)
 
-CCAP 상담 앱 오른쪽에 iFrame 으로 들어가는 상담사용 축약 화면입니다. 탭은 STT 대화록 / TA·지식추천(지식 검색 포함) / 유형·요약 세 개입니다.
+CCAP 상담 앱에서 SSO 로 여는 상담사용 축약 화면(별도 창)입니다. 고객사 보안정책상 iFrame 은 쓰지 않습니다(12/18 답변). 탭은 STT 대화록 / TA·지식추천(지식 검색 포함) / 유형·요약 세 개입니다.
 
 | 항목 | 내용 |
 |---|---|
-| 주소 | `/embed?callId=…&user=…&origin=https://ccap.ezwel.com`. callId 가 없으면 시연 컨트롤을 보여 줌. `/embed/demo` 는 CCAP 모형 |
+| 주소 | `/embed?callId=…&sso=<1회용 티켓>&origin=https://ccap.ezwel.com&dock=window`. 티켓은 열자마자 `/auth/sso` 로 바꾸고 주소창에서 지움(창 머리에 "SSO · 이름"). 시연용 `user=` 도 받음. callId 가 없으면 시연 컨트롤을 보여 줌. `/embed/demo` 는 CCAP 모형 |
 | CCAP 반영 | 유형·요약 탭 [CCAP에 반영] → `{type:'wisen:ccap-fill', callId, consultType, inquiry, action, result}`. CCAP 가 1.5초 안에 `{type:'wisen:ccap-fill:ack', ok}` 를 돌려주지 않으면 각 항목 옆 복사 아이콘을 안내 |
-| 통화 전환 | CCAP → iFrame `{type:'wisen:call', callId}` (CTI 통화 연결 시 `WisenDock.call(id)`) |
-| 자석 도킹 | CCAP 페이지에 `/wisen-dock.js` 한 줄. 패널 폭 = 화면 폭 × 비율(기본 26%, 380~640px). 경계를 끌면 CCAP 본문과 함께 조절되고 비율을 기억(localStorage `wisen-dock-ratio`)해 모니터가 바뀌어도 같은 비율로 열림. 더블클릭은 기본값. 새 창 모드(`openWindow`)는 CCAP 창 오른쪽에 붙어 창 이동·크기 변경을 따라감(`{type:'wisen:dock', rect}` 를 받아 새 창이 스스로 moveTo·resizeTo). CCAP 창 자체 크기는 브라우저가 막아 바꾸지 않음 |
-| 통합어드민 | 머리줄 [AI Assist] 버튼: 오른쪽 패널 / 새 창(자석) / CCAP 연동 모형. 상담 지원 화면에서 진행 중인 통화를 따라감 |
-| 보안 | `/embed` 만 CSP `frame-ancestors 'self' {WISEN_EMBED_FRAME_ANCESTORS}` (기본 https://ccap.ezwel.com) |
+| 통화 전환 | CCAP → AI Assist 창 `{type:'wisen:call', callId}` (CTI 통화 연결 시 `WisenDock.call(id)`) |
+| 창 열기 · 자석 | CCAP 페이지에 `/wisen-dock.js` 한 줄: `WisenDock.init({src, sso, ratio, min, max, onFill, onClose})`, `open()`(누른 순간 빈 창을 열어 팝업 차단을 피하고 SSO 티켓을 받은 뒤 이동), `call(id)`, `close()`. 창 폭 = 화면 폭 × 비율(기본 26%, 380~640px), CCAP 창 오른쪽에 붙어 창 이동·크기 변경을 따라감(`{type:'wisen:dock', rect}` 를 받아 새 창이 스스로 moveTo·resizeTo). CCAP 창 자체 크기는 브라우저가 막아 바꾸지 않음 |
+| 통합어드민 | 머리줄 [AI Assist] 버튼: 새 창으로 열기(자석 · SSO) / CCAP 연동 모형. 상담 지원 화면에서 진행 중인 통화를 따라감 |
+| 보안 | SSO 티켓 1회용·60초·HMAC 서명, 교환 시 감사 로그. 모든 화면 CSP `frame-ancestors 'self'`(iFrame 삽입 차단). 정책이 바뀔 때만 `WISEN_EMBED_FRAME_ANCESTORS` 로 허용 |
 
 ### 4.3 품질 관리
 
@@ -202,8 +218,9 @@ AI QA 결과는 현황 · 평가 대상 통화 · 통화 상세의 3단입니다
 
 | 화면 | 동작 | API |
 |---|---|---|
-| 상담지식(KMS) | 목록·검색, 수정/신규/중복/상충/미연결 필터, 편집·삭제·원본 되돌리기, xlsx·csv 가져오기 미리보기(신규·변경·동일)와 반영, 내보내기 | /kms, /import:preview, /import/{id}:apply, /kms:export |
+| 상담지식(FAQ · 업무지식) | 목록·검색, 구분(FAQ·업무지식) 필터·편집, 수정/신규/중복/상충/미연결 필터, 편집·삭제·원본 되돌리기, xlsx·csv 가져오기 미리보기(신규·변경·동일)와 반영, 내보내기 | /kms, /import:preview, /import/{id}:apply, /kms:export |
 | 상담유형 · 검색·학습 설정 | 유형별 지식 수, 키워드↔의미 가중치·추천 개수·최소 적합도, 검색 시험, 동의어·업무용어, 재색인, AI 엔진 사전 처리 | /consult-types, /search/*, /admin/kms-index |
+| Agent Assist 추천 | 상담 스크립트(단계·적용 유형 코드·키워드·근거 지식·순서·사용), 다음 할 일(NBA) 룰(조건·구분·우선순위·근거 지식), 룰 미리보기(유형·고객 발화 → 결과), 추천 이력·통계 | /assist/scripts, /assist/nba-rules, /assist/preview, /assist/recommend-logs, /assist/recommend-stats |
 | 시연 시나리오 | 목록, 녹취 전사 붙여넣기 → 상담사/고객 줄 미리보기 → 저장·수정·삭제 | /admin/scenarios |
 | 사용자·권한 | 계정 추가·수정·비활성, 역할별 기능 권한 | /admin/users, /admin/roles |
 | 운영 가이드 · 연동 현황 · 감사 로그 | 가이드 목차·오늘 점검 체크·내려받기, 구성 요소·인터페이스·엔진 상태, 변경 기록 | /system/*, /audit-logs |
@@ -218,7 +235,7 @@ BMT 와 1차 구축은 Spring Boot 애플리케이션 하나(wisen-api)로 운�
 
 | 패키지 | 책임 | 주요 클래스 |
 |---|---|---|
-| account | 계정, 역할별 기능 권한, 현재 사용자 | Accounts, AccountController |
+| account | 계정, 역할별 기능 권한, 현재 사용자, AI Assist 창 SSO 티켓 | Accounts, AccountController, SsoController |
 | call | 통화 세션(메모리), 시나리오 재생, 발화 적재·마스킹, 분석 파이프라인, 요약, 통화 종료 처리, 시연 시나리오 관리 | CallService, Summarizer, Scenarios, ScenarioController |
 | knowledge | KMS·상담유형 CRUD, 가져오기 미리보기, 검색 설정·피드백 | KnowledgeService, ImportService |
 | engine | 내장 하이브리드 검색(BM25 + 문자 n-gram 해시 벡터), 분류·키워드, 텍스트 유틸 | SearchEngine, Text |
@@ -228,6 +245,7 @@ BMT 와 1차 구축은 Spring Boot 애플리케이션 하나(wisen-api)로 운�
 | integration.stt | 녹취 → STT WebSocket 송출, 내장 STT 시뮬레이터, push 수신 | SttStreamer, SttSimulator, WavAudio, RecordingController |
 | integration.ai | AI 엔진 계약, 원격 호출·대체, 내장 엔진, /engine-api | AiApi, AiEngines, RemoteAiEngine, LocalAiEngine |
 | integration | 엔진 설정(EngineProps), 차단기, 엔진 상태 API | Breaker, EngineStatusController |
+| assist | 스크립트·NBA 룰 추천, 추천 이력 기록·통계, 시연 시드 이력 | AssistService, AssistController |
 | common · config | 오류 형식, 감사 로그, 시드·날짜 이동, STOMP, OpenAPI, SPA 라우팅 | ErrorHandler, Audit, Bootstrap, WebSocketConfig |
 
 ### 5.3 통화 중 처리 흐름

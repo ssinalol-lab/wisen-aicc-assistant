@@ -56,7 +56,7 @@ http://localhost:8080 . RFP ECR-013에 맞춰 운영 DB는 PostgreSQL을 씁니�
 | `WISEN_AI_QA_BASE_URL` | (빈 값) | AI QA 채점 서버(AutoQA)를 따로 둘 때 주소. `/qa/score` 만 이 서버로 보냄 |
 | `WISEN_AI_MODE`, `WISEN_AI_BASE_URL` | `local` | AI 엔진 서버(TA·추천·답변·요약·KMS 검색·AI QA 채점). `remote` 면 엔진 서버를 부르고 실패 시 내장 엔진으로 대체 |
 | `WISEN_POC_BASE_URL`, `WISEN_POC_API_KEY` | `https://hyundai-ezwell-poc.wisenstt.com` / 빈 값 | POC 연동 서버(상담 분석 API v1) 처음 값. 보통은 통합 어드민 > 시스템 > **엔진 연동 설정**에서 키를 넣고 STT·분류·요약을 켭니다(저장 즉시 적용, DB 값 우선) |
-| `WISEN_EMBED_FRAME_ANCESTORS` | `https://ccap.ezwel.com` | CCAP 임베드 화면(/embed)을 iFrame 으로 넣을 수 있는 CCAP 주소(공백으로 여러 개) |
+| `WISEN_EMBED_FRAME_ANCESTORS` | (비움) | AI Assist(/embed)는 CCAP 에서 SSO 로 여는 별도 창으로 씁니다(고객사 보안정책상 iFrame 불가). 정책이 바뀌어 iFrame 을 허용할 때만 CCAP 주소를 넣습니다(공백으로 여러 개) |
 | `WISEN_STT_MODE`, `WISEN_STT_WS_URL` | `script` | `wisen` 이면 녹취를 실제 STT 서버 WebSocket 으로 송출. 그 밖에는 내장 STT 시뮬레이터로 송출 (상담 지원 > 녹취 파일) |
 
 설계서는 [docs/design.md](docs/design.md), 엔드포인트별 요청·응답 예시는 [docs/api-reference.md](docs/api-reference.md)(생성기 `tools/apidoc/gen.py`), 엔진 연동 규격은 [docs/engine-integration.md](docs/engine-integration.md)에 있고, 서버를 띄우면 http://localhost:8080/swagger-ui.html 에서 API를 바로 호출해 볼 수 있습니다 (정의 ①·② = 설명·예시가 있는 명세서, ③·④ = 실행 중인 코드 기준). CCAP 연동 화면은 http://localhost:8080/embed/demo, CCAP 에 넣을 도킹 스크립트는 `/wisen-dock.js` 입니다 (설계서 4.2.1).

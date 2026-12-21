@@ -11,8 +11,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/calls")
 public class CallController {
+    private final com.gsn.wisen.assist.AssistService assist;
     private final CallService calls; private final KnowledgeService ks; private final Accounts acc; private final com.gsn.wisen.integration.stt.SttStreamer stt;
-    public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt) { this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
+    public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt, com.gsn.wisen.assist.AssistService assist) { this.assist = assist; this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
 
     public record CreateInput(String scenarioId, java.util.List<String> variants) {}
     public record PlayInput(Integer speed) {}
@@ -68,5 +69,9 @@ public class CallController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "추천 지식 적합(+1)·부적합(-1) 피드백", description = "권한: console")
     @PostMapping("/{id}/feedback")
-    public Map<Integer, Integer> feedback(@PathVariable String id, @RequestBody FeedbackInput in) { return ks.vote(in.kmsNo(), in.vote(), acc.me().id()); }
+    public Map<Integer, Integer> feedback(@PathVariable String id, @RequestBody FeedbackInput in) {
+        var r = ks.vote(in.kmsNo(), in.vote(), acc.me().id());
+        for (String k : java.util.List.of("doc", "faq")) assist.event(id, k, String.valueOf(in.kmsNo()), "vote", in.vote()); // 추천 이력에도 남긴다
+        return r;
+    }
 }

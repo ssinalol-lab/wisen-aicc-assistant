@@ -70,6 +70,8 @@ export type Host = {
   push(type: string, data: any): void
   kms(q: string, topK: number): any[]
   types(): any[]
+  /** 등록 스크립트·NBA 룰 추천 (offline/assist.ts) */
+  assist(code: string | null, lines: { r: string; t: string }[], neg: boolean): { scripts: any[]; nba: any[] }
 }
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
 const NEG = /안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|잃어버|없어요/, POS = /감사|고맙|좋네|좋아요|알겠습니다|그럼 그렇게/
@@ -104,14 +106,19 @@ export class LiveCall {
       } catch (e: any) { this.h.push('notice', { level: 'warn', message: 'POC 분류 서버 호출 실패: ' + e.message }) }
     }
     const q = cust.slice(-2).join(' ')
-    let recs = q ? this.h.kms(q, 6) : []
+    const all = q ? this.h.kms(q, 9) : [], mx0 = all.reduce((m, d) => Math.max(m, d.score || 0), 0)
+    let recs = all.filter((d) => d.kind !== 'faq')
     if (this.cls) { const k = this.cls.code; recs = [...recs.filter((d) => d.code === k), ...recs.filter((d) => d.code !== k)] }
     recs = recs.slice(0, 3)
+    // FAQ 는 같은 검색에서 대상만 나눈다: 점수가 충분하고 대분류가 같거나 아주 높을 때만
+    const code: string | null = s.analysis?.classification?.selected?.code || this.cls?.code || null, lg = code ? code.slice(0, 4) : ''
+    const faq = all.filter((d) => d.kind === 'faq' && (d.score || 0) >= 0.45 * mx0 && ((lg && String(d.code || '').startsWith(lg)) || (d.score || 0) >= 0.8 * mx0)).slice(0, 3)
     const kw = toks(cust.join(' ')).slice(0, 8), top = recs[0]
     const sents = L.filter((x) => x.r === 'c').map((x) => x.sent)
     const a: any = {
       classification: this.cls ? { ...this.cls, ...(s.analysis?.classification?.selected ? { selected: s.analysis.classification.selected } : {}) } : s.analysis?.classification,
-      keywords: kw, recommendations: recs,
+      keywords: kw, recommendations: recs, faq,
+      ...this.h.assist(code, L.map((x) => ({ r: x.r, t: x.t })), last?.r === 'c' ? last.sent === 'neg' : (L.filter((x) => x.r === 'c').pop()?.sent === 'neg')),
       similar: this.cls ? (this.h.kms(this.cls.small, 8).filter((d) => d.code === this.cls.code && !recs.some((r) => r.n === d.n)).slice(0, 5).map((d) => ({ n: d.n, title: d.title }))) : [],
       nextAction: top ? { text: top.lead || '', steps: (top.answer || '').split('\n').map((x: string) => x.trim()).filter((x: string) => /^\d+[.)]|^[-*•]/.test(x)).slice(0, 4).map((x: string) => x.replace(/^(\d+[.)]|[-*•])\s*/, '')), sourceKmsNo: top.n } : undefined,
       checks: [], ta: { emotion: sents[sents.length - 1] || 'neu', trend: sents, negCount: sents.filter((x) => x === 'neg').length, fromStt: false, intents: [] }, maskTotal: 0,
