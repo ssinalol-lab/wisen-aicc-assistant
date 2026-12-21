@@ -90,6 +90,37 @@ public class EngineLinkController {
         return result(p, steps);
     }
 
+    public record QaTestInput(String baseUrl) {}
+
+    @Operation(summary = "AI QA 채점 서버(AutoQA) 연결 시험", description = "GET /health → POST /qa/score(짧은 예시 통화, 첫인사 항목 1개). baseUrl 을 비우면 저장된 주소. 사내망 http://호스트:36063 형식.")
+    @PostMapping("/api/v1/admin/engine-link/qa-test")
+    public Map<String, Object> qaTest(@RequestBody(required = false) QaTestInput in) {
+        acc.require("sys");
+        String url = in != null && in.baseUrl() != null && !in.baseUrl().isBlank() ? in.baseUrl().trim() : link.qa().base();
+        if (url == null || url.isBlank()) throw ApiException.bad("AutoQA 주소를 넣으세요");
+        String base = url.replaceAll("/+$", "");
+        List<Map<String, Object>> steps = new ArrayList<>();
+        boolean up = step(steps, "서버 확인 GET /health", () -> {
+            var r = http.send(java.net.http.HttpRequest.newBuilder(URI.create(base + "/health")).timeout(Duration.ofSeconds(5)).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() >= 400) throw new IllegalStateException("HTTP " + r.statusCode());
+            JsonNode h = json.readTree(r.body()); return "status=" + h.path("status").asText("?") + (h.has("llm") ? " · llm=" + h.path("llm").asText() : "");
+        });
+        if (up) step(steps, "채점 POST /qa/score", () -> {
+            Map<String, Object> body = Map.of("conversation_id", "wisen-link-test",
+                    "history", List.of(Map.of("agent", "감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?"), Map.of("customer", "주문한 상품이 아직 안 왔어요"), Map.of("agent", "불편을 드려 죄송합니다. 바로 확인해 드리겠습니다.")),
+                    "rubric", Map.of("id", "link-test", "version", 1, "items", List.of(Map.of("id", "greet", "area", "맞이인사", "name", "첫인사 (인사·소속·이름)", "weight", 10, "method", "kw_all", "scope", "first", "scope_count", 1,
+                            "keywords", "감사합니다|안녕하세요\n이지웰|고객센터\n상담사", "tip", "밝은 인사와 소속·이름을 함께 전합니다.", "critical", false))),
+                    "kms_refs", List.of(), "rule_scores", List.of());
+            var r = http.send(java.net.http.HttpRequest.newBuilder(URI.create(base + "/qa/score")).timeout(Duration.ofSeconds(Math.max(5, link.qa().timeoutMs() / 1000)))
+                    .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() >= 400) throw new IllegalStateException("HTTP " + r.statusCode() + " · " + r.body().substring(0, Math.min(200, r.body().length())));
+            JsonNode j = json.readTree(r.body()); JsonNode it = j.path("items").path(0);
+            return "status=" + j.path("status").asText() + " · total " + j.path("total").asDouble() + " · 첫인사 " + it.path("score").asText("null") + "점 (" + it.path("reason").asText("") + ") · " + j.path("elapsed_ms").asLong() + "ms";
+        });
+        Map<String, Object> m = new LinkedHashMap<>(); m.put("baseUrl", base); m.put("ok", steps.stream().allMatch(x -> Boolean.TRUE.equals(x.get("ok")))); m.put("steps", steps);
+        return m;
+    }
+
     private Map<String, Object> result(LinkSettings.Poc p, List<Map<String, Object>> steps) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("baseUrl", p.base()); m.put("wsUrl", p.wsUrl()); m.put("ok", steps.stream().allMatch(x -> Boolean.TRUE.equals(x.get("ok")))); m.put("steps", steps);

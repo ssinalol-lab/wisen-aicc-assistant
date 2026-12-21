@@ -103,4 +103,5 @@ OPS = {
 ("GET","/api/v1/admin/engine-link"):("엔진 상태","엔진 연동 설정 조회 (POC 연동 서버 주소·API Key 등록 여부·기능별 사용 여부)","sys"),
 ("PUT","/api/v1/admin/engine-link"):("엔진 상태","엔진 연동 설정 저장·즉시 적용 (apiKey 생략 = 유지, \"\" = 삭제)","sys"),
 ("POST","/api/v1/admin/engine-link/test"):("엔진 상태","POC 연동 서버 연결 시험 (/health → /v1/types → /v1/classify → /v1/summarize → WS /v1/stt)","sys"),
+("POST","/api/v1/admin/engine-link/qa-test"):("엔진 연동 설정","AI QA 채점 서버(AutoQA) 연결 시험 (GET /health → POST /qa/score 예시)","sys"),
 }

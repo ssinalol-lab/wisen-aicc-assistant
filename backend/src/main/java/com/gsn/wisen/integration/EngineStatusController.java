@@ -24,7 +24,7 @@ public class EngineStatusController {
     public Map<String, Object> engines() {
         Map<String, Object> m = new LinkedHashMap<>();
         var a = ai.config();
-        m.put("aiQa", Map.of("mode", ai.qaRemote() ? "remote" : "local", "baseUrl", a.qaUrl(), "separate", a.qaSeparate(), "health", ai.qaHealth(), "breaker", ai.qaBreaker.view(), "timeoutMs", a.qaMs()));
+        m.put("aiQa", Map.of("mode", ai.qaRemote() ? "remote" : "local", "baseUrl", ai.qaUrlNow(), "separate", a.qaSeparate() || !ai.qaUrlNow().isEmpty(), "health", ai.qaHealth(), "breaker", ai.qaBreakerView().view(), "timeoutMs", a.qaMs()));
         m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(),
                 "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs(), "qa", a.qaMs())));
         var s = stt.config();

@@ -46,7 +46,7 @@ class Sim {
   }
   /** POC 실연동(LiveCall)이 이벤트를 넣는 입구. */
   liveCall() {
-    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [], assist: (c, L, neg) => ({ scripts: AS.scripts(actx(), c, L, meName(), neg), nba: AS.nba(actx(), c, L, neg) }) })
+    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [], assist: (c, L, neg) => ({ scripts: AS.scripts(actx(), c, L, meName(), neg), nba: AS.nba(actx(), c, L, neg) }), rubric: () => (get('/rubrics/mine?agentId=' + user())?.[1] || get('/rubrics/mine?agentId=A1021')?.[1])?.rubric || null })
     return this.live
   }
   private send(type: string, data: any) {
@@ -228,7 +228,8 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   }
   // 엔진 연동 설정: 이 브라우저에만 저장, 브라우저가 POC 서버를 직접 부른다
   if (p === '/admin/engine-link' && method === 'GET') return ok(live.view())
-  if (p === '/admin/engine-link' && method === 'PUT') return ok(live.save(body, user()))
+  if (p === '/admin/engine-link' && method === 'PUT') { try { return ok(live.save(body, user())) } catch (e: any) { return err(400, e.message) } }
+  if (p === '/admin/engine-link/qa-test' && method === 'POST') { try { return ok(await live.qaTest(body)) } catch (e: any) { return err(400, e.message) } }
   if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
   if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), poc: { stt: live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
   if (method === 'GET') {

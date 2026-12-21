@@ -36,7 +36,7 @@
 | | `rubric_set`, `rubric_version` | 평가기준 세트(팀별 적용)와 버전 이력 |
 | 코칭 | `coaching` | 코칭 과제 |
 | | `coach_ack` | 오늘의 코칭 확인 기록 |
-| 시스템 | `engine_link` | 엔진 연동 설정 (k·v·updated_at·updated_by). 키: `poc.base_url`, `poc.api_key`, `poc.stt`, `poc.classify`, `poc.summarize`, `poc.sample_rate`, `poc.customer_channel`, `poc.top_k`, `poc.classify_ms`, `poc.summarize_ms`. 통합 어드민 > 시스템 > 엔진 연동 설정에서 저장 |
+| 시스템 | `engine_link` | 엔진 연동 설정 (k·v·updated_at·updated_by). 키: `poc.base_url`, `poc.api_key`, `poc.stt`, `poc.classify`, `poc.summarize`, `poc.sample_rate`, `poc.customer_channel`, `poc.top_k`, `poc.classify_ms`, `poc.summarize_ms`, AI QA 채점 서버 `qa.base_url`, `qa.enabled`, `qa.timeout_ms`. 통합 어드민 > 시스템 > 엔진 연동 설정에서 저장 |
 
 ## 시연 시나리오 테이블의 위치
 

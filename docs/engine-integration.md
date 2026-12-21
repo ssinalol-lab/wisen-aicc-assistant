@@ -221,6 +221,8 @@ sLLM 직접 호출 설정:
 
 BMT 연결: `WISEN_AI_QA_BASE_URL=http://<AutoQA 호스트>:36063` 만 넣고 띄우면 통화 종료 후 비동기 채점과 품질관리 재채점이 AutoQA 로 갑니다.
 
+화면 설정(2026-12-22): 통합 어드민 > 시스템 > 엔진 연동 설정의 "AI QA 채점 서버 (AutoQA)" 카드에서 주소·사용·시간 제한을 저장하면 재시작 없이 바로 적용됩니다(DB `engine_link` 키 `qa.base_url`·`qa.enabled`·`qa.timeout_ms`, 환경 변수보다 우선, 차단기 `autoqa`). [AutoQA 연결 시험]은 `POST /api/v1/admin/engine-link/qa-test` 로 /health 와 예시 /qa/score 를 확인합니다. 단독 HTML 데모는 같은 카드 값을 브라우저에 저장하고, 녹취·직접 입력 통화를 브라우저에서 규칙 채점(offline/qa.ts)한 뒤 브라우저가 AutoQA `/qa/score` 를 직접 부릅니다(사내망 PC, AutoQA 의 CORS 허용 필요).
+
 ## 5. 상태 확인과 시험
 
 - `GET /api/v1/system/engines`: AI 엔진·STT·sLLM 의 모드, 주소, 상태(`/health`), 차단기, 최근 지연·오류

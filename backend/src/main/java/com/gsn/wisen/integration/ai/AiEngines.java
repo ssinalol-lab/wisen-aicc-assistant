@@ -58,7 +58,24 @@ public class AiEngines {
 
     public boolean remote() { return remote != null; }
     /** AI QA 채점(/qa/score)을 원격 서버로 보내는지 (AI 엔진 서버 또는 별도 AI QA 서버). */
-    public boolean qaRemote() { return qaRemote != null; }
+    public boolean qaRemote() { return qaEngine() != null; }
+
+    /** 엔진 연동 설정의 AutoQA 서버 (켜져 있으면 환경 변수 설정보다 우선). */
+    public final Breaker linkQaBreaker = new Breaker("autoqa", 3, 30_000);
+    private volatile Engine linkQa; private volatile LinkSettings.Qa linkQaCfg;
+    private Engine qaEngine() {
+        LinkSettings.Qa q = link.qa();
+        if (!q.on()) return qaRemote;
+        if (linkQa == null || !q.equals(linkQaCfg)) {
+            var c = new EngineProps.Ai(cfg.mode(), q.base(), "", cfg.taMs(), cfg.recommendMs(), cfg.answerMs(), cfg.summaryMs(), q.timeoutMs(), cfg.searchMs(), cfg.indexMs(), q.base());
+            linkQa = new RemoteAiEngine(c, q.base(), json); linkQaCfg = q; linkQaBreaker.ok(0);
+        }
+        return linkQa;
+    }
+    private Breaker qaBreakerNow() { return link.qa().on() ? linkQaBreaker : qaBreaker; }
+    /** 지금 AI QA 채점을 보내는 주소 (없으면 ""). */
+    public String qaUrlNow() { return link.qa().on() ? link.qa().base() : cfg.qaUrl(); }
+    public Breaker qaBreakerView() { return qaBreakerNow(); }
     public EngineProps.Ai config() { return cfg; }
     public LocalAiEngine local() { return local; }
 
@@ -81,7 +98,7 @@ public class AiEngines {
     public SummaryResponse summary(SummaryRequest r) {
         if (pocSummary()) return pocCall("summarize", p -> p.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); });
         return call("summary", e -> e.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
-    public QaScoreResponse qaScore(QaScoreRequest r) { return call("qa", qaRemote, qaBreaker, e -> e.qaScore(r), () -> { var x = local.qaScore(r); return new QaScoreResponse(x.conversation_id(), x.items(), x.total(), x.confidence(), x.comment(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
+    public QaScoreResponse qaScore(QaScoreRequest r) { return call("qa", qaEngine(), qaBreakerNow(), e -> e.qaScore(r), () -> { var x = local.qaScore(r); return new QaScoreResponse(x.conversation_id(), x.items(), x.total(), x.confidence(), x.comment(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public SearchResponse search(SearchRequest r) { return call("search", e -> e.search(r), () -> { var x = local.search(r); return new SearchResponse(x.items(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public KmsDoc kms(int n) { return call("kms", e -> e.kms(n), () -> local.kms(n)); }
     public IndexAccepted index(IndexRequest r) { return remote == null ? local.index(r) : remote.index(r); }
@@ -93,8 +110,9 @@ public class AiEngines {
 
     /** AI QA 채점 서버 상태. 같은 서버면 health() 와 같다. */
     public Health qaHealth() {
-        if (qaRemote == null) return local.health();
-        if (qaRemote == remote) return health();
-        try { return qaRemote.health(); } catch (RuntimeException e) { return new Health("down", "down", "not_ready", 0); }
+        Engine q = qaEngine();
+        if (q == null) return local.health();
+        if (q == remote) return health();
+        try { return q.health(); } catch (RuntimeException e) { return new Health("down", "down", "not_ready", 0); }
     }
 }

@@ -7,6 +7,8 @@ type Link = {
   stt: boolean; classify: boolean; summarize: boolean
   sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number
   active: { stt: boolean; classify: boolean; summarize: boolean }; updatedAt?: string; updatedBy?: string
+  /** AI QA 채점 서버 (AutoQA) */
+  qa?: { baseUrl: string; enabled: boolean; timeoutMs: number; active: boolean }
 }
 type Step = { name: string; ok: boolean; ms: number; detail: string }
 
@@ -16,7 +18,7 @@ const MAP: [string, string, string][] = [
   ['AI Summary (통화 종료)', 'POST /v1/summarize', 'summarize'],
   ['TA 키워드', '내장 엔진 (v1 미제공)', ''],
   ['지식 추천 · 추천 답변', '내장 엔진 (명세서 8장 제공 예정)', ''],
-  ['AI QA 채점 · KMS 검색', '내장 엔진 (명세서 8장 제공 예정)', ''],
+  ['KMS 검색', '내장 엔진 (명세서 8장 제공 예정)', ''],
 ]
 
 /** 통합 어드민 > 시스템 > 엔진 연동 설정: POC 연동 서버(상담 분석 API v1) 주소·API Key·기능별 사용 여부, 연결 시험. */
@@ -26,7 +28,8 @@ export default function EngineLink() {
   const [v, setV] = useState<Link | null>(null), [key, setKey] = useState(''), [show, setShow] = useState(false)
   const [msg, setMsg] = useState(''), [busy, setBusy] = useState(''), [res, setRes] = useState<{ ok: boolean; steps: Step[]; wsUrl: string } | null>(null)
   const [tSum, setTSum] = useState(true), [tStt, setTStt] = useState(true)
-  useEffect(() => { if (data) setV(data) }, [data])
+  const [q, setQ] = useState({ baseUrl: '', enabled: false, timeoutMs: 30000 })
+  useEffect(() => { if (data) { setV(data); if (data.qa) setQ({ baseUrl: data.qa.baseUrl || '', enabled: data.qa.enabled, timeoutMs: data.qa.timeoutMs || 30000 }) } }, [data])
   if (!v) return null
   const dirty = !!data && (key.trim() !== '' || (['baseUrl', 'stt', 'classify', 'summarize', 'sampleRate', 'customerChannel', 'topK', 'classifyMs', 'summarizeMs'] as const).some((k) => (v as any)[k] !== (data as any)[k]))
   const save = async (extra?: Partial<{ apiKey: string }>) => {
@@ -43,6 +46,19 @@ export default function EngineLink() {
   const test = async () => {
     setBusy('test'); setRes(null); setMsg('')
     try { setRes(await api('/admin/engine-link/test', { method: 'POST', json: { baseUrl: v.baseUrl, apiKey: key.trim() || undefined, summarize: tSum, stt: tStt } })) }
+    catch (e: any) { setMsg(e.message) } finally { setBusy('') }
+  }
+  const qDirty = !!data?.qa && (q.baseUrl !== data.qa.baseUrl || q.enabled !== data.qa.enabled || q.timeoutMs !== data.qa.timeoutMs)
+  const saveQa = async () => {
+    setBusy('qsave'); setMsg('')
+    try {
+      const r = await api<Link & { changed: string[] }>('/admin/engine-link', { method: 'PUT', json: { qaBaseUrl: q.baseUrl, qa: q.enabled, qaMs: q.timeoutMs } })
+      setMsg(r.changed.length ? '저장하고 바로 적용했습니다 · ' + r.changed.join(', ') : '바뀐 내용이 없습니다'); qc.invalidateQueries()
+    } catch (e: any) { setMsg(e.message) } finally { setBusy('') }
+  }
+  const testQa = async () => {
+    setBusy('qtest'); setRes(null); setMsg('')
+    try { setRes(await api('/admin/engine-link/qa-test', { method: 'POST', json: { baseUrl: q.baseUrl } })) }
     catch (e: any) { setMsg(e.message) } finally { setBusy('') }
   }
   const set = (p: Partial<Link>) => setV({ ...v, ...p })
@@ -89,6 +105,20 @@ export default function EngineLink() {
           {data?.updatedAt && <p className="note">마지막 저장 {data.updatedAt.replace('T', ' ')} · {data.updatedBy}</p>}
           {msg && <div className="flash">{msg}</div>}
         </div>
+        <div className="card"><h2 className="ai">AI QA 채점 서버 (AutoQA) <span className="r">{data?.qa?.active ? <span className="badge g dot">사용 중</span> : <span className="badge dot">규칙 채점만</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>자체 LLM 채점 API v1.0.0 · POST /qa/score · GET /health · 인증 없음(사내망). 통화가 끝나면 규칙 채점 점수를 먼저 보여 주고, AutoQA 결과가 오면 그 점수·감점 사유로 바꿉니다.</p>
+          <label className="fld">서버 주소</label>
+          <input type="text" value={q.baseUrl} onChange={(e) => setQ({ ...q, baseUrl: e.target.value })} placeholder="http://AutoQA 호스트:36063" style={{ width: '100%' }} />
+          <label className="chk"><input type="checkbox" checked={q.enabled} onChange={(e) => setQ({ ...q, enabled: e.target.checked })} /> <b>AutoQA 로 채점</b> <span className="mute">끄면 규칙 채점만 씁니다</span></label>
+          <div className="fld2"><label>채점 시간 제한</label><input type="range" min={10000} max={120000} step={5000} value={q.timeoutMs} onChange={(e) => setQ({ ...q, timeoutMs: +e.target.value })} /><b>{Math.round(q.timeoutMs / 1000)}초</b></div>
+          {(data as any)?.browser
+            ? <p className="note">단독 HTML 데모: 이 브라우저가 AutoQA 서버를 직접 부릅니다. 사내망 PC 에서 열고, 서버가 CORS 를 허용해야 합니다(https 페이지에서는 http 주소를 막을 수 있음).</p>
+            : <p className="note">백엔드가 AutoQA 를 부릅니다. 백엔드 서버에서 이 주소로 접속할 수 있어야 합니다. 실패하면 규칙 채점 결과를 그대로 둡니다.</p>}
+          <div className="row">
+            <button className="pri" disabled={busy !== '' || !qDirty} onClick={saveQa}>{busy === 'qsave' ? '저장 중…' : '저장 · 바로 적용'}</button>
+            <button disabled={busy !== '' || !q.baseUrl.trim()} onClick={testQa}>{busy === 'qtest' ? '시험 중…' : 'AutoQA 연결 시험'}</button>
+          </div>
+        </div>
       </section>
       <section className="stack">
         <div className="card"><h2 className="c-ok">연결 시험 결과 {res && <span className="r">{res.ok ? <span className="badge g dot">모두 통과</span> : <span className="badge b dot">실패 있음</span>}</span>}</h2>
@@ -98,7 +128,8 @@ export default function EngineLink() {
         </div>
         <div className="card"><h2 className="c-none">기능별 연결 대상</h2>
           <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 대상</th><th>지금</th></tr></thead>
-            <tbody>{MAP.map(([f, api0, k]) => { const on = k && (data?.active as any)?.[k]; return <tr key={f}><td><b>{f}</b></td><td>{k ? 'POC ' + api0 : api0}</td><td className={on ? 'g' : 'mute'}>{k ? (on ? 'POC 서버' : '내장 엔진') : '내장 엔진'}</td></tr> })}</tbody></table>
+            <tbody>{MAP.map(([f, api0, k]) => { const on = k && (data?.active as any)?.[k]; return <tr key={f}><td><b>{f}</b></td><td>{k ? 'POC ' + api0 : api0}</td><td className={on ? 'g' : 'mute'}>{k ? (on ? 'POC 서버' : '내장 엔진') : '내장 엔진'}</td></tr> })}
+              <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → AutoQA POST /qa/score</td><td className={data?.qa?.active ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : '규칙 채점'}</td></tr></tbody></table>
           <p className="note">요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
         </div>
       </section>

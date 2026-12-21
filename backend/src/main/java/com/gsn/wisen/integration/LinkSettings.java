@@ -47,19 +47,29 @@ public class LinkSettings {
         public Poc withKey(String url, String key) { return new Poc(url, key, stt, classify, summarize, sampleRate, customerChannel, topK, classifyMs, summarizeMs, updatedAt, updatedBy); }
     }
 
-    /** 화면 입력. apiKey 가 null 이면 기존 키 유지, "" 이면 지운다. */
+    /**
+     * AI QA 채점 서버(AutoQA, 자체 LLM 채점 API v1.0.0: POST /qa/score · GET /health, 인증 없음·사내망).
+     * 켜면 통화 종료 후 규칙 채점 다음에 /qa/score 로 보내고, 결과가 오면 AI QA 를 그 점수로 바꾼다. 환경 변수 WISEN_AI_QA_BASE_URL 보다 우선.
+     */
+    public record Qa(String baseUrl, boolean enabled, int timeoutMs) {
+        public String base() { String b = baseUrl == null ? "" : baseUrl.trim(); while (b.endsWith("/")) b = b.substring(0, b.length() - 1); return b; }
+        public boolean on() { return enabled && !base().isEmpty(); }
+    }
+
+    /** 화면 입력. apiKey 가 null 이면 기존 키 유지, "" 이면 지운다. qa* 는 AI QA 채점 서버(AutoQA). */
     public record Input(String baseUrl, String apiKey, Boolean stt, Boolean classify, Boolean summarize, Integer sampleRate, String customerChannel,
-                        Integer topK, Integer classifyMs, Integer summarizeMs) {}
+                        Integer topK, Integer classifyMs, Integer summarizeMs, String qaBaseUrl, Boolean qa, Integer qaMs) {}
 
     private static final Set<Integer> RATES = Set.of(8000, 16000, 24000, 32000, 44100, 48000);
     private final JdbcTemplate jdbc; private final String envUrl, envKey;
-    private volatile Poc cur; private final List<Consumer<Poc>> listeners = new CopyOnWriteArrayList<>();
+    private volatile Poc cur; private volatile Qa qcur; private final List<Consumer<Poc>> listeners = new CopyOnWriteArrayList<>();
 
     public LinkSettings(JdbcTemplate jdbc, @Value("${wisen.poc.base-url:" + DEFAULT_URL + "}") String envUrl, @Value("${wisen.poc.api-key:}") String envKey) {
         this.jdbc = jdbc; this.envUrl = envUrl == null || envUrl.isBlank() ? DEFAULT_URL : envUrl; this.envKey = envKey == null ? "" : envKey;
     }
 
     public Poc poc() { Poc p = cur; if (p == null) { p = load(); cur = p; } return p; }
+    public Qa qa() { Qa q = qcur; if (q == null) { poc(); q = qcur; } return q == null ? new Qa("", false, 30000) : q; }
 
     /** 설정이 바뀌면 부른다 (엔진 클라이언트 재생성). */
     public void onChange(Consumer<Poc> l) { listeners.add(l); }
@@ -73,6 +83,7 @@ public class LinkSettings {
                 if (ts != null && (at == null || ts.compareTo(at) > 0)) { at = ts; by = (String) r.get("updated_by"); }
             }
         } catch (Exception e) { log.warn("engine_link 읽기 실패 (기본값 사용): {}", e.getMessage()); }
+        qcur = new Qa(m.getOrDefault("qa.base_url", ""), bool(m.get("qa.enabled")), num(m.get("qa.timeout_ms"), 30000));
         return new Poc(m.getOrDefault("poc.base_url", envUrl), m.getOrDefault("poc.api_key", envKey),
                 bool(m.get("poc.stt")), bool(m.get("poc.classify")), bool(m.get("poc.summarize")),
                 num(m.get("poc.sample_rate"), 8000), "right".equals(m.get("poc.customer_channel")) ? "right" : "left",
@@ -100,11 +111,18 @@ public class LinkSettings {
         if (in.topK() != null) v.put("poc.top_k", String.valueOf(Math.max(2, Math.min(20, in.topK()))));
         if (in.classifyMs() != null) v.put("poc.classify_ms", String.valueOf(Math.max(500, Math.min(10_000, in.classifyMs()))));
         if (in.summarizeMs() != null) v.put("poc.summarize_ms", String.valueOf(Math.max(3000, Math.min(120_000, in.summarizeMs()))));
+        if (in.qaBaseUrl() != null) {
+            String u = in.qaBaseUrl().trim();
+            if (!u.isEmpty() && !u.matches("(?i)^https?://[^\\s/]+(:\\d+)?(/[^\\s]*)?$")) throw new IllegalArgumentException("AutoQA 주소는 http(s)://호스트:포트 형식이어야 합니다");
+            v.put("qa.base_url", u);
+        }
+        if (in.qa() != null) v.put("qa.enabled", in.qa().toString());
+        if (in.qaMs() != null) v.put("qa.timeout_ms", String.valueOf(Math.max(5000, Math.min(120_000, in.qaMs()))));
         Map<String, String> before = current(o);
         Timestamp now = Timestamp.from(Instant.now());
         for (var e : v.entrySet()) {
             if (Objects.equals(before.get(e.getKey()), e.getValue())) continue;
-            changed.add(e.getKey().equals("poc.api_key") ? (e.getValue().isEmpty() ? "API Key 삭제" : "API Key 변경") : e.getKey().substring(4) + "=" + e.getValue());
+            changed.add(e.getKey().equals("poc.api_key") ? (e.getValue().isEmpty() ? "API Key 삭제" : "API Key 변경") : e.getKey().startsWith("qa.") ? "autoqa." + e.getKey().substring(3) + "=" + e.getValue() : e.getKey().substring(4) + "=" + e.getValue());
             int n = jdbc.update("UPDATE engine_link SET v = ?, updated_at = ?, updated_by = ? WHERE k = ?", e.getValue(), now, actor, e.getKey());
             if (n == 0) jdbc.update("INSERT INTO engine_link (k, v, updated_at, updated_by) VALUES (?, ?, ?, ?)", e.getKey(), e.getValue(), now, actor);
         }
@@ -113,11 +131,12 @@ public class LinkSettings {
         return changed;
     }
 
-    private static Map<String, String> current(Poc p) {
+    private Map<String, String> current(Poc p) {
         Map<String, String> m = new HashMap<>();
         m.put("poc.base_url", p.baseUrl()); m.put("poc.api_key", p.apiKey()); m.put("poc.stt", String.valueOf(p.stt())); m.put("poc.classify", String.valueOf(p.classify()));
         m.put("poc.summarize", String.valueOf(p.summarize())); m.put("poc.sample_rate", String.valueOf(p.sampleRate())); m.put("poc.customer_channel", p.customerChannel());
         m.put("poc.top_k", String.valueOf(p.topK())); m.put("poc.classify_ms", String.valueOf(p.classifyMs())); m.put("poc.summarize_ms", String.valueOf(p.summarizeMs()));
+        Qa q = qcur; if (q != null) { m.put("qa.base_url", q.baseUrl()); m.put("qa.enabled", String.valueOf(q.enabled())); m.put("qa.timeout_ms", String.valueOf(q.timeoutMs())); }
         return m;
     }
 
@@ -129,6 +148,7 @@ public class LinkSettings {
         m.put("sampleRate", p.sampleRate()); m.put("customerChannel", p.customerChannel()); m.put("topK", p.topK());
         m.put("classifyMs", p.classifyMs()); m.put("summarizeMs", p.summarizeMs());
         m.put("active", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn()));
+        Qa q = qa(); m.put("qa", Map.of("baseUrl", q.baseUrl(), "enabled", q.enabled(), "timeoutMs", q.timeoutMs(), "active", q.on()));
         m.put("updatedAt", p.updatedAt()); m.put("updatedBy", p.updatedBy());
         return m;
     }

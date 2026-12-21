@@ -6,7 +6,8 @@
  * - 고객 발화 확정마다 /v1/classify, 통화 종료 시 /v1/summarize. 지식 추천은 녹화한 KMS 목록으로 브라우저에서 계산한다.
  */
 import { aiBusy } from '../lib/busy'
-export type Poc = { baseUrl: string; apiKey: string; stt: boolean; classify: boolean; summarize: boolean; sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number; updatedAt?: string; updatedBy?: string }
+import * as QA from './qa'
+export type Poc = { baseUrl: string; apiKey: string; stt: boolean; classify: boolean; summarize: boolean; sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number; qaBaseUrl?: string; qa?: boolean; qaMs?: number; updatedAt?: string; updatedBy?: string }
 const KEY = 'wisen-poc'
 const DEF: Poc = { baseUrl: 'https://hyundai-ezwell-poc.wisenstt.com', apiKey: '', stt: false, classify: false, summarize: false, sampleRate: 8000, customerChannel: 'left', topK: 5, classifyMs: 3000, summarizeMs: 20000 }
 
@@ -20,17 +21,76 @@ const hint = (k: string) => (k ? '••••' + k.slice(-4) : '')
 export function view() {
   const p = poc()
   return { baseUrl: p.baseUrl, wsUrl: wsUrl(p), keySet: !!p.apiKey, keyHint: hint(p.apiKey), stt: p.stt, classify: p.classify, summarize: p.summarize, sampleRate: p.sampleRate, customerChannel: p.customerChannel, topK: p.topK, classifyMs: p.classifyMs, summarizeMs: p.summarizeMs,
-    active: { stt: on.stt(), classify: on.classify(), summarize: on.summarize() }, updatedAt: p.updatedAt, updatedBy: p.updatedBy, browser: true }
+    active: { stt: on.stt(), classify: on.classify(), summarize: on.summarize() }, updatedAt: p.updatedAt, updatedBy: p.updatedBy, browser: true,
+    qa: { baseUrl: p.qaBaseUrl || '', enabled: !!p.qa, timeoutMs: p.qaMs || 30000, active: qaOn() } }
 }
 export function save(b: any, who: string) {
   const o = poc(), n: Poc = { ...o }, changed: string[] = []
   for (const k of ['baseUrl', 'stt', 'classify', 'summarize', 'sampleRate', 'customerChannel', 'topK', 'classifyMs', 'summarizeMs'] as const) if (b?.[k] !== undefined && b[k] !== (o as any)[k]) { (n as any)[k] = b[k]; changed.push(k + '=' + b[k]) }
+  if (typeof b?.qaBaseUrl === 'string' && b.qaBaseUrl.trim() !== (o.qaBaseUrl || '')) { const u = b.qaBaseUrl.trim(); if (u && !/^https?:\/\/[^\s/]+(:\d+)?(\/\S*)?$/i.test(u)) throw new Error('AutoQA 주소는 http(s)://호스트:포트 형식이어야 합니다'); n.qaBaseUrl = u; changed.push('autoqa.base_url=' + u) }
+  if (typeof b?.qa === 'boolean' && b.qa !== !!o.qa) { n.qa = b.qa; changed.push('autoqa.enabled=' + b.qa) }
+  if (typeof b?.qaMs === 'number' && b.qaMs !== (o.qaMs || 30000)) { n.qaMs = Math.max(5000, Math.min(120000, b.qaMs)); changed.push('autoqa.timeout_ms=' + n.qaMs) }
   if (typeof b?.apiKey === 'string' && b.apiKey.trim() !== o.apiKey) { n.apiKey = b.apiKey.trim(); changed.push(n.apiKey ? 'API Key 변경' : 'API Key 삭제') }
   if (changed.length) { n.updatedAt = new Date().toLocaleString('sv-SE').slice(0, 19); n.updatedBy = who; localStorage.setItem(KEY, JSON.stringify(n)) }
   return { ...view(), changed }
 }
 
 function call(p: Poc, path: string, body?: any, ms = 10000) { return aiBusy(call0(p, path, body, ms)) }
+
+// ---------------- AI QA 채점 서버 (AutoQA, POST /qa/score · GET /health, 인증 없음) ----------------
+const qaBase = (p: Poc) => (p.qaBaseUrl || '').trim().replace(/\/+$/, '')
+export const qaOn = () => { const p = poc(); return !!p.qa && !!qaBase(p) }
+async function qaFetch(url: string, body: any, ms: number) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms)
+  try {
+    const r = await fetch(url, { method: body ? 'POST' : 'GET', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: ac.signal })
+    const j = await r.json().catch(() => null)
+    if (!r.ok) { const d = j?.detail; throw new Error(`HTTP ${r.status} · ${typeof d === 'string' ? d : d?.message || JSON.stringify(d ?? '')}`) }
+    return j
+  } catch (e: any) { throw new Error(e?.name === 'AbortError' ? '응답 시간 초과' : e?.message === 'Failed to fetch' ? '연결 실패 (사내망·주소·CORS·https 페이지의 http 차단 확인)' : e?.message) } finally { clearTimeout(t) }
+}
+/** AutoQA 연결 시험: /health → /qa/score (첫인사 항목 1개) */
+export async function qaTest(b: any) {
+  const p0 = poc(), url = String(b?.baseUrl || qaBase(p0)).trim().replace(/\/+$/, ''), steps: any[] = []
+  const step = async (name: string, f: () => Promise<string>) => { const t0 = performance.now(); try { steps.push({ name, ok: true, detail: await f(), ms: Math.round(performance.now() - t0) }); return true } catch (e: any) { steps.push({ name, ok: false, detail: e.message, ms: Math.round(performance.now() - t0) }); return false } }
+  if (!url) throw new Error('AutoQA 주소를 넣으세요')
+  if (await step('서버 확인 GET /health', async () => { const h = await qaFetch(url + '/health', null, 5000); return 'status=' + (h?.status ?? '?') }))
+    await step('채점 POST /qa/score', async () => {
+      const j = await qaFetch(url + '/qa/score', { conversation_id: 'wisen-link-test', history: [{ agent: '감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?' }, { customer: '주문한 상품이 아직 안 왔어요' }, { agent: '불편을 드려 죄송합니다. 바로 확인해 드리겠습니다.' }],
+        rubric: { id: 'link-test', version: 1, items: [{ id: 'greet', area: '맞이인사', name: '첫인사 (인사·소속·이름)', weight: 10, method: 'kw_all', scope: 'first', scope_count: 1, keywords: '감사합니다|안녕하세요\n이지웰|고객센터\n상담사', tip: '밝은 인사와 소속·이름을 함께 전합니다.', critical: false }] }, kms_refs: [], rule_scores: [] }, (p0.qaMs || 30000))
+      const it = j?.items?.[0] || {}; return `status=${j?.status} · total ${j?.total} · 첫인사 ${it.score ?? 'null'}점 (${it.reason || ''}) · ${j?.elapsed_ms ?? '?'}ms`
+    })
+  return { baseUrl: url, ok: steps.every((x) => x.ok), steps }
+}
+const MASK = (t: string) => String(t).replace(/01[016789]-?\d{3,4}-?(\d{4})/g, '010-****-$1').replace(/(?<!\d)(\d{2})\d{4}(?!\d)/g, '$1****')
+/** 규칙 채점 결과(base)를 AutoQA 로 다시 채점해 같은 모양으로 돌려준다. 실패·fallback 이면 null. */
+export async function qaScore(callId: string, lines: { r: string; t: string }[], base: any, rub: any) {
+  const p = poc(); if (!qaOn()) return null
+  const items = rub.items.filter((i: any) => i.on && i.m !== 'pii' && i.m !== 'ipcc')
+    .map((i: any) => ({ id: i.id, area: i.a, name: i.n, weight: i.w, method: i.m, scope: i.s, scope_count: i.k, keywords: i.kw, tip: i.tip, critical: i.crit }))
+  const sent = new Set(items.map((i: any) => i.id))
+  const r = await aiBusy(qaFetch(qaBase(p) + '/qa/score', {
+    conversation_id: callId, history: lines.map((l) => ({ [l.r === 'c' ? 'customer' : 'agent']: MASK(l.t) })),
+    rubric: { id: rub.id, version: rub.version, items }, kms_refs: base.doc != null ? [base.doc] : [],
+    rule_scores: base.items.filter((x: any) => sent.has(x.id)).map((x: any) => ({ id: x.id, score: x.sc, reason: x.why, evidence: x.ev })),
+  }, p.qaMs || 30000))
+  if (!r || r.status === 'fallback' || !Array.isArray(r.items)) return null
+  const out = base.items.map((x: any) => {
+    const y = r.items.find((z: any) => z.id === x.id)
+    if (!y || x.id === 'pii' || y.score == null) return x
+    const sc = Math.max(0, Math.min(x.w, Math.round(Number(y.score) * 2) / 2))
+    const ev = [...new Set<number>((y.evidence || []).filter((v: any) => Number.isInteger(v) && v >= 0 && v < lines.length))].sort((a, b) => a - b).slice(0, 8)
+    return { ...x, sc, why: String(y.reason || '').slice(0, 200), ev, flag: x.flag && sc === 0 }
+  })
+  const tw = Math.max(1, out.reduce((s: number, x: any) => s + x.w, 0)), total = Math.round((10 * out.reduce((s: number, x: any) => s + (x.sc ?? 0), 0) * 100) / tw) / 10
+  const conf = Math.max(5, Math.min(99, Math.round(Number(r.confidence ?? 50)))), th = rub.th, reasons: string[] = []
+  if (total < th.review) reasons.push(`총점 ${total}점 < 검수 기준 ${th.review}점`)
+  for (const x of out) if (x.crit && (x.sc ?? 0) < x.w) reasons.push('중대 항목 감점: ' + x.n)
+  if (conf < th.conf) reasons.push(`AI 판단 신뢰도 ${conf}% < ${th.conf}%`)
+  const notes = [...(base.notes || []).filter((t: string) => !t.includes('KMS 일치')), ...(r.comment ? ['AutoQA 총평: ' + r.comment] : [])]
+  const grade = total >= th.S ? 'S' : total >= th.A ? 'A' : total >= th.B ? 'B' : total >= th.C ? 'C' : 'D'
+  return { ...base, items: out, total, conf, notes, reasons, status: reasons.length ? 'review' : 'auto', grade, pass: total >= th.pass, engine: 'llm', llm: true, ms: r.elapsed_ms }
+}
 async function call0(p: Poc, path: string, body?: any, ms = 10000) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms)
   try {
@@ -74,6 +134,8 @@ export type Host = {
   types(): any[]
   /** 등록 스크립트·NBA 룰 추천 (offline/assist.ts) */
   assist(code: string | null, lines: { r: string; t: string }[], neg: boolean): { scripts: any[]; nba: any[] }
+  /** 상담사 팀의 평가기준(루브릭) */
+  rubric(): QA.Rubric | null
 }
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
 const NEG = /안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|잃어버|없어요/, POS = /감사|고맙|좋네|좋아요|알겠습니다|그럼 그렇게/
@@ -112,6 +174,7 @@ export class LiveCall {
     let recs = all.filter((d) => d.kind !== 'faq')
     if (this.cls) { const k = this.cls.code; recs = [...recs.filter((d) => d.code === k), ...recs.filter((d) => d.code !== k)] }
     recs = recs.slice(0, 3)
+    recs.forEach((d, i) => { const c = this.seen.get(d.n) || { d, v: 0 }; c.v += 3 - i; c.d = d; this.seen.set(d.n, c) }) // 통화 동안 많이·높게 추천된 지식 (AI QA 채점 기준)
     // FAQ 는 같은 검색에서 대상만 나눈다: 점수가 충분하고 대분류가 같거나 아주 높을 때만
     const code: string | null = s.analysis?.classification?.selected?.code || this.cls?.code || null, lg = code ? code.slice(0, 4) : ''
     const faq = all.filter((d) => d.kind === 'faq' && (d.score || 0) >= 0.45 * mx0 && ((lg && String(d.code || '').startsWith(lg)) || (d.score || 0) >= 0.8 * mx0)).slice(0, 3)
@@ -129,7 +192,7 @@ export class LiveCall {
     if (!a.classification) delete a.classification
     this.h.push('analysis', a)
   }
-  engine: any = null; ending = false
+  engine: any = null; ending = false; seen = new Map<number, { d: any; v: number }>()
 
   utterance(r: 'a' | 'c', t: string) { if (t?.trim()) this.seg(r, t.trim(), '직접 입력') }
 
@@ -220,8 +283,27 @@ export class LiveCall {
     s.ended = true
     this.h.push('status', { status: '통화 종료', playing: false, position: L.length, customer: s.customer, source: s.source })
     this.h.push('summary_draft', summary)
-    this.h.push('qa_off', { reason: '단독 HTML 녹취 통화는 AI QA 채점 엔진(AutoQA)을 연결하지 않아 채점하지 않습니다' })
-    this.h.push('notice', { level: 'info', message: '단독 HTML 녹취 통화는 AI QA 채점 엔진이 연결되지 않아 AI QA 를 채점하지 않습니다 (서버 버전·시연 대본은 채점)' })
+    // AI QA: 상담사 팀의 평가기준으로 규칙 채점 → AutoQA 가 켜져 있으면 브라우저가 /qa/score 를 불러 그 결과로 바꾼다
+    const rub = this.h.rubric()
+    if (rub) {
+      const t1 = performance.now(), c0: any = sel || cls
+      // 채점 기준 지식: 통화 전체 고객 발화로 다시 찾고, 상담유형이 같은 지식을 먼저
+      // 채점 기준 지식: 통화 동안 가장 많이·높게 추천된 업무지식 (상담유형이 정해졌으면 그 유형 우선)
+      const code = c0?.code, ranked = [...this.seen.values()].sort((x, y) => y.v - x.v).map((x) => x.d)
+      const top = (code && ranked.find((d) => d.code === code)) || ranked[0] || recs[0] || null
+      const q: any = QA.score(L.map((x) => ({ r: x.r, t: String(x.t) })), rub, top, cls?.confidence ?? null, c0 ? { code: c0.code, large: c0.large, middle: c0.middle, small: c0.small } : null)
+      q.ms = Math.round(performance.now() - t1); q.llm = qaOn() // llm=true 면 화면이 "AutoQA 채점 중"을 보이고 결과를 기다린다
+      this.h.push('qa_result', q)
+      if (qaOn()) {
+        const LL = L.map((x) => ({ r: x.r, t: String(x.t) }))
+        qaScore(this.h.id, LL, q, rub).then((r) => {
+          if (r) this.h.push('qa_result', r)
+          else { this.h.push('qa_result', { ...q, llm: false }); this.h.push('notice', { level: 'warn', message: 'AutoQA 가 채점하지 못해(fallback) 규칙 채점 결과를 씁니다' }) }
+        }).catch((e) => { this.h.push('qa_result', { ...q, llm: false }); this.h.push('notice', { level: 'warn', message: 'AutoQA 채점 서버 호출 실패, 규칙 채점 결과를 씁니다: ' + e.message }) })
+      }
+    } else {
+      this.h.push('qa_off', { reason: '평가기준(루브릭)을 찾지 못해 AI QA 를 채점하지 않았습니다' })
+    }
     this.h.push('call_ended', { durationSec: summary.durationSec })
   }
 }
