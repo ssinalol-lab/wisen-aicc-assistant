@@ -186,8 +186,10 @@ public class CallService {
     /** stopped=true 면 position 은 정지 시점까지 보낸 위치(초). */
     public void recordingFinished(Session s, int finals, long ms, boolean stopped, double position) {
         double pos = stopped && position >= 0 ? Math.min(position, s.recordingSec) : s.recordingSec;
-        s.playing = false; send(s, "recording", Map.of("state", "done", "seconds", s.recordingSec, "position", pos, "stopped", stopped, "finals", finals, "elapsedMs", ms));
+        s.playing = false; send(s, "recording", Map.of("state", "done", "seconds", s.recordingSec, "position", pos, "stopped", stopped, "finals", finals, "elapsedMs", ms, "autoEnd", !stopped && !s.ended && !s.lines.isEmpty()));
         status(s, s.ended ? s.status : stopped ? "녹취 송출 정지" : "녹취 전사 완료");
+        // 녹취가 끝까지 재생되면 실제 통화처럼 통화 종료로 넘긴다 (요약·AI QA 시작). 상담사가 정지한 경우는 그대로 둔다.
+        if (!stopped && !s.ended && !s.lines.isEmpty()) aiPool.submit(() -> { try { end(s); } catch (Exception e) { engineNotice(s, "자동 통화 종료 실패: " + e.getMessage()); } });
     }
 
     public void utterance(Session s, String r, String t) {

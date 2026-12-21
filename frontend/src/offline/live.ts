@@ -120,7 +120,7 @@ export class LiveCall {
     if (!a.classification) delete a.classification
     this.h.push('analysis', a)
   }
-  engine: any = null
+  engine: any = null; ending = false
 
   utterance(r: 'a' | 'c', t: string) { if (t?.trim()) this.seg(r, t.trim(), '직접 입력') }
 
@@ -185,13 +185,16 @@ export class LiveCall {
     s.playing = false
     this.h.push('recording', { state: 'done', seconds: this.seconds, position: Math.min(pos, this.seconds), stopped: this.stopped, finals: this.finals, elapsedMs: Math.round(performance.now() - this.t0) })
     this.h.push('status', { status: s.ended ? s.status : this.stopped ? '녹취 송출 정지' : '녹취 전사 완료', playing: false, position: s.segments.length, customer: s.customer, source: s.source })
+    // 녹취가 끝까지 재생되면 통화 종료로 넘긴다 (요약 시작). 정지한 경우는 그대로 둔다.
+    if (!this.stopped && !s.ended && s.segments.length) setTimeout(() => { this.endCall() }, 300)
   }
 
   /** 통화 종료: POC 요약(켜져 있으면) → summary_draft, call_ended. */
   async endCall() {
     if (this.ws && !this.done) this.stop()
     const s = this.h.snap, L: any[] = s.segments
-    if (!L.length) return
+    if (!L.length || s.ended || this.ending) return
+    this.ending = true
     const t0 = performance.now(), cls = s.analysis?.classification, sel = cls?.selected
     const recs: any[] = s.analysis?.recommendations || []
     let sm: any = null
