@@ -22,7 +22,7 @@ cd backend
 
 브라우저에서 http://localhost:8080 을 엽니다. 빌드된 화면이 `backend/src/main/resources/static`에 들어 있어 Node 없이 바로 뜹니다.
 기본 DB는 PC 데모용 파일형 H2(PostgreSQL 모드, `backend/data/`)입니다. 운영·BMT는 PostgreSQL을 씁니다.
-스키마와 데모 데이터는 모두 Flyway SQL(`backend/src/main/resources/db/migration/`)로 들어갑니다: 계정 19명, 지식 139건, 상담유형 135개, 시연 시나리오 12개, 채점된 과거 통화 308건. 테이블 설명은 [docs/database.md](docs/database.md)에 있습니다.
+스키마와 데모 데이터는 모두 Flyway SQL(`backend/src/main/resources/db/migration/`)로 들어갑니다: 계정 19명, 지식 139건, 상담유형 135개, 시연 시나리오 12개, 채점된 과거 통화 308건. 테이블 설명은 [docs/database.md](docs/database.md), 컬럼 정의는 [docs/table-definitions.md](docs/table-definitions.md)에 있습니다.
 
 ### 2) 화면 개발 모드 (Node 20 이상)
 

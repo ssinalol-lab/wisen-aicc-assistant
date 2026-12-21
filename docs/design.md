@@ -1,6 +1,6 @@
 # WiseN 상담 어시스턴트 설계서 (React · Spring Boot)
 
-기준: main 저장소 현재 코드 (2026-12-21). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md), [기능 대조표](feature-parity.md)에 있습니다.
+기준: main 저장소 현재 코드 (2026-12-22). 상세 규격은 [API 명세서](api-reference.md), [엔진 연동 명세](engine-integration.md), [데이터베이스](database.md)·[테이블 정의서](table-definitions.md), [기능 대조표](feature-parity.md)에 있습니다.
 
 ## 0. 이번 판에서 바뀐 점
 
@@ -248,7 +248,7 @@ BMT 와 1차 구축은 Spring Boot 애플리케이션 하나(wisen-api)로 운�
 | llm | sLLM 게이트웨이 (시간 제한·차단기·system-as-user) | LlmGateway |
 | integration.stt | 녹취 → STT WebSocket 송출, 내장 STT 시뮬레이터, push 수신 | SttStreamer, SttSimulator, WavAudio, RecordingController |
 | integration.ai | AI 엔진 계약, 원격 호출·대체, 내장 엔진, /engine-api | AiApi, AiEngines, RemoteAiEngine, LocalAiEngine |
-| integration | 엔진 설정(EngineProps), 차단기, 엔진 상태 API | Breaker, EngineStatusController |
+| integration | 엔진 설정(EngineProps), 화면에서 바꾸는 엔진 연동 설정(POC 서버·AutoQA), 차단기, 엔진 상태 API | Breaker, LinkSettings, EngineLinkController, EngineStatusController |
 | assist | 스크립트·NBA 룰 추천, 추천 이력 기록·통계, 시연 시드 이력 | AssistService, AssistController |
 | common · config | 오류 형식, 감사 로그, 시드·날짜 이동, STOMP, OpenAPI, SPA 라우팅 | ErrorHandler, Audit, Bootstrap, WebSocketConfig |
 
@@ -306,23 +306,24 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 
 ## 8. API
 
-응용 REST API 는 `/api/v1` 아래 87개이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
+응용 REST API 는 `/api/v1` 아래 104개(경로 84개)이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
 
 | 분류 | 주요 API |
 |---|---|
-| 계정·권한 | GET /accounts, /me, /admin/users, /admin/roles |
+| 계정·권한 | GET /accounts, /me, /admin/users, /admin/roles, POST /auth/sso-ticket·/auth/sso(AI Assist 창 1회용 SSO) |
 | 상담 지원 | POST /calls, :play·:pause·:step·:end, /utterance, /segments:import, /feedback, PUT /summary, GET /snapshot, /ccap-preview |
 | STT 연동 | POST /calls/{id}/recording, recording:stop, /ingest/stt/{callId}/segments |
-| 지식 관리 | /kms, /kms/search, /import:preview, /consult-types, /search/settings, /search/index:rebuild, /search/feedback |
+| Agent Assist 추천 | /assist/scripts, /assist/nba-rules, /assist/preview, /calls/{id}/recommend-events·recommend-logs, /assist/recommend-logs, /assist/recommend-stats |
+| 지식 관리 | /kms(kind=faq·doc), /kms/search, /import:preview, /consult-types, /search/settings, /search/index:rebuild, /search/feedback |
 | 품질 관리 | /qa/results, /qa/stats, /review, /appeal, /alt-score, /llm, /qa/weak-items |
 | 평가기준 | /rubrics, /rubrics/{id}(/meta, /teams, /default, /versions), /rubrics/test, /rubrics/rescore |
 | 코칭 | /coachings, :ack, :done, /coachings/acks |
 | 시연 시나리오 | /admin/scenarios, /admin/scenarios/parse |
-| 시스템·엔진 | /system/status, /system/interfaces, /system/engines, /admin/kms-index, /audit-logs |
+| 시스템·엔진 | /system/status, /system/interfaces, /system/engines, /admin/engine-link(/test, /qa-test), /admin/kms-index, /audit-logs |
 
 ## 9. 데이터 모델
 
-DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준입니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V4 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨집니다.
+DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준, V4 는 엔진 연동 설정 engine_link, V5 는 Agent Assist 추천 범위(kms_doc.kind, 상담 스크립트 25건, NBA 룰 28건, 추천 이력)입니다. 지금은 테이블 19개·컬럼 150개이고, 컬럼별 정의는 [테이블 정의서](table-definitions.md)에 있습니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V6 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨지고, 시연용 추천 이력은 서버가 뜰 때마다 다시 만듭니다.
 
 | 영역 | 테이블 | 주요 컬럼 |
 |---|---|---|
@@ -330,17 +331,21 @@ DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway
 | | role_perm | role, features(쉼표 목록) |
 | | audit_log | at, actor, target, message |
 | 지식·검색 | consult_type | code(소분류 코드), large, middle, small |
-| | kms_doc | n, title, answer, path, code, channel, conflict, source(원본·수정·신규), original(가져온 원문 JSON), updated_at |
+| | kms_doc | n, title, answer, path, code, channel, conflict, source(원본·수정·신규), kind(faq·doc), original(가져온 원문 JSON), updated_at |
 | | search_setting | alpha(키워드↔의미), topk, min_score, synonyms, terms |
 | | recommend_feedback | kms_no, score(누적 피드백) |
+| Agent Assist 추천 | assist_script | id, codes(유형 코드 접두어), stage(open·verify·empathy·guide·hold·close), title, body, keywords, kms_no, sort_no, active |
+| | nba_rule | id, codes, cond(always·keyword·neg), keywords, action, category(확인·처리·안내·이관·후속), kms_no, priority, active |
+| | recommend_log | call_id, agent_id, shown_at, call_date, kind(doc·faq·script·nba), ref, title, doc_no·doc_title·evidence, type_code, rnk, score, clicked·adopted·vote, seed. (call_id, kind, ref) 유일 |
 | 시연 시나리오 | scenario, scenario_line, scenario_phrase | 시나리오 id·제목, 줄 순번·화자·문장, 표준 문구(phrase_key: greeting·verify·closing) |
 | 통화·QA | call_record | id, agent_id, call_date·call_time, scenario_id, lines_json(전사), summary_json, qa_json(확정 채점), ai_qa_json(AI 원본), review_json(검수·이의), total, grade, status(auto·review·appeal·done), rubric_id·rubric_version, seed |
 | | rubric_set | id, name, descr, teams(적용 팀), is_default, version, json(현재 기준), updated_at |
 | | rubric_version | set_id, version, json(항목·판정 기준·등급), updated_by, memo, at |
 | 코칭 | coaching | agent_id, coach_id, call_id, item_id, title, note, due, status, agent_comment, result, created_at·ack_at·done_at |
-| | coach_ack | agent_day, ack_day, ack_at |
+| | coach_ack | id, agent_id, ack_day, ack_at |
+| 시스템 | engine_link | k, v, updated_at, updated_by. 키 poc.*(POC 연동 서버 주소·키·기능별 사용·시간 제한), qa.*(AutoQA 주소·사용·시간 제한) |
 
-통화 중 세션(전사·분석·타이밍)은 서버 메모리에 두고, 통화가 끝나면 call_record 로 저장합니다. 전사·요약·채점을 JSON 열로 두어 BMT 기간에 화면 요구가 바뀌어도 스키마 변경 없이 대응합니다. 운영 단계에서는 CCAP 전송 대기열(ccap_outbox), 엔진 호출 로그, 통화 세그먼트 정규화 테이블을 V4 이후로 더하고, 개인정보 컬럼(전사 원문·고객 식별 정보)은 TDE 또는 컬럼 암호화 대상으로 둡니다.
+통화 중 세션(전사·분석·타이밍)은 서버 메모리에 두고, 통화가 끝나면 call_record 로 저장합니다. 전사·요약·채점을 JSON 열로 두어 BMT 기간에 화면 요구가 바뀌어도 스키마 변경 없이 대응합니다. 운영 단계에서는 CCAP 전송 대기열(ccap_outbox), 엔진 호출 로그, 통화 세그먼트 정규화 테이블을 V6 이후로 더하고, 개인정보 컬럼(전사 원문·고객 식별 정보)은 TDE 또는 컬럼 암호화 대상으로 둡니다.
 
 ## 10. 비기능 요구 대응
 

@@ -19,6 +19,8 @@
 
 ## 테이블
 
+컬럼별 형식·NOT NULL·기본값·설명과 인덱스는 [테이블 정의서](table-definitions.md)(생성기 `tools/dbdoc/gen.py`, 컬럼 150개)에 있습니다.
+
 | 영역 | 테이블 | 설명 |
 |---|---|---|
 | 계정·권한 | `app_user` | 사용자. `seed_habits`·`seed_rate`는 데모 통화 생성용 상담사 습관 |
