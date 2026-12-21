@@ -15,7 +15,7 @@ OPS = {
 ("GET","/api/v1/calls/{id}/snapshot"):("상담 지원","통화 상태 전체 (재연결 복구용)","로그인"),
 ("POST","/api/v1/calls/{id}:play"):("상담 지원","시나리오 재생 시작 (speed 1·2·4·0=즉시)","console"),
 ("POST","/api/v1/calls/{id}:pause"):("상담 지원","재생 일시정지","console"),
-("POST","/api/v1/calls/{id}:step"):("상담 지원","한 줄 진행","console"),
+("POST","/api/v1/calls/{id}:step"):("상담 지원","한 발화씩 진행 (화면 버튼 없음, 시험·자동화용)","console"),
 ("POST","/api/v1/calls/{id}:end"):("상담 지원","통화 종료 (요약·AI QA 채점 시작, 녹취 송출 중지)","console"),
 ("POST","/api/v1/calls/{id}/utterance"):("상담 지원","발화 직접 입력 (r = c 고객 · a 상담사)","console"),
 ("POST","/api/v1/calls/{id}/segments:import"):("상담 지원","전사 텍스트·Contact Lens JSON 붙여넣기 적재","console"),

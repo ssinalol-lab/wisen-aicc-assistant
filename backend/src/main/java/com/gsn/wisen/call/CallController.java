@@ -37,7 +37,7 @@ public class CallController {
     @PostMapping("/{id}:pause")
     public Map<String, Object> pause(@PathVariable String id) { calls.pause(calls.get(id)); return Map.of("ok", true); }
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "한 줄 진행", description = "권한: console")
+    @io.swagger.v3.oas.annotations.Operation(summary = "한 발화씩 진행 (화면 버튼 없음, 시험·자동화용)", description = "권한: console")
     @PostMapping("/{id}:step")
     public Map<String, Object> step(@PathVariable String id) { calls.step(calls.get(id)); return Map.of("ok", true); }
 

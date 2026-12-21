@@ -294,7 +294,7 @@ paths:
                 confidence: 92
                 comment: ''
                 status: ok
-                elapsed_ms: 2
+                elapsed_ms: 1
                 timing:
                   llm_ms: 0
         '400':
@@ -347,9 +347,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 0
+                elapsed_ms: 1
                 timing:
-                  retrieval_ms: 0
+                  retrieval_ms: 1
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED

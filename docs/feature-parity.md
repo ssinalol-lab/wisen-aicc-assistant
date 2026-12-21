@@ -15,8 +15,8 @@
 
 | 기능 | 데모 동작 | React 구현 | API | 확인 |
 |---|---|---|---|---|
-| 실시간 통화 바 | 시나리오·재생·한 줄·종료·초기화·속도, 파형, Call ID·인입·고객·마스킹 | `Console.tsx` wbar | `POST /calls`, `:play` `:pause` `:step` `:end`, STOMP | ✓ 브라우저 |
-| STT 한 줄 표시 + 펼치기 | 최신 발화 한 줄(tick), [STT 전사 열기 N줄]로 전체 대화록·입력 | wtick + wtxD(전사·발화 입력·붙여넣기·연동 규격) | segment 이벤트 | ✓ 브라우저 |
+| 실시간 통화 바 | 시나리오·재생·한 줄·종료·초기화·속도, 파형, Call ID·인입·고객·마스킹 | `Console.tsx` wbar. 녹취 컨트롤을 같은 바에 합침(12/22), [한 줄] 버튼은 제거하고 `:step` API 만 남김, 속도는 대본 재생에만 적용 | `POST /calls`, `:play` `:pause` `:step` `:end`, STOMP | ✓ 브라우저 |
+| STT 한 줄 표시 + 펼치기 | 최신 발화 한 줄(tick), [STT 전사 열기 N줄]로 전체 대화록·입력 | 1단 STT 대화록(항상 보임)으로 바꿈. 한 줄 표시 줄(wtick)은 12/22 통화 바 통합 때 없앰 | segment 이벤트 | ✓ 브라우저 |
 | 3단 구조 | 왼쪽 TA 분석·상담유형 분류 + KMS 검색/응답시간/처리이력, 가운데 Agent Assist·추천 지식 + 다음 할 일, 오른쪽 AI Summary + AI QA | 같은 3단, 경계 드래그 | analysis 이벤트 | ✓ 브라우저 |
 | 감정 분석 | 고객 감정(불만·긍정·중립), 발화별 감정 흐름, 불만→해소, 문의 의도, Contact Lens 감정값 표시 | TA 카드 하단 `taR` | `analysis.ta` (CallService.ta, Contact Lens Sentiment 반영) | ✓ 브라우저 |
 | KMS 검색 | 상담 중 직접 검색, 현재 유형 지식 | KmsSearch | `GET /kms/search`, `/kms?code=` | ✓ 브라우저 |
@@ -25,7 +25,7 @@
 | 추천 지식 피드백·복사·원문 | 적합/부적합, 상담에 활용, 같은 유형 다른 지식 | RecCard | `POST /calls/{id}/feedback` | ✓ 브라우저 |
 | AI Summary 확정·CCAP 미리보기 | 문의·처리·결과 편집 후 확정 | SummaryEditor, CcapDialog | `PUT /summary`, `GET /ccap-preview` | ✓ 브라우저 |
 | AI QA 실시간 점검 | 통화 중 루브릭 항목 점검, 종료 후 채점·상세 보기 | QaNow | `analysis.checks`, `qa` | ✓ 브라우저 |
-| 녹취 파일 넣기·파형 | 브라우저에서 오디오 재생 | `components/Recording.tsx`: STT 한 줄 바 안에 [파일 열기]·끌어다 놓기·URL, 채널별 파형(상담사·고객), 재생 위치, STT 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 바꿔 `POST /calls/{id}/recording` | ✓ 브라우저 |
+| 녹취 파일 넣기·파형 | 브라우저에서 오디오 재생 | `components/Recording.tsx`: 실시간 통화 바 안에 [파일 열기]·끌어다 놓기·URL, 채널별 파형(상담사·고객), 재생 위치, STT 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 바꿔 `POST /calls/{id}/recording` | ✓ 브라우저 |
 | 상담유형 후보·선택 (신규) | 데모는 AI 1·2순위 표시만 | ClsBox: 후보 1·2순위, 줄 클릭·전체 유형 검색으로 확정, 종료 후 변경도 반영, 엔진 후보 1개면 "보조" 2순위 | `PUT /calls/{id}/classification`, `analysis.classification` | ✓ 브라우저 |
 | 열 폭 조절 | 경계 드래그 | Splitter: 화면 대비 비율로 저장, 창 크기와 함께 같은 비율로 변함 | localStorage `wisen-console-col-*` | ✓ 1200·1366·1440·1920 |
 | CCAP 연동 AI Assist (신규, 별도 창 + SSO) | 없음 | `/embed` 3탭, CCAP 반영 postMessage(window.opener) + 복사 아이콘, `/wisen-dock.js` 새 창 자석, SSO 티켓, 어드민 [AI Assist] 버튼. 고객사 12/18 답변(iFrame 불가)으로 iFrame 대신 별도 창 | postMessage `wisen:*`, /auth/sso-ticket·/auth/sso | ✓ 브라우저 (/embed/demo) |
