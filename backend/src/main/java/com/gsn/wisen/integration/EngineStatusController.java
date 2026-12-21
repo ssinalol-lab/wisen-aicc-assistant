@@ -16,8 +16,8 @@ import java.util.Map;
 @RestController
 @Tag(name = "엔진 상태")
 public class EngineStatusController {
-    private final AiEngines ai; private final SttStreamer stt; private final LlmGateway llm; private final Accounts acc;
-    public EngineStatusController(AiEngines ai, SttStreamer stt, LlmGateway llm, Accounts acc) { this.ai = ai; this.stt = stt; this.llm = llm; this.acc = acc; }
+    private final AiEngines ai; private final SttStreamer stt; private final LlmGateway llm; private final Accounts acc; private final LinkSettings link;
+    public EngineStatusController(AiEngines ai, SttStreamer stt, LlmGateway llm, Accounts acc, LinkSettings link) { this.ai = ai; this.stt = stt; this.llm = llm; this.acc = acc; this.link = link; }
 
     @Operation(summary = "엔진 연결 상태")
     @GetMapping("/api/v1/system/engines")
@@ -28,7 +28,11 @@ public class EngineStatusController {
         m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(),
                 "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs(), "qa", a.qaMs())));
         var s = stt.config();
-        m.put("stt", Map.of("mode", stt.simulated() ? "sim" : "wisen", "wsUrl", stt.url(), "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
+        var p = link.poc();
+        m.put("stt", stt.poc()
+                ? Map.of("mode", "poc", "wsUrl", stt.url(), "sampleRate", p.sampleRate(), "chunkMs", 100, "customerChannel", p.customerChannel(), "breaker", stt.breaker.view())
+                : Map.of("mode", stt.simulated() ? "sim" : "wisen", "wsUrl", stt.url(), "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
+        m.put("poc", Map.of("baseUrl", p.base(), "keySet", p.ready(), "stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn(), "breaker", ai.pocBreaker.view()));
         m.put("llm", Map.of("mode", llm.enabled() ? "vllm" : "off", "model", llm.model(), "use", "AI QA 채점(qa_score)·요약 대체 경로"));
         return m;
     }

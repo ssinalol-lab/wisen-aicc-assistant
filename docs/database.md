@@ -12,6 +12,7 @@
 | `V1__schema.sql` | 테이블 15개와 인덱스 |
 | `V2__seed_master.sql` | 계정 19명(상담사 14 · 팀장 3 · QA 1 · 관리자 1)과 역할별 권한, 상담유형 135개, KMS 상담지식 139건, BMT 시연 시나리오 12개(대본 108줄)와 표준 문구, 검색 설정 |
 | `V3__seed_calls.sql` | 채점된 과거 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준 |
+| `V4__engine_link.sql` | 엔진 연동 설정 `engine_link` (POC 연동 서버 주소·API Key·기능별 사용 여부, 키·값) |
 
 스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V4__설명.sql`처럼 새 파일을 추가합니다.
 
@@ -31,6 +32,7 @@
 | | `rubric_set`, `rubric_version` | 평가기준 세트(팀별 적용)와 버전 이력 |
 | 코칭 | `coaching` | 코칭 과제 |
 | | `coach_ack` | 오늘의 코칭 확인 기록 |
+| 시스템 | `engine_link` | 엔진 연동 설정 (k·v·updated_at·updated_by). 키: `poc.base_url`, `poc.api_key`, `poc.stt`, `poc.classify`, `poc.summarize`, `poc.sample_rate`, `poc.customer_channel`, `poc.top_k`, `poc.classify_ms`, `poc.summarize_ms`. 통합 어드민 > 시스템 > 엔진 연동 설정에서 저장 |
 
 ## 시연 시나리오 테이블의 위치
 

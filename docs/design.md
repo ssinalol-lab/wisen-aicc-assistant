@@ -4,6 +4,16 @@
 
 ## 0. 이번 판에서 바뀐 점
 
+### 0.0 2026-12-21 추가: POC 연동 서버 (상담 분석 API v1)
+
+| 항목 | 내용 |
+|---|---|
+| 연동 대상 | POC 서버 `https://hyundai-ezwell-poc.wisenstt.com` (상담 분석 API 명세서 0.0.1): `WS /v1/stt` 실시간 STT, `POST /v1/classify` 상담유형 분류, `POST /v1/summarize` 상담 요약. 인증 `X-API-Key`(서버용 키) |
+| 설정 화면 | 통합 어드민 > 시스템 > 엔진 연동 설정 (`/admin/engines`). 주소·API Key·기능별 사용(STT·분류·요약)·샘플레이트·고객 채널·후보 수·시간 제한. 저장 즉시 적용, DB `engine_link`, 키는 끝 4자리만 표시, 감사 로그 |
+| 연결 시험 | /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize → WS /v1/stt, 단계별 결과·시간 |
+| 변환 | 분류: 마지막 고객 발화(불확실하면 이어 붙여 재시도, 그래도 불확실하면 직전 분류 유지), score×100 = 신뢰도. 요약: 고객→문의, 상담사→처리, 전체→결과. STT: 통화 1건 = 스테레오 세션 1개, 100ms PCM16 인터리브 |
+| 내장 유지 | TA 키워드, 지식 추천·추천 답변·AI QA·KMS 검색 (명세서 8장 제공 예정). 실패 시 기능별 내장 대체·화면 알림 |
+
 ### 0.1 2026-12-19 판 (2026-12-16 판 대비)
 
 | 항목 | 2026-12-16 판 | 이번 판 |
@@ -261,6 +271,7 @@ STT 결과의 endPoint=false 는 partial(화면 자막만, 화자별, 마스킹 
 | STT 실시간 스트리밍 (IF-06) | 백엔드가 WebSocket 클라이언트. CALLSTART → "PVO"+JSON 길이+JSON+PCM 패킷(8kHz 16-bit mono, 3,200바이트=200ms 고정, 마지막 0 채움) → TEXT(endPoint false/true) → CALLEND | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | WISEN_STT_MODE=wisen, WISEN_STT_WS_URL, 샘플레이트·패킷 크기·상담사 채널 | 내장 STT 시뮬레이터 /stt-sim/stream: 같은 프로토콜, 음량으로 발화 구간을 나눠 시나리오 문장을 돌려줌 (음성 인식 없음) |
 | AI 엔진 (TA·지식 추천·추천 답변·요약·QA 채점·KMS 검색·사전 처리) | REST JSON, snake_case, 오류 {"detail":{error_code, message, conversation_id}}, sLLM 실패는 200 + status=fallback | 현대이지웰 BMT Mock API 명세서 1차안 (경로·필드 동일). /qa/score 는 같은 형식의 WiseN 제안 | WISEN_AI_MODE=local·remote, WISEN_AI_BASE_URL, 엔드포인트별 시간 제한 | LocalAiEngine (같은 계약을 /engine-api 로 노출) |
 | AI QA 채점 서버 (AutoQA) | POST /qa/score, GET /health (같은 AI 엔진 계약). 인증 없음(사내망), 30초 | AutoQA 채점 API 명세서 v1.0.0 (2026-12-17) | WISEN_AI_QA_BASE_URL (비우면 remote 모드의 WISEN_AI_BASE_URL), 차단기 ai-qa | 실패·fallback 이면 sLLM 직접 호출, 그다음 규칙 채점 |
+| POC 연동 서버 (상담 분석 API v1) | WS /v1/stt(start→ready→PCM16 스테레오 100ms→final→end→done), POST /v1/classify, POST /v1/summarize. X-API-Key | 상담 분석 API 명세서 0.0.1 (2026-12-21) | 통합 어드민 > 시스템 > 엔진 연동 설정 (DB engine_link, 즉시 적용). 처음 값 WISEN_POC_BASE_URL·WISEN_POC_API_KEY | 기능별로 내장 엔진 대체, 차단기 poc-v1 |
 | sLLM 직접 호출 | vLLM OpenAI 호환 Chat Completions, JSON 응답 | — | WISEN_LLM_BASE_URL, MODEL, TIMEOUT_MS, SYSTEM_AS_USER | 규칙 채점 유지 |
 
 AI 엔진 서버 안의 sLLM(vLLM, Gemma 계열), 임베딩(BGE-M3), 벡터 검색(Qdrant), 오케스트레이션(LangGraph)은 엔진 쪽 구현이라 백엔드는 계약만 압니다. 그래서 지식 벡터는 엔진 서버에 두고, WiseN DB 에는 KMS 원본만 둡니다.

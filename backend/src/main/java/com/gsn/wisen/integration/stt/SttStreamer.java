@@ -4,6 +4,7 @@ import com.gsn.wisen.call.CallService;
 import com.gsn.wisen.engine.Model.Line;
 import com.gsn.wisen.integration.Breaker;
 import com.gsn.wisen.integration.EngineProps;
+import com.gsn.wisen.integration.LinkSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -46,15 +47,20 @@ public class SttStreamer {
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
     public final Breaker breaker = new Breaker("stt", 3, 30_000);
 
-    private final int port;
-    public SttStreamer(EngineProps props, CallService calls, ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int port) { this.cfg = props.stt(); this.calls = calls; this.json = json; this.port = port; }
+    private final int port; private final LinkSettings link;
+    /** POC 연동 서버(WS /v1/stt) 세션. 엔진 연동 설정에서 STT 를 켜면 이쪽으로 보낸다. */
+    private final Map<String, SttV1Session> v1 = new ConcurrentHashMap<>();
+    public SttStreamer(EngineProps props, CallService calls, ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int port, LinkSettings link) { this.cfg = props.stt(); this.calls = calls; this.json = json; this.port = port; this.link = link; }
 
     /** 실제 STT 서버가 없으면 내장 시뮬레이터(/stt-sim/stream)로 보낸다. 녹취 스트리밍은 항상 쓸 수 있다. */
     public boolean enabled() { return true; }
-    public boolean simulated() { return !cfg.on(); }
-    public String url() { return cfg.on() ? cfg.wsUrl() : "ws://127.0.0.1:" + port + "/stt-sim/stream"; }
-    String label() { return simulated() ? "내장 STT 시뮬레이터" : "WiseN STT"; }
+    /** POC 연동 서버 /v1/stt 로 보내는지 (엔진 연동 설정 우선). */
+    public boolean poc() { return link.poc().sttOn(); }
+    public boolean simulated() { return !poc() && !cfg.on(); }
+    public String url() { return poc() ? link.poc().wsUrl() : cfg.on() ? cfg.wsUrl() : "ws://127.0.0.1:" + port + "/stt-sim/stream"; }
+    String label() { return poc() ? "WiseN STT (POC)" : simulated() ? "내장 STT 시뮬레이터" : "WiseN STT"; }
     public EngineProps.Stt config() { return cfg; }
+    public String mode() { return poc() ? "poc" : simulated() ? "sim" : "wisen"; }
 
     final class Run {
         final CallService.Session s; final WavAudio audio; final double speed; final long t0 = System.currentTimeMillis();
@@ -140,8 +146,9 @@ public class SttStreamer {
     public Map<String, Object> start(CallService.Session s, byte[] wav, double speed) {
         if (!breaker.allow()) throw new IllegalStateException("STT 연결이 연속으로 실패해 30초 동안 막아 두었습니다");
         stop(s.id);
-        WavAudio src = WavAudio.parse(wav), a = src.resample(cfg.sampleRate());
         double sp = Math.max(0.5, Math.min(4, speed <= 0 ? 1 : speed));
+        if (poc()) return startV1(s, WavAudio.parse(wav), sp);
+        WavAudio src = WavAudio.parse(wav), a = src.resample(cfg.sampleRate());
         Run run = new Run(s, a, sp); runs.put(s.id, run);
         if (a.channels() >= 2) {
             int ag = Math.max(0, Math.min(a.channels() - 1, cfg.agentChannel()));
@@ -213,10 +220,31 @@ public class SttStreamer {
         }
     }
 
+    /** POC /v1/stt: 통화 하나를 스테레오 세션 하나로 보낸다. */
+    private Map<String, Object> startV1(CallService.Session s, WavAudio src, double sp) {
+        var c = link.poc();
+        final SttV1Session[] ref = new SttV1Session[1];
+        SttV1Session v = new SttV1Session(s, src, sp, c, calls, json, breaker, pacer, () -> {
+            SttV1Session x = ref[0];
+            if (x != null && v1.remove(s.id, x)) calls.recordingFinished(s, x.finals, System.currentTimeMillis() - x.t0, x.stopped, x.stopped ? x.sentSeconds() : -1);
+        });
+        ref[0] = v; v1.put(s.id, v);
+        if (v.mono()) calls.engineNotice(s, "모노 녹취라 상담사·고객을 나눌 수 없습니다. 고객 채널에 넣고 반대쪽은 무음으로 보냅니다.");
+        calls.recordingStarted(s, src.seconds(), src.sampleRate(), src.channels(), label() + " (녹취 스트리밍)");
+        v.open(http);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("seconds", Math.round(src.seconds() * 10) / 10.0); m.put("sourceRate", src.sampleRate()); m.put("channels", src.channels());
+        m.put("stt", label()); m.put("sendRate", c.sampleRate()); m.put("payloadBytes", c.sampleRate() * SttV1Session.CHUNK_MS / 1000 * 4); m.put("chunkMs", SttV1Session.CHUNK_MS); m.put("speed", sp);
+        m.put("protocol", "WS /v1/stt (start→ready→PCM16 스테레오→final…→end→done)");
+        m.put("sessions", List.of(Map.of("direction", "STEREO", "speaker", "고객(" + c.customerChannel() + ")·상담사", "channel", "L+R")));
+        return m;
+    }
+
     public void stop(String callId) {
+        SttV1Session v = v1.get(callId); if (v != null) v.stop();
         Run r = runs.get(callId); if (r == null) return; r.stopped = true;
         for (Stream st : r.streams) { if (st.task != null) st.task.cancel(false); if (st.ws != null && !st.done) finish(st); }
     }
 
-    public boolean running(String callId) { return runs.containsKey(callId); }
+    public boolean running(String callId) { return runs.containsKey(callId) || v1.containsKey(callId); }
 }

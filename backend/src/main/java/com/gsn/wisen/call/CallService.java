@@ -50,7 +50,7 @@ public class CallService {
 
     public static final class Session {
         public String id, agentId, agentName, scenarioId, title, src = "시연 대본", status = "대기", customer = "-", lastCode = "";
-        public int lastTop = 0, idx = 0, seq = 0, speed = 2; public boolean playing, ended;
+        public int lastTop = 0, idx = 0, seq = 0, speed = 2; public boolean playing, ended, pocWarned;
         public long startedAt; public double recordingSec;
         /** 원격 AI 엔진 호출을 발화 순서대로 잇는 사슬, 상담 중 추천된 KMS 번호 (요약 kms_refs). */
         public java.util.concurrent.CompletableFuture<Void> aiChain = java.util.concurrent.CompletableFuture.completedFuture(null);
@@ -270,11 +270,56 @@ public class CallService {
         // 원격 엔진 모드: 분류·추천·답변은 엔진 결과를 유지하고 (새 결과가 오면 덮어씀), 내장 엔진은 실시간 QA·감정·마스킹만 갱신
         if (ai.remote() && s.analysis != null && s.analysis.containsKey("engine"))
             for (String k : List.of("classification", "keywords", "recommendations", "nextAction", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
+        // POC 분류 모드: 분류만 엔진 결과를 유지하고, 키워드·지식 추천·실시간 QA 는 내장 엔진 그대로
+        if (!ai.remote() && ai.pocTa() && s.analysis != null && s.analysis.containsKey("engine"))
+            for (String k : List.of("classification", "engine")) if (s.analysis.containsKey(k)) a.put(k, s.analysis.get(k));
         if (a.get("classification") instanceof Map<?, ?> c0) { @SuppressWarnings("unchecked") Map<String, Object> c = new LinkedHashMap<>((Map<String, Object>) c0); if (s.chosenType != null) c.put("selected", s.chosenType); else c.remove("selected"); a.put("classification", c); }
         s.analysis = a;
         send(s, "analysis", a);
         Line last = s.lines.get(s.lines.size() - 1);
         if (ai.remote() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
+        else if (ai.pocTa() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> pocClassify(s, at, fin), aiPool); }
+    }
+
+    /** POC 연동 서버 /v1/classify: 고객 발화가 확정될 때마다 분류 후보만 받아 덮어쓴다 (matched=false 면 직전 분류 유지). */
+    private void pocClassify(Session s, int n, long finalAt) {
+        if (s.ended) return;
+        for (int k = n; k < s.lines.size(); k++) if ("c".equals(s.lines.get(k).r())) return;
+        try {
+            var h = history(new ArrayList<>(s.lines.subList(0, n)));
+            var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, h, true, null));
+            if (com.gsn.wisen.integration.ai.AiApi.FALLBACK.equals(ta.status())) {
+                if (!s.pocWarned) { s.pocWarned = true; Object le = ai.pocBreaker.view().get("lastError"); engineNotice(s, "POC 분류 서버 호출 실패, 내장 분류로 표시합니다" + (le == null || le.toString().isBlank() ? "" : ": " + le)); }
+                return;
+            }
+            Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "poc");
+            applyTa(s, ta, eng, false);
+            timing(s, "POC 분류 #" + n, ta.elapsed_ms(), 1000);
+            timing(s, "발화 확정 → 유형 후보 표시 #" + n, System.currentTimeMillis() - finalAt, 1500);
+        } catch (Exception e) { engineNotice(s, "POC 분류 처리 실패: " + e.getMessage()); }
+    }
+
+    /** 엔진 TA 결과를 analysis.classification(1·2순위 후보)·keywords 에 반영해 보낸다. category 가 없으면 분류는 그대로 둔다. */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> applyTa(Session s, com.gsn.wisen.integration.ai.AiApi.TaResponse ta, Map<String, Object> eng, boolean keywords) {
+        Map<String, Object> a = new LinkedHashMap<>(s.analysis == null ? Map.of() : s.analysis);
+        if (ta.category() != null) {
+            Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
+                    "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
+            if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
+            if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 2) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
+            // 엔진이 후보를 1개만 주면 2순위는 내장 검색 분류에서 채우고 aux 로 표시한다
+            List<Map<String, Object>> cs2 = new ArrayList<>(cls.get("candidates") instanceof List<?> l0 ? (List<Map<String, Object>>) l0 : List.of());
+            if (cs2.isEmpty()) { var t0 = engine.type(ta.category().code()); if (t0 != null) cs2.add(typeMap(t0, ((Number) cls.get("confidence")).intValue())); }
+            if (cs2.size() < 2 && a.get("classification") instanceof Map<?, ?> old && old.get("candidates") instanceof List<?> oc)
+                for (Object x : oc) if (x instanceof Map<?, ?> m && cs2.size() < 2 && cs2.stream().noneMatch(y -> y.get("code").equals(m.get("code")))) { Map<String, Object> mm = new LinkedHashMap<>((Map<String, Object>) m); mm.put("aux", true); cs2.add(mm); }
+            cls.put("candidates", cs2);
+            if (s.chosenType != null) cls.put("selected", s.chosenType);
+            a.put("classification", cls);
+        }
+        if (keywords && ta.keywords() != null) a.put("keywords", ta.keywords());
+        eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms(), "matched", ta.category() != null)); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+        return a;
     }
 
     // ---------- 원격 AI 엔진 (BMT Mock API 계약): 고객 발화마다 TA → 지식 추천 → 답변 생성 ----------
@@ -291,23 +336,7 @@ public class CallService {
             List<Line> L = new ArrayList<>(s.lines.subList(0, n)); var h = history(L); String cntnt = h.get(h.size() - 1).get("customer");
             var q = engine.qOf(L); Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "remote");
             var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, h, true, null));
-            Map<String, Object> a = new LinkedHashMap<>(s.analysis == null ? Map.of() : s.analysis);
-            if (ta.category() != null) {
-                Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
-                        "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
-                if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
-                if (ta.candidates() != null) { List<Map<String, Object>> cs = new ArrayList<>(); for (var c : ta.candidates()) { var t = engine.type(c.code()); if (t != null && cs.size() < 2) cs.add(typeMap(t, c.confidence())); } cls.put("candidates", cs); }
-                // 엔진이 후보를 1개만 주면 2순위는 내장 검색 분류에서 채우고 aux 로 표시한다
-                List<Map<String, Object>> cs2 = new ArrayList<>(cls.get("candidates") instanceof List<?> l0 ? (List<Map<String, Object>>) l0 : List.of());
-                if (cs2.isEmpty()) { var t0 = engine.type(ta.category().code()); if (t0 != null) cs2.add(typeMap(t0, ((Number) cls.get("confidence")).intValue())); }
-                if (cs2.size() < 2 && a.get("classification") instanceof Map<?, ?> old && old.get("candidates") instanceof List<?> oc)
-                    for (Object x : oc) if (x instanceof Map<?, ?> m && cs2.size() < 2 && cs2.stream().noneMatch(y -> y.get("code").equals(m.get("code")))) { Map<String, Object> mm = new LinkedHashMap<>((Map<String, Object>) m); mm.put("aux", true); cs2.add(mm); }
-                cls.put("candidates", cs2);
-                if (s.chosenType != null) cls.put("selected", s.chosenType);
-                a.put("classification", cls);
-            }
-            if (ta.keywords() != null) a.put("keywords", ta.keywords());
-            eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+            Map<String, Object> a = applyTa(s, ta, eng, true);
             timing(s, "엔진 TA #" + n, ta.elapsed_ms(), 1000);
 
             var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), s.chosenType != null ? (String) s.chosenType.get("code") : ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
@@ -417,15 +446,15 @@ public class CallService {
         var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
         if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
         Summarizer.Summary sm = null; List<String> engFu = null;
-        if (ai.remote()) {
+        if (ai.remote() || ai.pocSummary()) {
             try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
             try {
                 var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
                 if (!"fallback".equals(r0.status())) {
                     engFu = r0.follow_ups();
                     var b = summarizer.summarize(s.lines, rs, it, false);
-                    sm = new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), "engine");
-                }
+                    sm = new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), ai.pocSummary() ? "poc" : "engine");
+                } else if (ai.pocSummary()) { Object le = ai.pocBreaker.view().get("lastError"); engineNotice(s, "POC 요약 서버 호출 실패, 내장 요약으로 대체합니다" + (le == null || le.toString().isBlank() ? "" : ": " + le)); }
             } catch (Exception ex) { engineNotice(s, "AI 엔진 요약 실패, 내장 요약으로 대체: " + ex.getMessage()); }
         }
         if (sm == null) sm = summarizer.summarize(s.lines, rs, it);

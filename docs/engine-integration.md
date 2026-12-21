@@ -7,6 +7,7 @@ WiseN 백엔드(Spring Boot)가 실제 엔진과 붙는 경계를 정리한 문�
 | A. STT 실시간 스트리밍 (IF-06) | 백엔드 → STT 서버 | WebSocket (백엔드가 클라이언트) | STT 서버 WebSocket 가이드 v2.0.3 (변경 가능) | 구현, 내장 시뮬레이터·가짜 서버로 시험 |
 | B. AI 엔진 (TA·추천·답변·요약·KMS 검색·AI QA 채점) | 백엔드 → AI 엔진 서버 | REST JSON | 현대이지웰 BMT Mock API 명세서 1차안 | 구현, 내장 엔진으로 시험 |
 | C. sLLM 직접 호출 (AI 엔진이 없을 때 QA 채점) | 백엔드 → vLLM | OpenAI 호환 `/v1/chat/completions` | — | 대체 경로 (시간 제한·차단기) |
+| E. POC 연동 서버 (상담 분석 API v1) | 백엔드 → POC 서버 | REST JSON + WebSocket, `X-API-Key` | 상담 분석 API 명세서 0.0.1 (2026-12-21) | 구현, 명세서대로 만든 모의 서버로 시험. 통합 어드민에서 주소·키 입력 |
 | D. 화면 실시간 전달 (IF-10) | 백엔드 → 화면 | STOMP `/topic/call/{callId}` | 설계서 "실시간 스트리밍 설계" | 동작 |
 
 AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 벡터 검색, LangGraph 오케스트레이션)은 엔진 쪽 구현입니다. 백엔드는 B의 계약만 알고, 엔진 내부를 바꿔도 백엔드는 바뀌지 않습니다.
@@ -122,6 +123,28 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | `WISEN_AI_QA_BASE_URL` | AI QA 채점 서버(AutoQA)를 따로 둘 때 주소. 예: `http://<AutoQA 호스트>:36063`. 설정하면 `/qa/score` 만 이 서버로 보내고, 나머지 엔진은 `WISEN_AI_MODE` 를 따릅니다 (별도 차단기 `ai-qa`). 비우면 remote 모드의 `WISEN_AI_BASE_URL` 을 씁니다 |
 
 내장 엔진은 같은 계약을 `/engine-api/...` 로 노출합니다. 엔진 서버 개발자는 같은 요청을 양쪽에 보내 응답 형식을 비교할 수 있습니다.
+
+## E. POC 연동 서버 (상담 분석 API v1, 명세서 0.0.1)
+
+이번 POC 서버는 B 계약(`/ta/analyze` 등)이 아니라 **상담 분석 API v1** 을 제공합니다. 백엔드에 어댑터를 두어 같은 화면·같은 흐름으로 붙입니다. 명세서 8장의 지식 추천·추천 답변·AI QA·KMS 검색은 아직 서버에 없으므로 내장 엔진을 그대로 씁니다.
+
+**설정 위치**: 통합 어드민 > 시스템 > **엔진 연동 설정** (`/admin/engines`, 권한 sys). 서버 주소, API Key(서버용 키), 기능별 사용 여부를 넣고 저장하면 **재시작 없이 바로 적용**됩니다. 값은 DB `engine_link` 테이블에 저장되고, 처음 값은 환경 변수 `WISEN_POC_BASE_URL`(기본 `https://hyundai-ezwell-poc.wisenstt.com`)·`WISEN_POC_API_KEY` 입니다. 화면·API 응답에는 키 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 **서버용 키**를 씁니다.
+
+| WiseN 기능 | POC 호출 | 변환 |
+|---|---|---|
+| 실시간 STT (녹취 스트리밍) | `WS /v1/stt` | 통화 1건 = 세션 1개. `start{sample_rate, channels:2, lang:"ko", customer_channel, key:통화ID}` → `ready` → PCM16 LE 2채널 인터리브 100ms 패킷(8kHz = 3,200바이트)을 실시간 속도(배속)로 → 발화마다 `final{start,end,speaker,text}` → `end` → `done`. 녹취 채널 0 = L, 1 = R 그대로 보내고 고객 쪽은 `customer_channel`(기본 left = Amazon Connect 채널 0). 모노 녹취는 고객 쪽에 넣고 반대쪽은 무음. 부분(partial) 결과는 없음 |
+| 상담유형 분류 | `POST /v1/classify` | 고객 발화가 확정될 때마다 마지막 고객 발화로 호출(`top_k` 기본 5). `matched=false` 면 고객 발화를 이어 붙여(끝에서 2,000자) 한 번 더, 그래도 false 면 **직전 분류 유지**. 후보 `small.code` → 상담유형 코드, `score`(0.80~0.95) × 100 → 신뢰도, 1·2순위 표시 |
+| TA 키워드 | (v1 없음) | 내장 엔진 |
+| AI Summary | `POST /v1/summarize` | 대화 전체를 `utterances[{speaker, text}]` 로. 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과 |
+| 지식 추천 · 추천 답변 · AI QA · KMS 검색 | (8장 제공 예정) | 내장 엔진 |
+
+**실패 처리**: 호출 실패·시간 초과(분류 3초, 요약 20초, 화면에서 조정)·401/403 이면 그 기능만 내장 엔진으로 대신 처리하고 상담 화면에 알림을 띄웁니다. 차단기 `poc-v1` 이 연속 3회 실패 시 30초 동안 호출을 멈추며, 상태는 `GET /api/v1/system/engines` 의 `poc` 에 보입니다. STT 종료 코드 1008(인증·파라미터), 1013(키당 동시 세션 4개 초과), 1001(30초 무입력), 1009(60분 초과)는 사유를 한글로 알립니다.
+
+**연결 시험** (`POST /api/v1/admin/engine-link/test`): `/health` → `/v1/types`(인증, 135개 코드가 우리 상담유형표와 맞는지 대조) → `/v1/classify` → `/v1/summarize`(선택) → `WS /v1/stt` start·ready·무음 1초·end·done(선택). 저장 전 값으로도 시험할 수 있습니다.
+
+**구현 메모**: JDK WebSocket 은 마스킹할 때 버퍼의 byte order 로 읽기 때문에 LITTLE_ENDIAN 버퍼를 그대로 보내면 4바이트 단위로 뒤집힙니다. 패킷은 LE 로 채운 뒤 버퍼 순서를 BIG_ENDIAN 으로 돌려 보냅니다 (`SttV1Session.packet`).
+
+관련 코드: `integration/LinkSettings`(설정), `integration/EngineLinkController`(조회·저장·시험), `integration/ai/PocEngine`(분류·요약 변환), `integration/stt/SttV1Session`(실시간 STT), 화면 `pages/admin/EngineLink.tsx`.
 
 ## 4. AI QA 채점 (`/qa/score`) 과 sLLM 직접 호출
 

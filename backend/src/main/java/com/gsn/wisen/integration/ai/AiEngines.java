@@ -2,6 +2,7 @@ package com.gsn.wisen.integration.ai;
 
 import com.gsn.wisen.integration.Breaker;
 import com.gsn.wisen.integration.EngineProps;
+import com.gsn.wisen.integration.LinkSettings;
 import com.gsn.wisen.integration.ai.AiApi.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +25,35 @@ public class AiEngines {
     /** AI QA 채점 서버를 따로 둘 때의 차단기. 같은 서버면 breaker 와 같은 객체. */
     public final Breaker qaBreaker;
 
-    public AiEngines(LocalAiEngine local, EngineProps props, ObjectMapper json) {
+    /** POC 연동 서버(상담 분석 API v1)의 분류·요약. 엔진 연동 설정에서 켜면 바로 바뀐다. */
+    public final Breaker pocBreaker = new Breaker("poc-v1", 3, 30_000);
+    private final LinkSettings link; private final ObjectMapper json; private volatile PocEngine poc;
+
+    public AiEngines(LocalAiEngine local, EngineProps props, ObjectMapper json, LinkSettings link) {
         this.local = local; this.cfg = props.ai(); this.remote = cfg.remote() ? new RemoteAiEngine(cfg, json) : null;
         this.qaRemote = cfg.qaSeparate() ? new RemoteAiEngine(cfg, cfg.qaBaseUrl(), json) : remote;
         this.qaBreaker = cfg.qaSeparate() ? new Breaker("ai-qa", 3, 30_000) : breaker;
+        this.link = link; this.json = json;
+        link.onChange(p -> { poc = null; pocBreaker.ok(0); });
+    }
+
+    /** 지금 설정의 POC 클라이언트 (설정이 바뀌면 새로 만든다). 주소·키가 비었으면 null. */
+    public PocEngine poc() {
+        PocEngine p = poc; var c = link.poc();
+        if (p == null || p.config() != c) { p = c.ready() ? new PocEngine(c, json, local) : null; poc = p; }
+        return p;
+    }
+    /** 고객 발화 분류를 POC /v1/classify 로 보내는지. */
+    public boolean pocTa() { return link.poc().classifyOn(); }
+    /** 통화 종료 요약을 POC /v1/summarize 로 보내는지. */
+    public boolean pocSummary() { return link.poc().summarizeOn(); }
+
+    private <T> T pocCall(String op, java.util.function.Function<PocEngine, T> f, Supplier<T> fb) {
+        PocEngine p = poc(); if (p == null || !pocBreaker.allow()) return fb.get();
+        long t0 = System.currentTimeMillis();
+        try { T r = f.apply(p); pocBreaker.ok(System.currentTimeMillis() - t0); return r; }
+        catch (EngineError e) { pocBreaker.fail(System.currentTimeMillis() - t0, e); log.warn("POC {} {} {}: {}", op, e.http, e.code, e.getMessage()); return fb.get(); }
+        catch (RuntimeException e) { pocBreaker.fail(System.currentTimeMillis() - t0, e); log.warn("POC {} 실패 → 내장 엔진: {}", op, e.getMessage()); return fb.get(); }
     }
 
     public boolean remote() { return remote != null; }
@@ -47,10 +73,14 @@ public class AiEngines {
         catch (RuntimeException e) { breaker.fail(System.currentTimeMillis() - t0, e); log.warn("AI 엔진 {} 실패 → 내장 엔진: {}", op, e.getMessage()); return fb.get(); }
     }
 
-    public TaResponse ta(TaRequest r) { return call("ta", e -> e.ta(r), () -> { var x = local.ta(r); return new TaResponse(x.conversation_id(), x.category(), x.candidates(), x.keywords(), AiApi.FALLBACK, x.elapsed_ms()); }); }
+    public TaResponse ta(TaRequest r) {
+        if (pocTa()) return pocCall("classify", p -> p.ta(r), () -> { var x = local.ta(r); return new TaResponse(x.conversation_id(), x.category(), x.candidates(), x.keywords(), AiApi.FALLBACK, x.elapsed_ms()); });
+        return call("ta", e -> e.ta(r), () -> { var x = local.ta(r); return new TaResponse(x.conversation_id(), x.category(), x.candidates(), x.keywords(), AiApi.FALLBACK, x.elapsed_ms()); }); }
     public RecommendResponse recommend(RecommendRequest r) { return call("recommend", e -> e.recommend(r), () -> { var x = local.recommend(r); return new RecommendResponse(x.conversation_id(), x.sources(), x.steps(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public AnswerResponse answer(AnswerRequest r) { return call("answer", e -> e.answer(r), () -> { var x = local.answer(r); return new AnswerResponse(x.conversation_id(), x.rcmd_cntnt(), x.sources(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
-    public SummaryResponse summary(SummaryRequest r) { return call("summary", e -> e.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
+    public SummaryResponse summary(SummaryRequest r) {
+        if (pocSummary()) return pocCall("summarize", p -> p.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); });
+        return call("summary", e -> e.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public QaScoreResponse qaScore(QaScoreRequest r) { return call("qa", qaRemote, qaBreaker, e -> e.qaScore(r), () -> { var x = local.qaScore(r); return new QaScoreResponse(x.conversation_id(), x.items(), x.total(), x.confidence(), x.comment(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public SearchResponse search(SearchRequest r) { return call("search", e -> e.search(r), () -> { var x = local.search(r); return new SearchResponse(x.items(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public KmsDoc kms(int n) { return call("kms", e -> e.kms(n), () -> local.kms(n)); }

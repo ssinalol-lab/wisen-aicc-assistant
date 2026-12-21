@@ -12,8 +12,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/v1")
 public class MetaController {
-    private final Scenarios scenarios; private final SearchEngine engine; private final LlmGateway llm;
-    public MetaController(Scenarios scenarios, SearchEngine engine, LlmGateway llm) { this.scenarios = scenarios; this.engine = engine; this.llm = llm; }
+    private final Scenarios scenarios; private final SearchEngine engine; private final LlmGateway llm; private final com.gsn.wisen.integration.LinkSettings link;
+    public MetaController(Scenarios scenarios, SearchEngine engine, LlmGateway llm, com.gsn.wisen.integration.LinkSettings link) { this.scenarios = scenarios; this.engine = engine; this.llm = llm; this.link = link; }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 목록 (상담 화면 선택용)", description = "권한: 로그인")
     @GetMapping("/scenarios")
@@ -35,7 +35,8 @@ public class MetaController {
             kms.put("conflict", docs.stream().filter(d -> d.x() != null && !d.x().isBlank()).count());
             kms.put("noType", docs.stream().filter(d -> d.c() == null || d.c().isBlank()).count());
         }
-        return Map.of("index", st == null ? Map.of() : st, "llm", Map.of("enabled", llm.enabled(), "model", llm.model() == null ? "" : llm.model()),
+        var p = link.poc();
+        return Map.of("poc", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn()), "index", st == null ? Map.of() : st, "llm", Map.of("enabled", llm.enabled(), "model", llm.model() == null ? "" : llm.model()),
                 "stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)", "time", new Date(), "kms", kms,
                 "components", List.of(
                         List.of("콜 인프라 (Amazon Connect)", "plan", "시나리오 재생으로 통화 대체 · IF-01~05"),

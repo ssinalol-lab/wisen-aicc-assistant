@@ -207,6 +207,7 @@ def collect():
     ex('GET', '/api/v1/system/status')
     ex('GET', '/api/v1/system/interfaces')
     ex('GET', '/api/v1/system/engines')
+    ex('GET', '/api/v1/admin/engine-link', user='S0001')
     job = ex('POST', '/api/v1/admin/kms-index', body={'kms_nos': [10, 54], 'force': False})
     time.sleep(1)
     if isinstance(job, dict) and job.get('job_id'): ex('GET', '/api/v1/admin/kms-index/{jobId}', f"/api/v1/admin/kms-index/{job['job_id']}")

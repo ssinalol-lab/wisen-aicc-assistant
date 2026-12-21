@@ -14,6 +14,7 @@ import Knowledge from './pages/Knowledge'
 import Types from './pages/Types'
 import Scenarios from './pages/admin/Scenarios'
 import IndexSettings from './pages/IndexSettings'
+import EngineLink from './pages/admin/EngineLink'
 import Sys from './pages/Sys'
 import Guide from './pages/Guide'
 import Users from './pages/admin/Users'
@@ -36,7 +37,7 @@ const ADMIN: Menu[] = [
   { n: '평가기준', feat: 'rubric', tabs: [['/admin/rubric', 'AI QA 평가기준']] },
   { n: '코칭', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리']] },
   { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (KMS)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정'], ['/admin/scenarios', '시연 시나리오']] },
-  { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/audit', '감사 로그']] },
+  { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/engines', '엔진 연동 설정'], ['/admin/audit', '감사 로그']] },
 ]
 
 export default function App() {
@@ -87,6 +88,7 @@ export default function App() {
           <Route path="/admin/index" element={guard('km', <IndexSettings me={me} />)} />
           <Route path="/admin/guide" element={guard('sys', <Guide />)} />
           <Route path="/admin/sys" element={guard('sys', <Sys />)} />
+          <Route path="/admin/engines" element={guard('sys', <EngineLink />)} />
           <Route path="/admin/audit" element={guard('sys', <Audit />)} />
           {['kms', 'types', 'index', 'sys'].map((p) => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="*" element={<Navigate to="/dash" replace />} />
@@ -107,7 +109,7 @@ export default function App() {
         </nav>}
         <span className="sp" />
         {me?.role === 'agent' && !isAdmin && <CoachButton me={me} />}
-        <span className="sys" title={sys?.stt}>STT · {llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
+        <span className="sys" title={sys?.poc && Object.values(sys.poc).some(Boolean) ? 'POC 연동 서버 사용: ' + [sys.poc.stt && 'STT', sys.poc.classify && '분류', sys.poc.summarize && '요약'].filter(Boolean).join('·') : sys?.stt}>STT{sys?.poc?.stt ? ' POC' : ''} · {sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
         {authed && me && <AssistButton />}
         <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
         <button className="who whoB" onClick={() => setLogin(true)} aria-label="계정 전환"><span className="av">{authed ? me?.name?.[0] || '·' : '?'}</span>{authed && me ? <span><b>{me.name}</b> · {me.roleName}<small> · {me.team}</small></span> : <b>로그인</b>}</button>

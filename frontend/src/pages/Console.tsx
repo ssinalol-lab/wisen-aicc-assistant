@@ -131,7 +131,7 @@ export default function Console({ me }: { me: Me }) {
               </div>
             </div>
             <div className="card nxt">
-              <h2 className="ai">다음 할 일 · 처리 절차 {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+              <h2 className="ai">다음 할 일 · 처리 절차 {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `근거 KMS #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
               {a.nextAction ? <>
                 <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>
                 {steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
@@ -139,7 +139,7 @@ export default function Console({ me }: { me: Me }) {
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
-            <h2 className="ai">AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'sllm' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
+            <h2 className="ai">AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
             <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
           </div>}
           {main === 'qa' && <div className="card grow qac">
@@ -153,7 +153,7 @@ export default function Console({ me }: { me: Me }) {
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR" ref={rRef}>
           <div className="card">
-            <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
+            <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {(a.ta || kw.length > 0) && <dl className="taR">
               <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">분석 중</span>}</dd>

@@ -85,4 +85,7 @@ OPS = {
 ("GET","/api/v1/system/engines"):("엔진 상태","엔진 연결 상태 (STT·AI 엔진·sLLM, 차단기, 시간 제한)","로그인"),
 ("POST","/api/v1/admin/kms-index"):("엔진 상태","KMS 사전 처리 시작 (AI 엔진 /kms/index)","km"),
 ("GET","/api/v1/admin/kms-index/{jobId}"):("엔진 상태","KMS 사전 처리 진행 확인","km"),
+("GET","/api/v1/admin/engine-link"):("엔진 상태","엔진 연동 설정 조회 (POC 연동 서버 주소·API Key 등록 여부·기능별 사용 여부)","sys"),
+("PUT","/api/v1/admin/engine-link"):("엔진 상태","엔진 연동 설정 저장·즉시 적용 (apiKey 생략 = 유지, \"\" = 삭제)","sys"),
+("POST","/api/v1/admin/engine-link/test"):("엔진 상태","POC 연동 서버 연결 시험 (/health → /v1/types → /v1/classify → /v1/summarize → WS /v1/stt)","sys"),
 }

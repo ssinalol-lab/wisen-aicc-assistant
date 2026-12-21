@@ -1,0 +1,105 @@
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ms } from '../../lib/api'
+
+type Link = {
+  baseUrl: string; wsUrl: string; keySet: boolean; keyHint: string
+  stt: boolean; classify: boolean; summarize: boolean
+  sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number
+  active: { stt: boolean; classify: boolean; summarize: boolean }; updatedAt?: string; updatedBy?: string
+}
+type Step = { name: string; ok: boolean; ms: number; detail: string }
+
+const MAP: [string, string, string][] = [
+  ['실시간 STT (녹취 스트리밍)', 'WS /v1/stt', 'stt'],
+  ['상담유형 분류 (1·2순위 후보)', 'POST /v1/classify', 'classify'],
+  ['AI Summary (통화 종료)', 'POST /v1/summarize', 'summarize'],
+  ['TA 키워드', '내장 엔진 (v1 미제공)', ''],
+  ['지식 추천 · 추천 답변', '내장 엔진 (명세서 8장 제공 예정)', ''],
+  ['AI QA 채점 · KMS 검색', '내장 엔진 (명세서 8장 제공 예정)', ''],
+]
+
+/** 통합 어드민 > 시스템 > 엔진 연동 설정: POC 연동 서버(상담 분석 API v1) 주소·API Key·기능별 사용 여부, 연결 시험. */
+export default function EngineLink() {
+  const qc = useQueryClient()
+  const { data } = useQuery({ queryKey: ['engine-link'], queryFn: () => api<Link>('/admin/engine-link') })
+  const [v, setV] = useState<Link | null>(null), [key, setKey] = useState(''), [show, setShow] = useState(false)
+  const [msg, setMsg] = useState(''), [busy, setBusy] = useState(''), [res, setRes] = useState<{ ok: boolean; steps: Step[]; wsUrl: string } | null>(null)
+  const [tSum, setTSum] = useState(true), [tStt, setTStt] = useState(true)
+  useEffect(() => { if (data) setV(data) }, [data])
+  if (!v) return null
+  const dirty = !!data && (key.trim() !== '' || (['baseUrl', 'stt', 'classify', 'summarize', 'sampleRate', 'customerChannel', 'topK', 'classifyMs', 'summarizeMs'] as const).some((k) => (v as any)[k] !== (data as any)[k]))
+  const save = async (extra?: Partial<{ apiKey: string }>) => {
+    setBusy('save'); setMsg('')
+    try {
+      const body: any = { baseUrl: v.baseUrl, stt: v.stt, classify: v.classify, summarize: v.summarize, sampleRate: v.sampleRate, customerChannel: v.customerChannel, topK: v.topK, classifyMs: v.classifyMs, summarizeMs: v.summarizeMs }
+      if (key.trim()) body.apiKey = key.trim()
+      Object.assign(body, extra)
+      const r = await api<Link & { changed: string[] }>('/admin/engine-link', { method: 'PUT', json: body })
+      setKey(''); setMsg(r.changed.length ? '저장하고 바로 적용했습니다 · ' + r.changed.join(', ') : '바뀐 내용이 없습니다')
+      qc.invalidateQueries()
+    } catch (e: any) { setMsg(e.message) } finally { setBusy('') }
+  }
+  const test = async () => {
+    setBusy('test'); setRes(null); setMsg('')
+    try { setRes(await api('/admin/engine-link/test', { method: 'POST', json: { baseUrl: v.baseUrl, apiKey: key.trim() || undefined, summarize: tSum, stt: tStt } })) }
+    catch (e: any) { setMsg(e.message) } finally { setBusy('') }
+  }
+  const set = (p: Partial<Link>) => setV({ ...v, ...p })
+  const noKey = !v.keySet && !key.trim()
+  return (
+    <div className="page iset elink">
+      <section className="stack">
+        <div className="card"><h2 className="ai">POC 연동 서버 <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>상담 분석 API v1 (명세서 0.0.1) · STT · 상담유형 분류 · 상담 요약. 저장하면 재시작 없이 바로 적용됩니다.</p>
+          <label className="fld">서버 주소</label>
+          <input type="text" value={v.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://hyundai-ezwell-poc.wisenstt.com" style={{ width: '100%' }} />
+          <p className="note">WebSocket: {v.baseUrl.replace(/\/+$/, '').replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')}/v1/stt · 인증 헤더 X-API-Key</p>
+          <label className="fld">API Key (서버용 키)</label>
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            <input type={show ? 'text' : 'password'} autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)}
+              placeholder={v.keySet ? `등록됨 ${v.keyHint} · 바꿀 때만 입력` : '발급받은 서버용 키를 붙여 넣으세요'} style={{ flex: 1 }} />
+            <button onClick={() => setShow(!show)}>{show ? '가리기' : '보기'}</button>
+            {v.keySet && <button onClick={() => { if (confirm('저장된 API Key 를 지울까요? 연동 기능이 모두 내장 엔진으로 돌아갑니다.')) save({ apiKey: '' }) }}>키 삭제</button>}
+          </div>
+          <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>
+
+          <h2 className="c-vio" style={{ marginTop: 16 }}>사용할 기능</h2>
+          <label className="chk"><input type="checkbox" checked={v.stt} onChange={(e) => set({ stt: e.target.checked })} /> <b>실시간 STT</b> <span className="mute">WS /v1/stt · 상담 지원 녹취 파일 스트리밍 (스테레오, 채널 = 화자)</span></label>
+          <label className="chk"><input type="checkbox" checked={v.classify} onChange={(e) => set({ classify: e.target.checked })} /> <b>상담유형 분류</b> <span className="mute">POST /v1/classify · 고객 발화가 확정될 때마다 1·2순위 후보</span></label>
+          <label className="chk"><input type="checkbox" checked={v.summarize} onChange={(e) => set({ summarize: e.target.checked })} /> <b>AI Summary</b> <span className="mute">POST /v1/summarize · 통화 종료 시 고객·상담사·전체 요약</span></label>
+
+          <h2 className="c-none" style={{ marginTop: 16 }}>세부 설정</h2>
+          <div className="fld2"><label>STT 샘플레이트</label>
+            <select value={v.sampleRate} onChange={(e) => set({ sampleRate: +e.target.value })}>{[8000, 16000].map((r) => <option key={r} value={r}>{r.toLocaleString()} Hz{r === 8000 ? ' (콜센터 녹취 그대로)' : ' (서버 기본)'}</option>)}</select></div>
+          <div className="fld2"><label>고객 채널</label>
+            <select value={v.customerChannel} onChange={(e) => set({ customerChannel: e.target.value as 'left' | 'right' })}><option value="left">left (채널 0 · Amazon Connect 녹취)</option><option value="right">right (채널 1)</option></select></div>
+          <div className="fld2"><label>분류 후보 수 (top_k)</label><input type="range" min={2} max={10} value={v.topK} onChange={(e) => set({ topK: +e.target.value })} /><b>{v.topK}</b></div>
+          <div className="fld2"><label>분류 시간 제한</label><input type="range" min={1000} max={10000} step={500} value={v.classifyMs} onChange={(e) => set({ classifyMs: +e.target.value })} /><b>{(v.classifyMs / 1000).toFixed(1)}초</b></div>
+          <div className="fld2"><label>요약 시간 제한</label><input type="range" min={5000} max={60000} step={1000} value={v.summarizeMs} onChange={(e) => set({ summarizeMs: +e.target.value })} /><b>{Math.round(v.summarizeMs / 1000)}초</b></div>
+          <p className="note">호출이 실패하거나 시간을 넘기면 그 기능만 내장 엔진으로 대신 처리하고 상담 화면에 알립니다. 연속 3회 실패하면 30초 동안 호출을 멈춥니다.</p>
+          <div className="row">
+            <button className="pri" disabled={busy !== '' || !dirty} onClick={() => save()}>{busy === 'save' ? '저장 중…' : '저장 · 바로 적용'}</button>
+            <button disabled={busy !== '' || noKey} onClick={test}>{busy === 'test' ? '시험 중…' : '연결 시험'}</button>
+            <label className="chk sm"><input type="checkbox" checked={tSum} onChange={(e) => setTSum(e.target.checked)} /> 요약 포함</label>
+            <label className="chk sm"><input type="checkbox" checked={tStt} onChange={(e) => setTStt(e.target.checked)} /> STT 포함</label>
+          </div>
+          {data?.updatedAt && <p className="note">마지막 저장 {data.updatedAt.replace('T', ' ')} · {data.updatedBy}</p>}
+          {msg && <div className="flash">{msg}</div>}
+        </div>
+      </section>
+      <section className="stack">
+        <div className="card"><h2 className="c-ok">연결 시험 결과 {res && <span className="r">{res.ok ? <span className="badge g dot">모두 통과</span> : <span className="badge b dot">실패 있음</span>}</span>}</h2>
+          {res ? <table className="lt"><thead><tr><th>단계</th><th>결과</th><th>시간</th></tr></thead>
+            <tbody>{res.steps.map((s) => <tr key={s.name}><td><b>{s.name}</b><div className={s.ok ? 'mute' : 'b'} style={{ fontSize: 12, wordBreak: 'break-all' }}>{s.detail}</div></td><td className={s.ok ? 'g' : 'b'}>{s.ok ? '정상' : '실패'}</td><td className="n">{ms(s.ms)}</td></tr>)}</tbody></table>
+            : <p className="empty">{noKey ? 'API Key 를 넣으면 시험할 수 있습니다. 저장 전 값으로도 시험합니다.' : '[연결 시험]을 누르면 /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize → WS /v1/stt 순서로 확인합니다.'}</p>}
+        </div>
+        <div className="card"><h2 className="c-none">기능별 연결 대상</h2>
+          <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 대상</th><th>지금</th></tr></thead>
+            <tbody>{MAP.map(([f, api0, k]) => { const on = k && (data?.active as any)?.[k]; return <tr key={f}><td><b>{f}</b></td><td>{k ? 'POC ' + api0 : api0}</td><td className={on ? 'g' : 'mute'}>{k ? (on ? 'POC 서버' : '내장 엔진') : '내장 엔진'}</td></tr> })}</tbody></table>
+          <p className="note">요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
+        </div>
+      </section>
+    </div>
+  )
+}

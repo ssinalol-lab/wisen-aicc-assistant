@@ -344,3 +344,14 @@ header.top button{white-space:nowrap}
 /* 머리줄(어두운 배경) 버튼은 마우스를 올려도 밝은 배경이 되지 않게 */
 header.top .whoB:hover,header.top .coB:hover,header.top .area:hover{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)}
 header.top .nav button:not([aria-pressed=true]):hover{background:rgba(255,255,255,.1);color:#fff}
+
+/* 엔진 연동 설정 (통합 어드민 > 시스템) */
+.elink label.chk{display:flex;gap:8px;align-items:baseline;margin:7px 0;padding:0;list-style:none;cursor:pointer;flex-wrap:wrap}
+.elink label.chk .mute{font-size:12.5px}
+.elink label.chk.sm{margin:0 0 0 4px;font-size:13px;align-items:center}
+.elink .fld2 select{min-width:0;flex:1}
+.elink .row{align-items:center}
+.elink .row > button{flex:none;width:auto}
+.elink .row > input{min-width:0}
+.elink table.lt td.g,.elink table.lt td.b,.elink table.lt td.mute,.elink table.lt td.n,.elink table.lt th{white-space:nowrap}
+.elink .fld2 > b{white-space:nowrap;min-width:52px;text-align:right}
