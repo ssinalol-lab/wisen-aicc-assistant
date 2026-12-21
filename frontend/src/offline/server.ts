@@ -40,6 +40,9 @@ class Sim {
   constructor(rec: Rec) {
     this.rec = rec; this.id = rec.snap0.callId
     this.snap = clone(rec.snap0); this.snap.seq = 0; this.snap.ops = rec.variant ? rec.variant.split(',') : []
+    // 녹화는 상담사 김하늘(A1021) 계정으로 했으므로, 통화의 상담사는 지금 로그인한 계정으로 바꾼다
+    const me: any = ([] as any[]).concat(get('/accounts')?.[1] || []).find((x: any) => x.id === user())
+    if (me) { this.snap.agentId = me.id; this.snap.agentName = me.name }
   }
   /** POC 실연동(LiveCall)이 이벤트를 넣는 입구. */
   liveCall() {
@@ -58,6 +61,7 @@ class Sim {
       case 'analysis': s.analysis = e.data; logShown(this.id, e.data); break
       case 'summary_draft': s.summary = e.data; break
       case 'qa_result': s.qa = e.data; break
+      case 'qa_off': s.qaOff = e.data?.reason || '채점 엔진 없음'; break
       case 'call_ended': s.ended = true; s.playing = false; s.status = '통화 종료'; break
       case 'recording': s.recording = e.data; break
     }

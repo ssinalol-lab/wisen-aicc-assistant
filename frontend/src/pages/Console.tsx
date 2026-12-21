@@ -50,7 +50,7 @@ export default function Console({ me }: { me: Me }) {
   const qaPending = !!snap?.qa && snap.qa.engine !== "llm" && !!snap.qa.llm
   useEffect(() => { if (!qaPending) return; const t = setTimeout(() => setQaWaitOver(true), 40000); return () => clearTimeout(t) }, [qaPending, cid]) // AutoQA 가 응답하지 않으면 규칙 채점 결과로 연다
   // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
-  useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (qaPending && !qaWaitOver) || !snap.qa))
+  useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (qaPending && !qaWaitOver) || (!snap.qa && !snap.qaOff)))
 
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []
@@ -124,7 +124,7 @@ export default function Console({ me }: { me: Me }) {
           <div className="mtabs" role="tablist" aria-label="상담 지원 단계">
             <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist<span className="tl"> · 추천 지식</span>{recs.length > 0 && <b>{recs.length}</b>}</button>
             <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
-            <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>
+            <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : snap.qaOff && !snap.qa ? snap.qaOff : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : snap.qaOff && !snap.qa ? <small className="w">채점 안 함</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>
           </div>
           {main === 'assist' && <>
             <div className="card grow recc">

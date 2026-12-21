@@ -220,7 +220,8 @@ export class LiveCall {
     s.ended = true
     this.h.push('status', { status: '통화 종료', playing: false, position: L.length, customer: s.customer, source: s.source })
     this.h.push('summary_draft', summary)
-    this.h.push('notice', { level: 'info', message: '단독 HTML 데모에는 AI QA 채점 엔진이 없어 AI QA 탭은 비어 있습니다' })
+    this.h.push('qa_off', { reason: '단독 HTML 녹취 통화는 AI QA 채점 엔진(AutoQA)을 연결하지 않아 채점하지 않습니다' })
+    this.h.push('notice', { level: 'info', message: '단독 HTML 녹취 통화는 AI QA 채점 엔진이 연결되지 않아 AI QA 를 채점하지 않습니다 (서버 버전·시연 대본은 채점)' })
     this.h.push('call_ended', { durationSec: summary.durationSec })
   }
 }

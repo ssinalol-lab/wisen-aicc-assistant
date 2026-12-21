@@ -50,6 +50,7 @@ export const useCall = create<CallState>((set, get) => ({
         next.qa = q; next.timings = [...s.timings, { k: q.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: q.ms || 0, g: q.engine === 'llm' ? 30000 : 3000 }]
         lg(`AI QA ${q.engine === 'llm' ? 'LLM ' : ''}채점 ${q.total}점 · ${q.status === 'auto' ? '자동 확정' : '2차 검수 대상'}`); break
       }
+      case 'qa_off': next.qaOff = (e.data as any)?.reason || '채점 엔진 없음'; lg('AI QA 채점 안 함 (채점 엔진 미연결)'); break
       case 'recording': {
         const d = e.data as any
         if (d.state === 'done') lg(d.stopped ? `녹취 송출 정지: ${Math.round(d.position)}/${Math.round(d.seconds)}초 · 확정 ${d.finals}건` : `녹취 전사 완료: 확정 ${d.finals}건 · ${(d.elapsedMs / 1000).toFixed(1)}초`)

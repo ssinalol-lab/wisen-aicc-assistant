@@ -35,6 +35,8 @@ export interface Snapshot {
   callId: string; agentName: string; scenarioId: string; title: string; status: string; playing: boolean; ended: boolean
   customer: string; source: string; speed: number; seq: number; scriptLength: number; position: number; startedAt: number
   segments: Segment[]; analysis: Analysis | null; summary: Summary | null; qa: QaResult | null; timings: Timing[]
+  /** 채점 엔진이 없어 AI QA 를 하지 않는 통화 (단독 HTML 녹취 STT 등): 이유 */
+  qaOff?: string
 }
 export interface CallEvent { type: string; callId: string; seq: number; at: string; data: any }
 
