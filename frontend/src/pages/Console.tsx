@@ -74,11 +74,14 @@ export default function Console({ me }: { me: Me }) {
   return (
     <main id="wcon" ref={conRef}>
       <section className="wbar" aria-label="실시간 통화">
-        <div className="live"><span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span><span className="clock">{fmt(shown)}</span></div>
+        <div className="live" title={"STT 입력원: " + snap.source}><span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span><span className="clock">{fmt(shown)}</span></div>
         <div className={'wave' + (snap.playing ? ' on' : '')} aria-hidden="true">{WAVE.map((h, i) => <i key={i} style={{ height: h, animationDelay: `${(i % 9) * 90}ms` }} className={i < (snap.scriptLength ? Math.round(WAVE.length * snap.position / snap.scriptLength) : 0) ? 'p' : ''} />)}</div>
+        {/* 녹취 파일 열기·URL·송출 (예전 별도 줄을 통화 바에 합쳐 Agent Assist 화면 높이를 넓힘) */}
+        <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
         <span className="vr" />
         <dl className="info">
           <div><dt>Call ID</dt><dd>{id}</dd></div>
+          <div title={'STT 입력원: ' + snap.source}><dt>STT</dt><dd className="stsrc">{snap.source}</dd></div>
           <div><dt>인입</dt><dd>1588-**** · {cls?.large || '일반상담'}</dd></div>
           <div><dt>고객</dt><dd>{snap.customer}</dd></div>
           <div><dt>마스킹</dt><dd>{a.maskTotal || 0}건</dd></div>
@@ -101,11 +104,6 @@ export default function Console({ me }: { me: Me }) {
         <div className="seg" role="group" aria-label="재생 속도">{[[1, '1x'], [2, '2x'], [4, '4x'], [0, '즉시']].map(([v, n]) => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(+v)}>{n}</button>)}</div>
       </section>
 
-      <section className="wtick" aria-label="녹취 · STT 입력">
-        <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
-        <span className="sp" />
-        <span className="mute src" title={'STT 입력원: ' + snap.source}>STT: {snap.source}</span>
-      </section>
 
       <div className="wcols">
         {/* 1단: STT 대화록 (인식률 확인용으로 항상 보임) */}

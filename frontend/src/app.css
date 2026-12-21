@@ -73,20 +73,20 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .dash .phead .seg button{white-space:nowrap}
 .drow+.drow{margin-top:16px}
 .wtick{position:relative;gap:10px}
-.wtick .rec{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;font-size:12.5px}
-.wtick .rec .ib{display:inline-flex;align-items:center;gap:5px;height:30px;min-width:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink,#1d2939);font-size:12.5px;cursor:pointer}
-.wtick .rec .ib:hover:not(:disabled){background:var(--soft)}
-.wtick .rec .ib.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.wtick .rec .ib.bad{color:#d92d20;border-color:#f4b4ae}
-.wtick .rec .ib[aria-pressed=false]{color:var(--faint)}
-.wtick .rec .nm{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.wtick .rec .mw{width:150px;height:26px;cursor:pointer;flex:0 0 auto}
-.wtick .rec .tm{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
-.wtick .rec .sp{height:30px;font-size:12px;padding:0 4px;width:auto}
-.wtick .rec .urlw{position:relative}
-.wtick .rec .pop{position:absolute;top:36px;right:0;z-index:20;display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
-.wtick .rec .pop input{width:300px;font-size:12.5px}
-.wtick .rec .drop{position:absolute;inset:3px;z-index:30;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--acc);background:rgba(255,255,255,.94);border:2px dashed var(--acc);border-radius:10px}
+:is(.wtick,.wbar) .rec{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;font-size:12.5px}
+:is(.wtick,.wbar) .rec .ib{display:inline-flex;align-items:center;gap:5px;height:30px;min-width:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink,#1d2939);font-size:12.5px;cursor:pointer}
+:is(.wtick,.wbar) .rec .ib:hover:not(:disabled){background:var(--soft)}
+:is(.wtick,.wbar) .rec .ib.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:is(.wtick,.wbar) .rec .ib.bad{color:#d92d20;border-color:#f4b4ae}
+:is(.wtick,.wbar) .rec .ib[aria-pressed=false]{color:var(--faint)}
+:is(.wtick,.wbar) .rec .nm{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+:is(.wtick,.wbar) .rec .mw{width:150px;height:26px;cursor:pointer;flex:0 0 auto}
+:is(.wtick,.wbar) .rec .tm{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px}
+:is(.wtick,.wbar) .rec .sp{height:30px;font-size:12px;padding:0 4px;width:auto}
+:is(.wtick,.wbar) .rec .urlw{position:relative}
+:is(.wtick,.wbar) .rec .pop{position:absolute;top:36px;right:0;z-index:20;display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+:is(.wtick,.wbar) .rec .pop input{width:300px;font-size:12.5px}
+:is(.wtick,.wbar) .rec .drop{position:absolute;inset:3px;z-index:30;display:flex;align-items:center;justify-content:center;font-weight:600;color:var(--acc);background:rgba(255,255,255,.94);border:2px dashed var(--acc);border-radius:10px}
 .wtick .src{max-width:150px;overflow:hidden;text-overflow:ellipsis}
 
 /* 상담지원 3단: 1) STT 대화록 2) Agent Assist 탭(종료 후 AI Summary·AI QA) 3) TA 분석 */
@@ -208,7 +208,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 #wcon .wbar{height:60px}
 #wcon .wcols{padding:12px 16px;grid-template-rows:minmax(0,1fr)}
 #wcon .wtick{padding:3px 24px;min-height:0}
-#wcon .wtick .rec .ib,#wcon .wtick button{min-height:0;height:28px}
+#wcon :is(.wtick,.wbar) .rec .ib,#wcon .wtick button{min-height:0;height:28px}
 #wC .mtabs button{padding-top:6px;padding-bottom:6px;min-height:0}
 #wC>.card.recc{padding:10px 10px 10px 12px}
 #wC>.card.recc>.scroll{padding-right:4px}
@@ -435,3 +435,23 @@ label.chk2{display:flex!important;flex-direction:row!important;align-items:cente
 .rstat .kp b{font-size:24px}
 /* AI 기능이 도는 동안: 마우스 포인터를 작업 중(화살표 + 돌아가는 표시)으로. 화면은 계속 누를 수 있다 (lib/busy.ts) */
 html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { cursor: progress !important }
+/* 녹취 바를 통화 바(.wbar)에 합침: 녹취를 열면 장식 파형 대신 녹취 미니 파형을 보여 주고, 좁은 화면에서는 통화 정보를 줄인다 */
+#wcon .wbar{position:relative}
+.wbar .rec{flex:0 1 auto}
+.wbar .rec .sp{flex:0 0 auto}
+.wbar .rec .ib{height:30px}
+.wbar:has(.rec .mw) .wave{display:none}
+.wbar .info .stsrc{max-width:110px;overflow:hidden;text-overflow:ellipsis;display:block}
+@media(max-width:1800px){.wbar:has(.rec .mw) .info>div:nth-child(n+2){display:none}}
+@media(max-width:1500px){.wbar:has(.rec .mw) .info{display:none}.wbar:has(.rec .mw) .wave{display:none}.wbar .rec .nm{max-width:90px}.wbar .rec .mw{width:110px}}
+/* 상담 지원 가운데 열: 탭 높이 줄이기 (Agent Assist·AI Summary·AI QA 탭, 업무지식·FAQ·스크립트 탭) */
+#wC .mtabs button{min-height:0;height:34px;padding-top:2px;padding-bottom:2px}
+#wC .seg2,.emb .seg2{padding:2px;border-radius:8px}
+#wC .seg2 button,.emb .seg2 button{min-height:0;height:26px;padding:0 8px;font-size:12.5px;border-radius:6px}
+#wC .atabs{gap:6px}
+.wbar .info{gap:18px}
+.wbar .rec{flex:0 0 auto}.wbar .rec>*{flex-shrink:0}
+.wbar:has(.rec .mw) .scn{flex:0 1 auto;min-width:0}.wbar:has(.rec .mw) .scn select{min-width:0}
+.wbar:has(.rec .mw) .scn>span{display:none}
+.wbar .live{flex:0 0 auto}.wbar .info dd{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1800px){.wbar .info>div:nth-child(2){display:none}}
