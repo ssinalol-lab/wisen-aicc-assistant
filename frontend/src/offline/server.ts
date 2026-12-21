@@ -46,7 +46,7 @@ class Sim {
   }
   /** POC 실연동(LiveCall)이 이벤트를 넣는 입구. */
   liveCall() {
-    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [], assist: (c, L, neg) => ({ scripts: AS.scripts(actx(), c, L, meName(), neg), nba: AS.nba(actx(), c, L, neg) }), rubric: () => (get('/rubrics/mine?agentId=' + user())?.[1] || get('/rubrics/mine?agentId=A1021')?.[1])?.rubric || null })
+    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [], assist: (c, L, neg) => ({ scripts: AS.scripts(actx(), c, L, meName(), neg), nba: AS.nba(actx(), c, L, neg) }), terms: termList, rubric: () => (get('/rubrics/mine?agentId=' + user())?.[1] || get('/rubrics/mine?agentId=A1021')?.[1])?.rubric || null })
     return this.live
   }
   private send(type: string, data: any) {
@@ -147,6 +147,19 @@ function recEvent(callId: string, b: any) {
   if (b.action === 'unadopt') e.adopted = false
   if (b.action === 'vote') e.vote = Math.sign(Number(b.value || 0))
   return e
+}
+// 업무용어 사전 (백엔드 SearchEngine.buildTerms 와 같은 규칙) — STT 대화록 밑줄·키워드에 쓴다
+const STOPW = new Set('문의 방법 관련 가이드 처리 기준 확인 안내 가능 여부 어떻게 있나요 하나요 되나요 언제 무엇 경우 고객 기타 상담 내역 서비스 변경 수단 이용 지연 신청 현황 알림 상담사 시스템 불만 사이트 이미지 제휴 수량 정보 컨텐츠'.split(' '))
+const EXTRA = '오류 소멸 연동 유효기간 패널티 경찰청 기본배송지 재입고 장바구니 상품평 적립 지급 배송완료 비밀번호 로그인 본인인증 잠김 오류횟수 초기화 출고지연 적립금 제도마감 포인트 환불 취소 반품 교환 배송비 미수령 분실 택배 할인쿠폰 쿠폰 수련원 이용정지 이지웰페이 결제비밀번호 휴대폰결제 환불대기 계좌 H.Point 복합결제 브랜드몰 복지몰 복지SHOP 앱 사번 불량 주문제작 계정'.split(' ')
+let termCache: string[] | null = null
+function termList() {
+  if (termCache) return termCache
+  const s = new Set<string>()
+  for (const t of get('/consult-types')?.[1] || []) for (const x of [t.large, t.middle, t.small]) for (const w of String(x || '').split(/[/ ()]/)) if (w.length >= 2 && !STOPW.has(w) && !w.endsWith('문의')) s.add(w)
+  for (const d of get('/kms')?.[1] || []) for (const m of String(d.title || '').matchAll(/\[([^\]]+)\]/g)) for (const w of m[1].split(/[/ ,]/)) if (w.length >= 2 && !STOPW.has(w)) s.add(w)
+  EXTRA.forEach((w) => s.add(w))
+  for (const w of String(get('/search/settings')?.[1]?.terms || '').split(/[\n,]/)) { const x = w.trim(); if (x.length > 1) s.add(x) }
+  return (termCache = [...s])
 }
 // SSO 티켓 (단독 HTML: 서명 없이 1회용·60초만 흉내)
 const usedTickets = new Set<string>()
@@ -252,7 +265,7 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     const cur = get('/coachings/acks')?.[1] || {}; cur[user() + '_' + body?.day] = new Date().toISOString().slice(0, 16).replace('T', ' ')
     local.set('* /coachings/acks', cur); return ok(cur)
   }
-  if (p === '/search/settings' && method === 'PUT') { const cur = { ...(get('/search/settings')?.[1] || {}), ...body }; local.set('* /search/settings', cur); return ok(cur) }
+  if (p === '/search/settings' && method === 'PUT') { termCache = null; const cur = { ...(get('/search/settings')?.[1] || {}), ...body }; local.set('* /search/settings', cur); return ok(cur) }
   if ((m = p.match(/^\/qa\/results\/([^/]+)\/(review|appeal|review:undo)$/))) {
     const r = get('/qa/results/' + m[1])?.[1]; if (!r) return err(404, '결과가 없습니다')
     if (m[2] === 'review') { r.status = 'confirmed'; r.rv = { ...(r.rv || {}), adj: body?.adjust || {}, cm: body?.memo || '', ok: { at: new Date().toISOString().slice(0, 16).replace('T', ' '), by: user(), byName: '' } } }
