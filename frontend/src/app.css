@@ -455,3 +455,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wbar:has(.rec .mw) .scn>span{display:none}
 .wbar .live{flex:0 0 auto}.wbar .info dd{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1800px){.wbar .info>div:nth-child(2){display:none}}
+/* 통화 바 버튼: 좁아져도 글씨가 한쪽으로 몰리지 않게 (줄어들지 않고 가운데 정렬) */
+#wcon .wbar .ctl{flex:0 0 auto}
+#wcon .wbar .ctl button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;min-width:64px}
+#wcon .wbar>.seg{flex:0 0 auto}#wcon .wbar>.seg button{padding:0 9px}

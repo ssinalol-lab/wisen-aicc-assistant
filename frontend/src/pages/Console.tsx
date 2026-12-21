@@ -97,7 +97,6 @@ export default function Console({ me }: { me: Me }) {
           </select></label>
         <div className="ctl">
           <button className="pri" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
-          <button onClick={() => run(() => api(`/calls/${id}:step`, { method: 'POST' }))} disabled={snap.playing}>한 줄</button>
           <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
           <button onClick={() => run(() => load(scn))}>초기화</button>
         </div>
