@@ -74,6 +74,8 @@ node tools/offline/record-calls.mjs > /tmp/calls.json
 python3 tools/offline/build.py /tmp/gets.json /tmp/calls.json wisen-demo.html
 ```
 
+단독 HTML 에서도 POC 실서버(상담 분석 API v1)를 붙일 수 있습니다. 통합 어드민 > 시스템 > 엔진 연동 설정에 **웹 전용 키**를 넣고 STT·분류·요약을 켜면, 브라우저가 POC 서버를 직접 부릅니다(설정은 그 브라우저에만 저장). 상담 지원에서 스테레오 녹취 파일을 열어 재생하면 WS /v1/stt 로 실시간 송출되고, 고객 발화마다 /v1/classify, 통화 종료 시 /v1/summarize 를 부릅니다. 지식 추천은 녹화한 KMS 목록으로 계산하고, AI QA 채점은 단독 HTML 에서 빠집니다.
+
 ## 데모 흐름
 
 1. 오른쪽 위에서 계정을 고릅니다 (상담사 김하늘, 매니저, QA 담당 등).

@@ -62,7 +62,9 @@ export default function EngineLink() {
             <button onClick={() => setShow(!show)}>{show ? '가리기' : '보기'}</button>
             {v.keySet && <button onClick={() => { if (confirm('저장된 API Key 를 지울까요? 연동 기능이 모두 내장 엔진으로 돌아갑니다.')) save({ apiKey: '' }) }}>키 삭제</button>}
           </div>
-          <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>
+          {(data as any)?.browser
+            ? <p className="note">단독 HTML 데모: 설정은 <b>이 브라우저에만</b> 저장되고, 브라우저가 POC 서버를 직접 부릅니다. 그래서 서버용 키가 아니라 <b>웹 전용 키</b>를 넣으세요.</p>
+            : <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>}
 
           <h2 className="c-vio" style={{ marginTop: 16 }}>사용할 기능</h2>
           <label className="chk"><input type="checkbox" checked={v.stt} onChange={(e) => set({ stt: e.target.checked })} /> <b>실시간 STT</b> <span className="mute">WS /v1/stt · 상담 지원 녹취 파일 스트리밍 (스테레오, 채널 = 화자)</span></label>

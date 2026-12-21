@@ -4,6 +4,7 @@
  * - 통화: 시나리오 × 응대 품질마다 녹화한 STOMP 이벤트를 재생 속도에 맞춰 다시 흘려보낸다.
  * - 변경(저장·확정 등): 이 브라우저 메모리에만 반영한다. 새로고침하면 처음 상태로 돌아간다.
  */
+import * as live from './live'
 type Ev = { type: string; callId: string; seq: number; data: any }
 type Rec = { scenarioId: string; variant: string; speed: number; snap0: any; events: [number, Ev][]; ccap: any }
 type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<string, string> }; calls: Rec[] }
@@ -34,10 +35,15 @@ function get(path: string): [number, any] | null {
 
 // ---------------- 통화 재생 ----------------
 class Sim {
-  id: string; rec: Rec; snap: any; i = 0; seq = 0; timer = 0; factor = 1; playing = false; chosen: any = null
+  id: string; rec: Rec; snap: any; i = 0; seq = 0; timer = 0; factor = 1; playing = false; chosen: any = null; live: live.LiveCall | null = null
   constructor(rec: Rec) {
     this.rec = rec; this.id = rec.snap0.callId
     this.snap = clone(rec.snap0); this.snap.seq = 0; this.snap.ops = rec.variant ? rec.variant.split(',') : []
+  }
+  /** POC 실연동(LiveCall)이 이벤트를 넣는 입구. */
+  liveCall() {
+    if (!this.live) this.live = new live.LiveCall({ id: this.id, snap: this.snap, push: (t, d) => this.send(t, d), kms: (q, k) => kmsSearch(q, k).items, types: () => get('/consult-types')?.[1] || [] })
+    return this.live
   }
   private send(type: string, data: any) {
     const e: Ev = { type, callId: this.id, seq: ++this.seq, data: clone(data) }
@@ -52,6 +58,7 @@ class Sim {
       case 'summary_draft': s.summary = e.data; break
       case 'qa_result': s.qa = e.data; break
       case 'call_ended': s.ended = true; s.playing = false; s.status = '통화 종료'; break
+      case 'recording': s.recording = e.data; break
     }
   }
   private fire(e: Ev) {
@@ -141,14 +148,26 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     if (rest === ':play') { s.play(body?.speed ?? 2); return ok({ ok: true }) }
     if (rest === ':pause') { s.pause(); return ok({ ok: true }) }
     if (rest === ':step') { s.step(); return ok({ ok: true }) }
-    if (rest === ':end') { s.end(); return ok({ ok: true }) }
+    if (rest === ':end') { if (s.live) await s.live.endCall(); else s.end(); return ok({ ok: true }) }
+    if (rest === '/utterance' && method === 'POST') { s.liveCall().utterance(body?.r === 'a' ? 'a' : 'c', String(body?.t || '')); return ok({ ok: true }) }
+    if (rest === '/recording:stop') { s.live?.stop(); return ok({ ok: true }) }
     if (rest === '/classification') { try { return ok(s.choose(body?.code ?? null)) } catch (e: any) { return err(400, e.message) } }
     if (rest === '/ccap-preview') { const c = clone(s.rec.ccap); if (s.snap.summary) { c.summary = { inquiry: s.snap.summary.inquiry, action: s.snap.summary.action, result: s.snap.summary.result }; if (s.snap.summary.consultType) c.consultType = s.snap.summary.consultType } return ok(c) }
     if (rest === '/summary') { const sm = { ...s.snap.summary, ...body, confirmed: true, edited: true }; s.snap.summary = sm; bus.emit({ type: 'summary_draft', callId: s.id, seq: ++s.seq, data: sm }); s.snap.seq = s.seq; return s.rec.ccap ? handle('GET', new URL(url.origin + '/api/v1/calls/' + s.id + '/ccap-preview'), null) : ok({ ok: true }) }
     if (rest === '/feedback') return ok({ [body?.kmsNo]: 1 })
-    if (rest.startsWith('/recording')) return err(400, '단독 HTML 데모에서는 녹취 파일 STT 송출을 쓸 수 없습니다 (서버 필요)')
+    if (rest === '/recording' && method === 'POST') {
+      if (!live.on.stt()) return err(400, '녹취 STT 는 통합 어드민 > 시스템 > 엔진 연동 설정에서 POC 서버 주소·웹 전용 API Key 를 넣고 실시간 STT 를 켜면 쓸 수 있습니다')
+      const f = body instanceof FormData ? body.get('file') : null
+      if (!(f instanceof Blob)) return err(400, '단독 HTML 데모에서는 녹취 파일만 쓸 수 있습니다 (URL 은 서버 필요)')
+      try { return ok(await s.liveCall().start(f, Number((body as FormData).get('speed') || 1))) } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) }
+    }
     return ok({ ok: true })
   }
+  // 엔진 연동 설정: 이 브라우저에만 저장, 브라우저가 POC 서버를 직접 부른다
+  if (p === '/admin/engine-link' && method === 'GET') return ok(live.view())
+  if (p === '/admin/engine-link' && method === 'PUT') return ok(live.save(body, user()))
+  if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
+  if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), poc: { stt: live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
   if (method === 'GET') {
     if ((m = p.match(/^\/kms\/(\d+)$/))) { const d = (get('/kms')?.[1] || []).find((x: any) => String(x.n) === m![1]); return d ? ok(d) : err(404, 'KMS 문서가 없습니다') }
     if (p === '/kms' && q.get('code')) return ok((get('/kms')?.[1] || []).filter((x: any) => x.code === q.get('code')))
@@ -214,6 +233,7 @@ export async function bootOffline() {
     const method = (init?.method || 'GET').toUpperCase()
     let body: any = null
     if (typeof init?.body === 'string') { try { body = JSON.parse(init.body) } catch { body = init.body } }
+    else if (init?.body instanceof FormData) body = init.body
     if (mirror && /\/api\/v1\/calls\/[^/]/.test(url.pathname)) {
       const id = ++rid
       return new Promise<Response>((ok) => { pending.set(id, ok); host!.postMessage({ type: 'wisen:rpc', id, method, url: url.pathname + url.search, body }, '*') })
