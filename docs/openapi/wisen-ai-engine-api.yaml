@@ -347,9 +347,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 1
+                elapsed_ms: 0
                 timing:
-                  retrieval_ms: 1
+                  retrieval_ms: 0
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED

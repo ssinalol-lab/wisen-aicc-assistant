@@ -359,7 +359,18 @@ def openapi():
 
 
 # ---------------------------------------------------------------- Markdown
-CHANGES = '''**2026-12-19 판 변경점 (2026-12-16 판 대비)**
+CHANGES = '''**2026-12-22 판 변경점 (2026-12-19 판 대비)**
+
+| 구분 | 변경 |
+|---|---|
+| 엔진 연동 설정 (POC 연동 서버) | `GET·PUT /api/v1/admin/engine-link`, `POST /api/v1/admin/engine-link/test` 추가. POC 서버(상담 분석 API v1: WS /v1/stt, /v1/classify, /v1/summarize) 주소·API Key·기능별 사용 여부를 화면에서 저장하면 재시작 없이 적용. 키는 끝 4자리만 보여 줌 |
+| AI QA 채점 서버 (AutoQA) | 같은 설정에 `qaBaseUrl`·`qa`·`qaMs` (DB `qa.base_url`·`qa.enabled`·`qa.timeout_ms`, 환경 변수보다 우선, 차단기 `autoqa`). `POST /api/v1/admin/engine-link/qa-test` 로 /health 와 예시 /qa/score 확인 |
+| Agent Assist 추천 (고객사 12/18 답변, SFR-029) | `/assist/scripts`·`/assist/nba-rules` 등록·수정·삭제, `/assist/preview`, 추천 이력 `/calls/{id}/recommend-events`·`/calls/{id}/recommend-logs`·`/assist/recommend-logs`, 통계 `/assist/recommend-stats`. analysis 이벤트에 `faq`·`scripts`·`nba`, 추천마다 근거 문서·단락 |
+| KMS 종류 | kms 응답에 `kind`(faq 질문·답변 쌍 · doc 업무지식), `GET /api/v1/kms?kind=` |
+| AI Assist 창 SSO | `POST /api/v1/auth/sso-ticket` (60초·1회용) → `POST /api/v1/auth/sso`. iFrame 대신 별도 창 |
+| `:step` | 상담 지원 화면의 [한 줄] 버튼을 없앰. API 는 시험·자동화용으로 남김 |
+
+**2026-12-19 판 변경점 (2026-12-16 판 대비)**
 
 | 구분 | 변경 |
 |---|---|

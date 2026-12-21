@@ -37,11 +37,11 @@ public class EngineLinkController {
         this.link = link; this.acc = acc; this.audit = audit; this.json = json; this.local = local; this.engine = engine;
     }
 
-    @Operation(summary = "엔진 연동 설정 조회", description = "POC 연동 서버 주소, API Key 등록 여부(끝 4자리), STT·분류·요약 사용 여부.")
+    @Operation(summary = "엔진 연동 설정 조회", description = "POC 연동 서버 주소, API Key 등록 여부(끝 4자리), STT·분류·요약 사용 여부, AI QA 채점 서버(AutoQA) 주소·사용·시간 제한. 권한: sys")
     @GetMapping("/api/v1/admin/engine-link")
     public Map<String, Object> get() { acc.require("sys"); return link.view(); }
 
-    @Operation(summary = "엔진 연동 설정 저장", description = "저장하면 바로 적용된다 (재시작 불필요). apiKey 를 빼면 기존 키 유지, 빈 문자열이면 삭제.")
+    @Operation(summary = "엔진 연동 설정 저장", description = "저장하면 바로 적용된다 (재시작 불필요). apiKey 를 빼면 기존 키 유지, 빈 문자열이면 삭제. qaBaseUrl·qa·qaMs 로 AutoQA 설정. 권한: sys")
     @PutMapping("/api/v1/admin/engine-link")
     public Map<String, Object> save(@RequestBody LinkSettings.Input in) {
         var me = acc.require("sys");
@@ -53,7 +53,7 @@ public class EngineLinkController {
 
     public record TestInput(String baseUrl, String apiKey, Boolean summarize, Boolean stt) {}
 
-    @Operation(summary = "POC 연동 서버 연결 시험", description = "저장 전 값으로도 시험할 수 있다 (apiKey 를 비우면 저장된 키). /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize(선택) → WS /v1/stt start·ready·end·done(선택).")
+    @Operation(summary = "POC 연동 서버 연결 시험", description = "저장 전 값으로도 시험할 수 있다 (apiKey 를 비우면 저장된 키). /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize(선택) → WS /v1/stt start·ready·end·done(선택). 권한: sys")
     @PostMapping("/api/v1/admin/engine-link/test")
     public Map<String, Object> test(@RequestBody(required = false) TestInput in) {
         acc.require("sys");
@@ -92,7 +92,7 @@ public class EngineLinkController {
 
     public record QaTestInput(String baseUrl) {}
 
-    @Operation(summary = "AI QA 채점 서버(AutoQA) 연결 시험", description = "GET /health → POST /qa/score(짧은 예시 통화, 첫인사 항목 1개). baseUrl 을 비우면 저장된 주소. 사내망 http://호스트:36063 형식.")
+    @Operation(summary = "AI QA 채점 서버(AutoQA) 연결 시험", description = "GET /health → POST /qa/score(짧은 예시 통화, 첫인사 항목 1개). baseUrl 을 비우면 저장된 주소. 사내망 http://호스트:36063 형식. 권한: sys")
     @PostMapping("/api/v1/admin/engine-link/qa-test")
     public Map<String, Object> qaTest(@RequestBody(required = false) QaTestInput in) {
         acc.require("sys");
