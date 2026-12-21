@@ -1,6 +1,7 @@
+import { opaqueHref } from './offline/shim'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, HashRouter } from 'react-router-dom'
+import { BrowserRouter, HashRouter, MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import './demo.css'
@@ -17,7 +18,8 @@ const Root = path.startsWith('/embed/demo') ? EmbedDemo : path.startsWith('/embe
 
 const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } })
 
-const Router = OFFLINE ? HashRouter : BrowserRouter
+// 미리보기 창(about:srcdoc)처럼 주소를 URL 로 만들 수 없으면 주소창 대신 메모리 라우터로 움직인다
+const Router = OFFLINE ? (opaqueHref ? ({ children }: { children: React.ReactNode }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter> : HashRouter) : BrowserRouter
 const render = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
