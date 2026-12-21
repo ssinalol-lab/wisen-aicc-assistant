@@ -5,6 +5,7 @@
  * - 녹취 파일: 브라우저에서 디코딩해 8kHz(또는 16kHz) PCM16 스테레오 인터리브 100ms 로 WS /v1/stt 에 실시간 송출 → final 마다 발화 추가.
  * - 고객 발화 확정마다 /v1/classify, 통화 종료 시 /v1/summarize. 지식 추천은 녹화한 KMS 목록으로 브라우저에서 계산한다.
  */
+import { aiBusy } from '../lib/busy'
 export type Poc = { baseUrl: string; apiKey: string; stt: boolean; classify: boolean; summarize: boolean; sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number; updatedAt?: string; updatedBy?: string }
 const KEY = 'wisen-poc'
 const DEF: Poc = { baseUrl: 'https://hyundai-ezwell-poc.wisenstt.com', apiKey: '', stt: false, classify: false, summarize: false, sampleRate: 8000, customerChannel: 'left', topK: 5, classifyMs: 3000, summarizeMs: 20000 }
@@ -29,7 +30,8 @@ export function save(b: any, who: string) {
   return { ...view(), changed }
 }
 
-async function call(p: Poc, path: string, body?: any, ms = 10000) {
+function call(p: Poc, path: string, body?: any, ms = 10000) { return aiBusy(call0(p, path, body, ms)) }
+async function call0(p: Poc, path: string, body?: any, ms = 10000) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms)
   try {
     const r = await fetch(base(p) + path, { method: body ? 'POST' : 'GET', headers: { ...(p.apiKey ? { 'X-API-Key': p.apiKey } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: ac.signal })

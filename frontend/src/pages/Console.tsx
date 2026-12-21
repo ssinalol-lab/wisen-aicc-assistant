@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api, ms, currentUserId } from '../lib/api'
 import { useCall } from '../lib/session'
+import { useAiBusy } from '../lib/busy'
 import { useCallStream } from '../lib/stomp'
 import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
@@ -48,6 +49,8 @@ export default function Console({ me }: { me: Me }) {
   useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false) }, [cid])
   const qaPending = !!snap?.qa && snap.qa.engine !== "llm" && !!snap.qa.llm
   useEffect(() => { if (!qaPending) return; const t = setTimeout(() => setQaWaitOver(true), 40000); return () => clearTimeout(t) }, [qaPending, cid]) // AutoQA 가 응답하지 않으면 규칙 채점 결과로 연다
+  // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
+  useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (qaPending && !qaWaitOver) || !snap.qa))
 
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []

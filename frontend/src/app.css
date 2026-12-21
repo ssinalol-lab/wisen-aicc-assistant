@@ -433,3 +433,5 @@ label.chk2{display:flex!important;flex-direction:row!important;align-items:cente
 .rstat .hbr{grid-template-columns:minmax(0,46%) 1fr 48px}
 .rstat .lt td .lnk{white-space:nowrap;font-size:12px}
 .rstat .kp b{font-size:24px}
+/* AI 기능이 도는 동안: 마우스 포인터를 작업 중(화살표 + 돌아가는 표시)으로. 화면은 계속 누를 수 있다 (lib/busy.ts) */
+html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { cursor: progress !important }

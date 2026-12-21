@@ -1,6 +1,7 @@
 import { AssistTabs, NbaList } from '../components/Assist'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useAiBusy } from '../lib/busy'
 import { api, currentUserId, userKey } from '../lib/api'
 import { useCall } from '../lib/session'
 import { useCallStream } from '../lib/stomp'
@@ -76,6 +77,7 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
 
   const cid = snap?.callId
   useEffect(() => { setTab('assist'); setSeenSum(false) }, [cid])
+  useAiBusy(!!snap && !!snap.ended && !snap.summary) // 통화 종료 후 요약을 기다리는 동안 작업 중 포인터
   if (!snap || !me) return <main className="emb"><p className="empty">AI Assist 를 준비하는 중입니다…</p></main>
 
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || [], kw = a.keywords || []
