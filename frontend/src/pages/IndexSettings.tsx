@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { api, ms } from '../lib/api'
 import type { Me, Rec } from '../lib/types'
 import { Mark } from '../components/Hl'
@@ -35,12 +36,11 @@ export default function IndexSettings({ me }: { me: Me }) {
           {tr && <table className="lt" style={{ marginTop: 8 }}><thead><tr><th>지식</th><th>키워드</th><th>벡터</th><th>최종</th></tr></thead>
             <tbody>{tr.items.map((r: Rec) => <tr key={r.n}><td><b>#{r.n}</b> {r.title}<div className="mute" style={{ fontSize: 12 }}><Mark s={r.evidence} words={tr.tokens} /></div></td><td>{r.keywordScore.toFixed(2)}</td><td>{r.vectorScore.toFixed(2)}</td><td className="wt">{r.raw.toFixed(3)}</td></tr>)}</tbody></table>}
         </div>
-        <div className="card dict"><h2 className="c-ok">업무용어·동의어 사전</h2>
+        <div className="card dict"><h2 className="c-ok">동의어 사전</h2>
           <label className="fld">동의어 (고객 표현=표준 용어, 한 줄에 하나)</label>
           <textarea placeholder={'비번=비밀번호\n포인트몰=복지몰'} value={v.synonyms} onChange={(e) => setV({ ...v, synonyms: e.target.value })} />
-          <label className="fld" style={{ marginTop: 8 }}>업무용어 추가 (STT 사전·키워드 인식, 쉼표나 줄바꿈)</label>
-          <textarea placeholder="복지카드, 선택적복지, 이지체크" value={v.terms} onChange={(e) => setV({ ...v, terms: e.target.value })} />
-          <div className="row"><button className="pri" disabled={!can} onClick={() => save({ synonyms: v.synonyms, terms: v.terms }, '사전을 저장하고 재학습했습니다')}>사전 저장 후 재학습</button></div>
+          <div className="row"><button className="pri" disabled={!can} onClick={() => save({ synonyms: v.synonyms }, '동의어를 저장하고 재학습했습니다')}>동의어 저장 후 재학습</button></div>
+          <p className="note">업무용어(대화록 밑줄·TA 키워드·STT 사전)와 자동 추출 제외어는 <Link to="/admin/keywords">지식 관리 &gt; 키워드 관리</Link>에서 관리합니다.{v.terms?.trim() ? ` 예전에 여기서 넣은 업무용어 ${v.terms.split(/[\n,]/).filter((x: string) => x.trim()).length}개도 계속 적용됩니다.` : ''}</p>
         </div>
         {msg && <div className="flash">{msg}</div>}
       </section>

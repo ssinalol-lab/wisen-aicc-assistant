@@ -6,6 +6,7 @@
  */
 import * as live from './live'
 import * as AS from './assist'
+import * as DICT from './dict'
 type Ev = { type: string; callId: string; seq: number; data: any }
 type Rec = { scenarioId: string; variant: string; speed: number; snap0: any; events: [number, Ev][]; ccap: any }
 type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<string, string> }; calls: Rec[] }
@@ -148,19 +149,13 @@ function recEvent(callId: string, b: any) {
   if (b.action === 'vote') e.vote = Math.sign(Number(b.value || 0))
   return e
 }
-// 업무용어 사전 (백엔드 SearchEngine.buildTerms 와 같은 규칙) — STT 대화록 밑줄·키워드에 쓴다
-const STOPW = new Set('문의 방법 관련 가이드 처리 기준 확인 안내 가능 여부 어떻게 있나요 하나요 되나요 언제 무엇 경우 고객 기타 상담 내역 서비스 변경 수단 이용 지연 신청 현황 알림 상담사 시스템 불만 사이트 이미지 제휴 수량 정보 컨텐츠'.split(' '))
-const EXTRA = '오류 소멸 연동 유효기간 패널티 경찰청 기본배송지 재입고 장바구니 상품평 적립 지급 배송완료 비밀번호 로그인 본인인증 잠김 오류횟수 초기화 출고지연 적립금 제도마감 포인트 환불 취소 반품 교환 배송비 미수령 분실 택배 할인쿠폰 쿠폰 수련원 이용정지 이지웰페이 결제비밀번호 휴대폰결제 환불대기 계좌 H.Point 복합결제 브랜드몰 복지몰 복지SHOP 앱 사번 불량 주문제작 계정'.split(' ')
-let termCache: string[] | null = null
-function termList() {
-  if (termCache) return termCache
-  const s = new Set<string>()
-  for (const t of get('/consult-types')?.[1] || []) for (const x of [t.large, t.middle, t.small]) for (const w of String(x || '').split(/[/ ()]/)) if (w.length >= 2 && !STOPW.has(w) && !w.endsWith('문의')) s.add(w)
-  for (const d of get('/kms')?.[1] || []) for (const m of String(d.title || '').matchAll(/\[([^\]]+)\]/g)) for (const w of m[1].split(/[/ ,]/)) if (w.length >= 2 && !STOPW.has(w)) s.add(w)
-  EXTRA.forEach((w) => s.add(w))
-  for (const w of String(get('/search/settings')?.[1]?.terms || '').split(/[\n,]/)) { const x = w.trim(); if (x.length > 1) s.add(x) }
-  return (termCache = [...s])
-}
+// 업무용어 사전 (백엔드 SearchEngine.buildTerms 와 같은 규칙, 키워드 관리의 등록 업무용어·제외어 반영) — STT 대화록 밑줄·키워드에 쓴다
+let termCache: { src: Map<string, string>; excluded: string[] } | null = null
+const keywords = (): any[] | null => { const r = get('/keywords'); return r && r[0] === 200 && Array.isArray(r[1]) ? r[1] : null }
+function termInfo() { return termCache ??= DICT.buildTerms(get('/consult-types')?.[1] || [], get('/kms')?.[1] || [], keywords(), get('/search/settings')?.[1]?.terms || '') }
+function termList() { return [...termInfo().src.keys()] }
+// 마스킹 규칙: 녹화한 서버 규칙으로 시작
+const maskList = (): any[] => { const r = get('/admin/mask-rules'); return r && r[0] === 200 && Array.isArray(r[1]) ? r[1] : [] }
 // SSO 티켓 (단독 HTML: 서명 없이 1회용·60초만 흉내)
 const usedTickets = new Set<string>()
 
@@ -226,6 +221,45 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     const me: any = ([] as any[]).concat(get('/accounts')?.[1] || []).find((x: any) => x.id === u) || {}
     return ok({ userId: u, name: me.name || u, team: me.team || '', role: me.role || '' })
   }
+  // 키워드 관리 (이 브라우저에서만 반영)
+  if (p === '/keywords/effective' && method === 'GET') {
+    const ti = termInfo(), reg = new Map((keywords() || []).filter((k) => k.kind === 'term' && k.active).map((k) => [k.word, k.id]))
+    const terms = [...ti.src].map(([word, source]) => ({ word, source, ...(reg.has(word) ? { id: reg.get(word) } : {}) }))
+    const by = { type: 0, kms: 0, user: 0 } as any; terms.forEach((t) => by[t.source]++)
+    return ok({ total: terms.length, bySource: by, terms, excluded: ti.excluded })
+  }
+  if (p === '/keywords/stt-vocabulary' && method === 'GET') return ok(DICT.vocabulary(keywords() || []))
+  if (p === '/keywords:bulk' && method === 'POST') {
+    const list: any[] = keywords() || [], kind = body?.kind, have = new Set(list.filter((k) => k.kind === kind).map((k) => k.word)), added: string[] = [], skipped: string[] = []
+    if (!['term', 'stop'].includes(kind)) return err(400, '구분은 term(업무용어) 또는 stop(제외어)입니다')
+    let id = list.reduce((mx, x) => Math.max(mx, x.id), 0) + 1
+    for (const w0 of String(body?.words || '').split(/[\n,]/)) { const w = w0.trim(); if (!w) continue; if (w.length > 60 || have.has(w)) { skipped.push(w); continue } have.add(w); list.push({ id: id++, word: w, kind, category: body?.category || '', display: '', stt: kind === 'term', active: true, memo: '', updatedAt: new Date().toISOString(), updatedBy: user() }); added.push(w) }
+    if (!added.length && !skipped.length) return err(400, '추가할 키워드를 입력하세요')
+    local.set('* /keywords', list); termCache = null; return ok({ added, skipped })
+  }
+  if ((m = p.match(/^\/keywords(?:\/(\d+))?$/)) && method !== 'GET') {
+    const list: any[] = keywords() || [], id = m[1] ? Number(m[1]) : null
+    if (method === 'DELETE') { local.set('* /keywords', list.filter((x) => x.id !== id)); termCache = null; return ok({ ok: true }) }
+    const w = String(body?.word || '').trim()
+    if (!w) return err(400, '키워드를 입력하세요'); if (!['term', 'stop'].includes(body?.kind)) return err(400, '구분은 term(업무용어) 또는 stop(제외어)입니다')
+    if (list.some((x) => x.kind === body.kind && x.word === w && x.id !== id)) return err(400, `이미 등록된 ${body.kind === 'term' ? '업무용어' : '제외어'}입니다: ${w}`)
+    const e = { ...(id ? list.find((x) => x.id === id) : {}), ...body, word: w, stt: body.kind === 'term' && !!body.stt, id: id ?? list.reduce((mx, x) => Math.max(mx, x.id), 0) + 1, updatedAt: new Date().toISOString(), updatedBy: user() }
+    local.set('* /keywords', id ? list.map((x) => (x.id === id ? e : x)) : [...list, e]); termCache = null; return ok(e)
+  }
+  // 개인정보 마스킹 규칙 (이 브라우저에서만 반영)
+  if (p === '/admin/mask-rules/test' && method === 'POST') {
+    if (!String(body?.text || '').trim()) return err(400, '시험할 문장을 입력하세요')
+    if (body?.rule) { const v = DICT.validate({ ...body.rule, sample: '' }); if (v) return err(400, v) }
+    return ok(DICT.testMask(String(body.text), body?.rule || null))
+  }
+  if ((m = p.match(/^\/admin\/mask-rules(?:\/(\d+))?$/)) && method !== 'GET') {
+    const list: any[] = maskList(), id = m[1] ? Number(m[1]) : null
+    let next = list
+    if (method === 'DELETE') next = list.filter((x) => x.id !== id)
+    else { const v = DICT.validate(body || {}); if (v) return err(400, v); const e = { ...(id ? list.find((x) => x.id === id) : {}), ...body, sortNo: Number(body.sortNo) || 0, id: id ?? list.reduce((mx, x) => Math.max(mx, x.id), 0) + 1, updatedAt: new Date().toISOString(), updatedBy: user() }; next = id ? list.map((x) => (x.id === id ? e : x)) : [...list, e] }
+    next = [...next].sort((a, b) => a.sortNo - b.sortNo || a.id - b.id)
+    local.set('* /admin/mask-rules', next); DICT.setMaskRules(next); return ok(method === 'DELETE' ? { ok: true } : next.find((x) => x.id === (id ?? Math.max(...next.map((y) => y.id)))))
+  }
   // Agent Assist 추천 관리: 등록 스크립트·NBA 룰 (이 브라우저에서만 반영)
   if ((m = p.match(/^\/assist\/(scripts|nba-rules)(?:\/(\d+))?$/)) && method !== 'GET') {
     const key = '/assist/' + m[1], list: any[] = get(key)?.[1] || [], id = m[2] ? Number(m[2]) : null
@@ -286,6 +320,7 @@ export async function bootOffline() {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   const txt = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
   D = JSON.parse(txt)
+  DICT.setMaskRules(maskList().length ? maskList() : null) // 녹화한 서버 마스킹 규칙으로 시작
   // 통합웹(연 창) 쪽: AI Assist 새 창이 보낸 통화 요청을 대신 처리하고, 이후 통화 이벤트를 그 창에도 보낸다
   window.addEventListener('message', async (e) => {
     const d = e.data || {}

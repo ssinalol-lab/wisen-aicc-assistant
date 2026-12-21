@@ -14,6 +14,7 @@ from parse import parse, ROOT
 AREA = [
     ('계정·권한', ['app_user', 'role_perm', 'audit_log']),
     ('지식·검색', ['consult_type', 'kms_doc', 'search_setting', 'recommend_feedback']),
+    ('키워드·마스킹', ['keyword', 'mask_rule']),
     ('Agent Assist 추천', ['assist_script', 'nba_rule', 'recommend_log']),
     ('시연 시나리오', ['scenario', 'scenario_line', 'scenario_phrase']),
     ('통화·QA', ['call_record', 'rubric_set', 'rubric_version']),
@@ -28,8 +29,14 @@ TDESC = {
     'scenario_phrase': '시연 표준 문구', 'call_record': '통화 기록(전사·요약·AI 채점·확정 채점·검수·이의)',
     'rubric_set': '평가기준(루브릭) 세트, 팀별 적용', 'rubric_version': '평가기준 버전 이력', 'coaching': '코칭 과제',
     'coach_ack': '오늘의 코칭 확인 기록', 'engine_link': '엔진 연동 설정(키·값)',
+    'keyword': '키워드 관리(업무용어·제외어)', 'mask_rule': '개인정보 마스킹 규칙',
 }
 DESC = {
+    ('keyword', 'id'): '키워드 번호 (업무용어 1~, 제외어 101~ 시드)', ('keyword', 'word'): '키워드 (업무용어·제외어, 60자 이내)',
+    ('keyword', 'active'): '사용 여부', ('keyword', 'memo'): '메모', ('keyword', 'updated_at'): '수정 시각', ('keyword', 'updated_by'): '수정자 사번',
+    ('mask_rule', 'id'): '규칙 번호', ('mask_rule', 'name'): '규칙 이름 (예: 주민등록번호)', ('mask_rule', 'pattern'): '정규식 (Java·JS 공통 문법)',
+    ('mask_rule', 'replacement'): '마스킹 형식 ($1~$9 = 괄호 그룹, 나머지 문자는 그대로)', ('mask_rule', 'active'): '사용 여부',
+    ('mask_rule', 'memo'): '메모 (근거·주의)', ('mask_rule', 'updated_at'): '수정 시각', ('mask_rule', 'updated_by'): '수정자 사번',
     ('app_user', 'name'): '이름', ('app_user', 'team'): '소속 팀', ('app_user', 'active'): '사용 여부',
     ('app_user', 'created_at'): '등록 시각', ('app_user', 'updated_at'): '수정 시각',
     ('role_perm', 'role'): '역할 (agent · lead · qa · admin)',
@@ -41,7 +48,7 @@ DESC = {
     ('kms_doc', 'source'): '원본 · 신규 · 수정', ('kms_doc', 'updated_at'): '수정 시각',
     ('search_setting', 'id'): '항상 1', ('search_setting', 'alpha'): '벡터 가중치(0~1, 나머지는 키워드)',
     ('search_setting', 'min_score'): '추천 최소 점수', ('search_setting', 'topk'): '추천 개수',
-    ('search_setting', 'synonyms'): '동의어 사전(줄 단위)', ('search_setting', 'terms'): '업무용어(대화록 밑줄·키워드)',
+    ('search_setting', 'synonyms'): '동의어 사전(줄 단위)', ('search_setting', 'terms'): '업무용어(호환용. 새 업무용어는 keyword 테이블)',
     ('recommend_feedback', 'kms_no'): '지식 번호 (kms_doc.n)', ('recommend_feedback', 'score'): '적합 +1 · 부적합 -1 누적',
     ('assist_script', 'id'): '스크립트 번호', ('assist_script', 'title'): '제목', ('assist_script', 'sort_no'): '같은 단계 안 정렬 순번',
     ('assist_script', 'active'): '사용 여부', ('assist_script', 'updated_at'): '수정 시각', ('assist_script', 'updated_by'): '수정자 사번',

@@ -232,6 +232,23 @@ def collect():
     ex('GET', '/api/v1/system/interfaces')
     ex('GET', '/api/v1/system/engines')
     ex('GET', '/api/v1/admin/engine-link', user='S0001')
+    # 키워드·마스킹
+    ex('GET', '/api/v1/keywords', user=ADM)
+    ex('GET', '/api/v1/keywords/effective', user=ADM)
+    ex('GET', '/api/v1/keywords/stt-vocabulary', user=ADM)
+    kw = ex('POST', '/api/v1/keywords', user=ADM, body={'word': '이지체크', 'kind': 'term', 'category': '복지 서비스', 'display': '', 'stt': True, 'active': True, 'memo': '예시'})
+    if isinstance(kw, dict) and kw.get('id'):
+        ex('PUT', '/api/v1/keywords/{id}', f"/api/v1/keywords/{kw['id']}", user=ADM, body={**kw, 'memo': '예시(수정)'})
+        ex('DELETE', '/api/v1/keywords/{id}', f"/api/v1/keywords/{kw['id']}", user=ADM)
+    bk = ex('POST', '/api/v1/keywords:bulk', user=ADM, body={'kind': 'stop', 'words': '문의드려요, 네네', 'category': '자동 추출 제외'})
+    for k in req('GET', '/api/v1/keywords', user=ADM)[1]:
+        if k['word'] in ('문의드려요', '네네') and k['kind'] == 'stop': req('DELETE', f"/api/v1/keywords/{k['id']}", user=ADM)
+    ex('GET', '/api/v1/admin/mask-rules', user=ADM)
+    ex('POST', '/api/v1/admin/mask-rules/test', user=ADM, body={'text': '주민번호 900101-1234567, 카드 1234-5678-9012-3456, 연락처 010-1234-5678 입니다'})
+    mr = ex('POST', '/api/v1/admin/mask-rules', user=ADM, body={'name': '회원번호', 'pattern': '(EZ)\\d{8}', 'replacement': '$1********', 'sample': '회원번호 EZ12345678', 'sortNo': 5, 'qaPii': True, 'active': True, 'memo': '예시'})
+    if isinstance(mr, dict) and mr.get('id'):
+        ex('PUT', '/api/v1/admin/mask-rules/{id}', f"/api/v1/admin/mask-rules/{mr['id']}", user=ADM, body={**mr, 'memo': '예시(수정)'})
+        ex('DELETE', '/api/v1/admin/mask-rules/{id}', f"/api/v1/admin/mask-rules/{mr['id']}", user=ADM)
     job = ex('POST', '/api/v1/admin/kms-index', body={'kms_nos': [10, 54], 'force': False})
     time.sleep(1)
     if isinstance(job, dict) and job.get('job_id'): ex('GET', '/api/v1/admin/kms-index/{jobId}', f"/api/v1/admin/kms-index/{job['job_id']}")
@@ -369,6 +386,8 @@ CHANGES = '''**2026-12-22 판 변경점 (2026-12-19 판 대비)**
 | KMS 종류 | kms 응답에 `kind`(faq 질문·답변 쌍 · doc 업무지식), `GET /api/v1/kms?kind=` |
 | AI Assist 창 SSO | `POST /api/v1/auth/sso-ticket` (60초·1회용) → `POST /api/v1/auth/sso`. iFrame 대신 별도 창 |
 | `:step` | 상담 지원 화면의 [한 줄] 버튼을 없앰. API 는 시험·자동화용으로 남김 |
+| 키워드 관리 | `/keywords`(목록·추가·수정·삭제), `/keywords:bulk`, `/keywords/effective`(출처별 적용 업무용어·제외된 후보), `/keywords/stt-vocabulary`(Contact Lens 커스텀 어휘 txt). 업무용어는 `search_setting.terms` 대신 DB `keyword` |
+| 개인정보 마스킹 | `/admin/mask-rules`(목록·추가·수정·삭제, 수정은 sys), `/admin/mask-rules/test`. 전사 마스킹과 AI QA 개인정보 판정이 DB `mask_rule` 규칙을 씀(고객사 Q23 대상 포함 10개) |
 
 **2026-12-19 판 변경점 (2026-12-16 판 대비)**
 
@@ -387,7 +406,7 @@ CHANGES = '''**2026-12-22 판 변경점 (2026-12-19 판 대비)**
 | STOMP `recording`·`partial` | `done` 에 `stopped`, 정지 시 `position` = 실제 보낸 위치. partial 은 화자별 표시, 그 화자의 `segment` 가 오면 지움 |
 '''
 
-TAG_ORDER = ['계정·권한', '상담 지원', 'STT 연동', '지식 관리', '품질 관리', '평가기준', '코칭', '시연 시나리오', '시스템', '엔진 상태']
+TAG_ORDER = ['계정·권한', '상담 지원', 'STT 연동', '지식 관리', '키워드·마스킹', '품질 관리', '평가기준', '코칭', '시연 시나리오', '시스템', '엔진 상태']
 
 
 def pretty(v, lvl=0):

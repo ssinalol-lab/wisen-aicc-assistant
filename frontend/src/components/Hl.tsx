@@ -2,7 +2,8 @@
 export function Utter({ t, terms }: { t: string; terms?: string[] }) {
   const parts: (string | JSX.Element)[] = []
   const words = (terms || []).filter(Boolean).sort((a, b) => b.length - a.length)
-  const re = new RegExp(`(\\d{2}\\*{4}|01\\d-\\*{4}-\\d{4}|[A-Z]\\d{2}\\*{3}${words.length ? '|' + words.map(esc).join('|') : ''})`, 'gi')
+  // 마스킹된 부분: * 가 2개 이상 들어간 번호 덩어리 (마스킹 규칙의 가림 형식과 무관하게)
+  const re = new RegExp(`([0-9A-Za-z-]*\\*{2,}[0-9A-Za-z*-]*${words.length ? '|' + words.map(esc).join('|') : ''})`, 'gi')
   let last = 0, k = 0
   for (const m of t.matchAll(re)) {
     if (m.index! > last) parts.push(t.slice(last, m.index))

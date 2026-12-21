@@ -1,3 +1,4 @@
+import * as DICT from './dict'
 /**
  * 단독 HTML 데모용 AI QA 규칙 채점. 백엔드 QaScorer(통화 종료 후 채점)를 옮겼다.
  * 녹취 STT·직접 입력 통화도 상담사 팀의 평가기준(루브릭)으로 바로 점수를 낸다.
@@ -8,7 +9,6 @@ type Item = { id: string; a: string; n: string; w: number; m: string; s: string;
 type Th = { pass: number; review: number; conf: number; S: number; A: number; B: number; C: number }
 export type Rubric = { id: string; name: string; std: string; version: number; items: Item[]; th: Th }
 
-const PII_RE = /01[016789]-?\d{3,4}-?\d{4}|(?<!\d)\d{6}(?!\d)|(?<![A-Za-z0-9_])[A-Z]\d{5}(?![A-Za-z0-9_])/
 const COND_RE = /(\d+(?:\.\d+)?)\s*(영업일|개월|년|%|포인트|자리|원|회|시간|분|일)/g
 const META = /무엇을 도와|성함|생년월일 말씀|좋은 하루|궁금하신 점|^네[.,!]?\s*$|^네 (알겠|감사)|감사합니다\.?$/
 const META_ID = /^[가-힣]{2,3}(이고요|이요)?,?\s*\d{6}/
@@ -56,7 +56,7 @@ export function score(lines: Line[], rub: Rubric, top: any | null, intentConf: n
         if (j < 0) { sc = 0; why = '미이행' } else { ev.push(A[j].i); if (j < kk) why = j + 1 + '번째 상담사 발화에서 이행'; else { sc = r5(w / 2); why = '늦게 확인 (' + (j + 1) + '번째 발화)' } }
         break
       }
-      case 'pii': { const h = A.filter((l) => PII_RE.test(l.t)); if (h.length) { sc = 0; flag = true; h.forEach((x) => ev.push(x.i)); why = '상담사가 개인정보 전체를 말함' } else why = '복창 없음'; break }
+      case 'pii': { const h = A.filter((l) => DICT.hasPii(l.t)); if (h.length) { sc = 0; flag = true; h.forEach((x) => ev.push(x.i)); why = '상담사가 개인정보 전체를 말함' } else why = '복창 없음'; break }
       case 'kms': {
         if (!top) { why = '추천 지식 없음 · 판단 보류'; conf -= 25; break }
         const at = A.filter((l) => !isMeta(l.t) && !l.t.includes('본인 확인') && !l.t.includes('성함')).map((l) => l.t).join(' ')

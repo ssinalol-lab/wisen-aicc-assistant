@@ -73,7 +73,7 @@ public class QaScorer {
                     else { ev.add(A.get(j).i()); if (j < kk) why = (j + 1) + "번째 상담사 발화에서 이행"; else { sc = Text.r5(w / 2.0); why = "늦게 확인 (" + (j + 1) + "번째 발화)"; } }
                 }
                 case "pii" -> {
-                    List<AL> h = A.stream().filter(l -> Text.PII_RE.matcher(l.t()).find()).toList();
+                    List<AL> h = A.stream().filter(l -> Text.hasPii(l.t())).toList();
                     if (!h.isEmpty()) { sc = 0; flag = true; h.forEach(x -> ev.add(x.i())); why = "상담사가 개인정보 전체를 말함"; } else why = "복창 없음";
                 }
                 case "kms" -> {

@@ -143,20 +143,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -180,14 +171,14 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxxk2nil
+                - id: rsmxxln6yi
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
                   isDefault: false
                   version: 2
                   rubric:
-                    id: rsmxxk2nil
+                    id: rsmxxln6yi
                     name: 예시 루브릭
                     std: KSQI
                     version: 2
@@ -202,11 +193,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
                 rescored: 0
         '400':
           description: 'bad_request: 입력 오류'
@@ -250,20 +250,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -287,11 +278,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -343,20 +343,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -380,7 +371,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxxk2nil
+                - id: rsmxxln6yi
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
@@ -402,11 +393,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -459,20 +459,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -496,7 +487,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxxk2nil
+                - id: rsmxxln6yi
                   name: 예시 루브릭
                   desc: 이름·설명 변경 예시
                   teams: []
@@ -518,11 +509,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -698,6 +698,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/keywords/{id}:
+    put:
+      tags:
+      - 키워드·마스킹
+      summary: 키워드 수정
+      description: '권한: km'
+      operationId: saveKeyword
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeywordEntity'
+            example:
+              active: true
+              category: 복지 서비스
+              display: ''
+              id: 139
+              kind: term
+              memo: 예시(수정)
+              stt: true
+              updatedAt: '2026-12-21T18:19:25.869734094Z'
+              updatedBy: S0001
+              word: 이지체크
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/KeywordEntity'
+              example:
+                active: true
+                category: 복지 서비스
+                display: ''
+                id: 139
+                kind: term
+                memo: 예시(수정)
+                stt: true
+                updatedAt: '2026-12-21T18:19:25.988097129Z'
+                updatedBy: S0001
+                word: 이지체크
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      tags:
+      - 키워드·마스킹
+      summary: 키워드 삭제
+      description: '권한: km'
+      operationId: deleteKeyword
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/consult-types/{code}:
     put:
       tags:
@@ -816,16 +917,16 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 consultType:
-                  small: 로그인방법문의
-                  middle: 사이트 로그인
-                  code: CT2000201
                   large: 시스템문의
+                  code: CT2000201
+                  middle: 사이트 로그인
+                  small: 로그인방법문의
                   by: agent
                 summary:
-                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   action: 본인 확인 후 비밀번호 초기화 안내
+                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   result: 고객이 재설정 후 로그인 확인
                 keywords:
                 - 로그인
@@ -883,12 +984,12 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                large: 시스템문의
-                code: CT2000201
-                small: 로그인방법문의
                 middle: 사이트 로그인
+                small: 로그인방법문의
+                code: CT2000201
+                large: 시스템문의
                 by: agent
-                at: 02:35:19
+                at: 03:19:17
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -936,7 +1037,7 @@ paths:
               sortNo: 99
               stage: guide
               title: 예시 스크립트(수정)
-              updatedAt: '2026-12-21T17:35:24.763302232Z'
+              updatedAt: '2026-12-21T18:19:23.054771395Z'
               updatedBy: S0001
         required: true
       responses:
@@ -956,7 +1057,7 @@ paths:
                 sortNo: 99
                 stage: guide
                 title: 예시 스크립트(수정)
-                updatedAt: '2026-12-21T17:35:24.792135548Z'
+                updatedAt: '2026-12-21T18:19:23.068462178Z'
                 updatedBy: S0001
         '400':
           description: 'bad_request: 입력 오류'
@@ -1039,7 +1140,7 @@ paths:
               keywords: 예시
               kmsNo: null
               priority: 99
-              updatedAt: '2026-12-21T17:35:24.827104190Z'
+              updatedAt: '2026-12-21T18:19:23.096208235Z'
               updatedBy: S0001
         required: true
       responses:
@@ -1059,7 +1160,7 @@ paths:
                 keywords: 예시
                 kmsNo: null
                 priority: 99
-                updatedAt: '2026-12-21T17:35:24.843510636Z'
+                updatedAt: '2026-12-21T18:19:23.106993251Z'
                 updatedBy: S0001
         '400':
           description: 'bad_request: 입력 오류'
@@ -1197,8 +1298,8 @@ paths:
                 id: S01
                 title: 모바일 앱 로그인 실패
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 10건
         '400':
           description: 'bad_request: 입력 오류'
@@ -1255,8 +1356,8 @@ paths:
                 id: S90
                 title: 예시 시나리오 (수정)
                 lines:
-                - t: 감사합니다. 이지웰 고객센터입니다.
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터입니다.
                 - … 외 2건
         '400':
           description: 'bad_request: 입력 오류'
@@ -1370,6 +1471,109 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/mask-rules/{id}:
+    put:
+      tags:
+      - 키워드·마스킹
+      summary: 마스킹 규칙 수정
+      description: '권한: sys'
+      operationId: saveMask
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaskRuleEntity'
+            example:
+              active: true
+              id: 11
+              memo: 예시(수정)
+              name: 회원번호
+              pattern: (EZ)\d{8}
+              qaPii: true
+              replacement: $1********
+              sample: 회원번호 EZ12345678
+              sortNo: 5
+              updatedAt: '2026-12-21T18:19:26.539034973Z'
+              updatedBy: S0001
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/MaskRuleEntity'
+              example:
+                active: true
+                id: 11
+                memo: 예시(수정)
+                name: 회원번호
+                pattern: (EZ)\d{8}
+                qaPii: true
+                replacement: $1********
+                sample: 회원번호 EZ12345678
+                sortNo: 5
+                updatedAt: '2026-12-21T18:19:26.548032746Z'
+                updatedBy: S0001
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    delete:
+      tags:
+      - 키워드·마스킹
+      summary: 마스킹 규칙 삭제
+      description: '권한: sys'
+      operationId: deleteMask
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: 'not_found: 대상 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/admin/engine-link:
     get:
       tags:
@@ -1399,14 +1603,14 @@ paths:
                 classifyMs: 3000
                 summarizeMs: 20000
                 active:
-                  stt: false
-                  classify: false
                   summarize: false
+                  classify: false
+                  stt: false
                 qa:
-                  enabled: false
-                  active: false
-                  timeoutMs: 30000
                   baseUrl: ''
+                  timeoutMs: 30000
+                  active: false
+                  enabled: false
                 updatedAt: null
                 updatedBy: null
         '400':
@@ -1473,8 +1677,8 @@ paths:
                 vocab: 3578
                 dims: 4096
                 used: 3227
-                builtAtMillis: 1797874526870
-                buildMs: 150
+                builtAtMillis: 1797877164840
+                buildMs: 95
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -1506,20 +1710,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -1543,11 +1738,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -1588,20 +1792,11 @@ paths:
                 teams:
                 - 복지몰 1팀
                 - … 외 2건
-                def: ksqi
-                methods:
-                - cond
-                - … 외 7건
-                engine: llm
-                variants:
-                  noVerify: 본인 확인 누락
-                  noGreet: 첫인사 소속·이름 누락
-                  noEmpathy: 공감 표현 없음
-                  ban: 금지어 사용
-                  pii: 개인정보 복창
-                  noClose: 끝인사 누락
-                  dropCond: 기간·조건 안내 누락
-                  vague: 부정확한 안내
+                model: ''
+                teamAgents:
+                  복지몰 2팀: 5
+                  복지몰 1팀: 5
+                  수련원·여가: 4
                 list:
                 - id: ksqi
                   name: KSQI 기본안
@@ -1625,7 +1820,7 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                - id: rsmxxk2nil
+                - id: rsmxxln6yi
                   name: 예시 루브릭
                   desc: API 명세 예시
                   teams: []
@@ -1647,11 +1842,20 @@ paths:
                       A: 91.0
                       B: 85.0
                       C: 75.0
-                teamAgents:
-                  복지몰 2팀: 5
-                  복지몰 1팀: 5
-                  수련원·여가: 4
-                model: ''
+                variants:
+                  noVerify: 본인 확인 누락
+                  noGreet: 첫인사 소속·이름 누락
+                  noEmpathy: 공감 표현 없음
+                  ban: 금지어 사용
+                  pii: 개인정보 복창
+                  noClose: 끝인사 누락
+                  dropCond: 기간·조건 안내 누락
+                  vague: 부정확한 안내
+                engine: llm
+                methods:
+                - ipcc
+                - … 외 7건
+                def: ksqi
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -1900,8 +2104,8 @@ paths:
                 rubricId: ksqi
                 rubricVersion: 1
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 7건
                 qa:
                   items:
@@ -1963,8 +2167,8 @@ paths:
                 rv:
                   cm: 공감 표현 확인, 만점 조정
                   ok:
-                    at: 2026-12-22 02:35
                     by: M0101
+                    at: 2026-12-22 03:19
                     byName: 한지수
                 …: 외 3개 필드
         '400':
@@ -2044,8 +2248,8 @@ paths:
                 rubricId: ksqi
                 rubricVersion: 1
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 7건
                 qa:
                   items:
@@ -2182,8 +2386,8 @@ paths:
                 rubricId: ksqi
                 rubricVersion: 1
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 7건
                 qa:
                   items:
@@ -2242,9 +2446,9 @@ paths:
                 summary: null
                 rv:
                   ap:
-                    msg: 본인 확인은 통화 앞부분에서 했습니다
-                    at: 2026-12-22 02:35
                     by: A1021
+                    at: 2026-12-22 03:19
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
                     byName: 김하늘
                 …: 외 3개 필드
         '400':
@@ -2332,8 +2536,8 @@ paths:
                 rubricId: ksqi
                 rubricVersion: 1
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 7건
                 qa:
                   items:
@@ -2394,9 +2598,9 @@ paths:
                 summary: null
                 rv:
                   ap:
-                    msg: 본인 확인은 통화 앞부분에서 했습니다
-                    at: 2026-12-22 02:35
                     by: A1021
+                    at: 2026-12-22 03:19
+                    msg: 본인 확인은 통화 앞부분에서 했습니다
                     byName: 김하늘
                 …: 외 3개 필드
         '400':
@@ -2447,6 +2651,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
+                name: KSQI 기본안
                 result:
                   items:
                   - id: greet
@@ -2475,7 +2680,6 @@ paths:
                   grade: S
                   pass: true
                   engine: rule
-                name: KSQI 기본안
                 version: 1
         '400':
           description: 'bad_request: 입력 오류'
@@ -2690,6 +2894,148 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/v1/keywords:
+    get:
+      tags:
+      - 키워드·마스킹
+      summary: '키워드 목록 (kind: term 업무용어 · stop 자동 추출 제외어)'
+      description: '권한: km'
+      operationId: keywords
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KeywordEntity'
+              example:
+              - active: true
+                category: 기본
+                display: null
+                id: 1
+                kind: term
+                memo: null
+                stt: true
+                updatedAt: null
+                updatedBy: null
+                word: 오류
+              - active: true
+                category: 결제·포인트
+                display: null
+                id: 2
+                kind: term
+                memo: null
+                stt: true
+                updatedAt: null
+                updatedBy: null
+                word: 소멸
+              - … 외 86건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      tags:
+      - 키워드·마스킹
+      summary: 키워드 추가
+      description: '권한: km. 저장하면 재색인하고 다음 발화부터 대화록 밑줄·TA 키워드에 반영'
+      operationId: addKeyword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeywordEntity'
+            example:
+              word: 이지체크
+              kind: term
+              category: 복지 서비스
+              display: ''
+              stt: true
+              active: true
+              memo: 예시
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/KeywordEntity'
+              example:
+                active: true
+                category: 복지 서비스
+                display: ''
+                id: 139
+                kind: term
+                memo: 예시
+                stt: true
+                updatedAt: '2026-12-21T18:19:25.869734094Z'
+                updatedBy: S0001
+                word: 이지체크
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/keywords:bulk:
+    post:
+      tags:
+      - 키워드·마스킹
+      summary: 키워드 여러 개 추가 (쉼표·줄바꿈 구분, 이미 있는 것은 건너뜀)
+      description: '권한: km'
+      operationId: addMany
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInput'
+            example:
+              kind: stop
+              words: 문의드려요, 네네
+              category: 자동 추출 제외
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+              example:
+                added:
+                - 문의드려요
+                - 네네
+                skipped: []
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/v1/ingest/stt/{callId}/segments:
     post:
       tags:
@@ -2731,8 +3077,8 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                ok: true
                 final: true
+                ok: true
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2783,13 +3129,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Preview'
               example:
-                id: 2665e0e1-3e3f-46ea-bb3d-8360b5ffefb3
+                id: 67ab0208-feb6-4735-836c-13fe2ffb6e98
                 kind: kms
                 fileName: kms.csv
                 add: []
                 chg: []
                 same: 139
-                at: 1797874525949
+                at: 1797877164136
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -2830,8 +3176,8 @@ paths:
                   vocab: 3578
                   dims: 4096
                   used: 3227
-                  builtAtMillis: 1797874526100
-                  buildMs: 134
+                  builtAtMillis: 1797877164262
+                  buildMs: 91
                 applied: 0
         '400':
           description: 'bad_request: 입력 오류'
@@ -2869,18 +3215,18 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - small: 상품문의
-                kmsCount: 16
-                middle: 상품문의
-                source: 원본
+              - large: 주문/결제
                 code: CT1000101
-                large: 주문/결제
-              - small: 상품제안
-                kmsCount: 1
-                middle: 상품문의
                 source: 원본
+                middle: 상품문의
+                kmsCount: 16
+                small: 상품문의
+              - large: 주문/결제
                 code: CT1000102
-                large: 주문/결제
+                source: 원본
+                middle: 상품문의
+                kmsCount: 1
+                small: 상품제안
               - … 외 133건
         '400':
           description: 'bad_request: 입력 오류'
@@ -2980,7 +3326,7 @@ paths:
                 statusName: 진행 중
                 agentComment: null
                 result: null
-                createdAt: '2026-12-21T17:35:27.824174Z'
+                createdAt: '2026-12-21T18:19:25.754861Z'
                 ackAt: null
                 doneAt: null
         '400':
@@ -3039,7 +3385,7 @@ paths:
                 statusName: 진행 중
                 agentComment: null
                 result: null
-                createdAt: '2026-12-21T17:35:27.824174031Z'
+                createdAt: '2026-12-21T18:19:25.754861187Z'
                 ackAt: null
                 doneAt: null
         '400':
@@ -3100,9 +3446,9 @@ paths:
                 statusName: 완료
                 agentComment: 확인했습니다
                 result: 다음 통화부터 이행 확인
-                createdAt: '2026-12-21T17:35:27.824174Z'
-                ackAt: '2026-12-21T17:35:27.837384Z'
-                doneAt: '2026-12-21T17:35:27.842214542Z'
+                createdAt: '2026-12-21T18:19:25.754861Z'
+                ackAt: '2026-12-21T18:19:25.769886Z'
+                doneAt: '2026-12-21T18:19:25.776327756Z'
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -3167,8 +3513,8 @@ paths:
                 statusName: 상담사 확인
                 agentComment: 확인했습니다
                 result: null
-                createdAt: '2026-12-21T17:35:27.824174Z'
-                ackAt: '2026-12-21T17:35:27.837384343Z'
+                createdAt: '2026-12-21T18:19:25.754861Z'
+                ackAt: '2026-12-21T18:19:25.769885504Z'
                 doneAt: null
         '400':
           description: 'bad_request: 입력 오류'
@@ -3241,7 +3587,7 @@ paths:
                 additionalProperties:
                   type: string
               example:
-                A1021_2026-12-21: 2026-12-22 02:35
+                A1021_2026-12-21: 2026-12-22 03:19
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -3279,7 +3625,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 agentName: 김하늘
                 scenarioId: S01
@@ -3636,12 +3982,12 @@ paths:
                 chunkMs: 200
                 speed: 4.0
                 sessions:
-                - speaker: 상담사
+                - channel: 1
                   direction: TX
-                  channel: 1
-                - speaker: 고객
+                  speaker: 상담사
+                - channel: 0
                   direction: RX
-                  channel: 0
+                  speaker: 고객
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -3733,10 +4079,10 @@ paths:
                 additionalProperties: {}
               example:
                 id: 2436
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 date: '2026-12-22'
-                shownAt: '2026-12-22T02:35:18'
+                shownAt: '2026-12-22T03:19:17'
                 kind: doc
                 kindName: 업무지식
                 ref: '54'
@@ -3835,7 +4181,7 @@ paths:
             schema:
               $ref: '#/components/schemas/ExchangeInput'
             example:
-              ticket: QTEwMjEuMTc5Nzg3NDU4NDg2Ny5mN2Q3ODI4ZmY2ZjQwOWU0.5OpIFZI9vBpGQhv_9ZqMWa0cosRDWSKMKW8lEip2Fro
+              ticket: QTEwMjEuMTc5Nzg3NzIyMzEyMC5jMTliNjQwNDljOTcxNWNi.ngTRJ5IKWLhHFN-t6h3BDMc-8yGUOywnN4iZvJ5YhiE
         required: true
       responses:
         '200':
@@ -3846,10 +4192,10 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                role: agent
-                userId: A1021
-                team: 복지몰 1팀
                 name: 김하늘
+                team: 복지몰 1팀
+                userId: A1021
+                role: agent
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -3878,9 +4224,9 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                userId: A1021
+                ticket: QTEwMjEuMTc5Nzg3NzIyMzEyMC5jMTliNjQwNDljOTcxNWNi.ngTRJ5IKWLhHFN-t6h3BDMc-8yGUOywnN4iZvJ5YhiE
                 expiresInSec: 60
-                ticket: QTEwMjEuMTc5Nzg3NDU4NDg2Ny5mN2Q3ODI4ZmY2ZjQwOWU0.5OpIFZI9vBpGQhv_9ZqMWa0cosRDWSKMKW8lEip2Fro
+                userId: A1021
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -3983,7 +4329,7 @@ paths:
                 sortNo: 99
                 stage: guide
                 title: 예시 스크립트
-                updatedAt: '2026-12-21T17:35:24.763302232Z'
+                updatedAt: '2026-12-21T18:19:23.054771395Z'
                 updatedBy: S0001
         '400':
           description: 'bad_request: 입력 오류'
@@ -4141,7 +4487,7 @@ paths:
                 keywords: 예시
                 kmsNo: null
                 priority: 99
-                updatedAt: '2026-12-21T17:35:24.827104190Z'
+                updatedAt: '2026-12-21T18:19:23.096208235Z'
                 updatedBy: S0001
         '400':
           description: 'bad_request: 입력 오류'
@@ -4261,14 +4607,14 @@ paths:
               - id: S01
                 title: 모바일 앱 로그인 실패
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 10건
               - id: S02
                 title: 출고지연보상 신청
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 10건
               - … 외 10건
         '400':
@@ -4315,8 +4661,8 @@ paths:
                 id: S90
                 title: 예시 시나리오
                 lines:
-                - t: 감사합니다. 이지웰 고객센터입니다.
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터입니다.
                 - … 외 2건
         '400':
           description: 'bad_request: 입력 오류'
@@ -4361,12 +4707,160 @@ paths:
                   additionalProperties:
                     type: string
               example:
-              - t: 감사합니다. 이지웰 고객센터입니다.
-                r: a
-              - t: 포인트 사용 기간이 궁금해요.
-                r: c
-              - t: 확인해 드리겠습니다.
-                r: a
+              - r: a
+                t: 감사합니다. 이지웰 고객센터입니다.
+              - r: c
+                t: 포인트 사용 기간이 궁금해요.
+              - r: a
+                t: 확인해 드리겠습니다.
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/mask-rules:
+    get:
+      tags:
+      - 키워드·마스킹
+      summary: 개인정보 마스킹 규칙 목록 (적용 순서대로)
+      description: '권한: 로그인'
+      operationId: maskRules
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaskRuleEntity'
+              example:
+              - active: true
+                id: 1
+                memo: 고객사 Q23. 16자리, 하이픈·공백 허용
+                name: 카드번호
+                pattern: (?<!\d)(\d{4})[- ]?(\d{4})[- ]?(\d{4})[- ]?(\d{4})(?!\d)
+                qaPii: true
+                replacement: $1-****-****-$4
+                sample: 카드번호는 1234-5678-9012-3456 입니다
+                sortNo: 10
+                updatedAt: null
+                updatedBy: null
+              - active: true
+                id: 2
+                memo: 고객사 Q23. 생년월일 6자리도 함께 마스킹
+                name: 주민등록번호
+                pattern: (?<!\d)(\d{2})\d{4}[- ]?([1-4])\d{6}(?!\d)
+                qaPii: true
+                replacement: $1****-$2******
+                sample: 주민번호 900101-1234567 이요
+                sortNo: 20
+                updatedAt: null
+                updatedBy: null
+              - … 외 8건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      tags:
+      - 키워드·마스킹
+      summary: 마스킹 규칙 추가
+      description: '권한: sys. 정규식·마스킹 형식을 검사하고 예시 문장이 실제로 마스킹되는지 확인한 뒤 저장, 바로 적용'
+      operationId: addMask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaskRuleEntity'
+            example:
+              name: 회원번호
+              pattern: (EZ)\d{8}
+              replacement: $1********
+              sample: 회원번호 EZ12345678
+              sortNo: 5
+              qaPii: true
+              active: true
+              memo: 예시
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/MaskRuleEntity'
+              example:
+                active: true
+                id: 11
+                memo: 예시
+                name: 회원번호
+                pattern: (EZ)\d{8}
+                qaPii: true
+                replacement: $1********
+                sample: 회원번호 EZ12345678
+                sortNo: 5
+                updatedAt: '2026-12-21T18:19:26.539034973Z'
+                updatedBy: S0001
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/admin/mask-rules/test:
+    post:
+      tags:
+      - 키워드·마스킹
+      summary: '마스킹 시험: 문장을 넣으면 마스킹 결과·규칙별 건수 (rule 을 주면 저장 전 규칙 하나만)'
+      description: '권한: 로그인'
+      operationId: testMask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaskTestInput'
+            example:
+              text: 주민번호 900101-1234567, 카드 1234-5678-9012-3456, 연락처 010-1234-5678 입니다
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+              example:
+                masked: 주민번호 90****-1******, 카드 1234-****-****-3456, 연락처 010-****-5678 입니다
+                count: 3
+                hits:
+                - name: 카드번호
+                  id: 1
+                  count: 1
+                - … 외 2건
+                qaPii: true
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4498,33 +4992,33 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                llm:
-                  model: ''
-                  enabled: false
-                index:
-                  docs: 139
-                  chunks: 354
-                  vocab: 3578
-                  dims: 4096
-                  used: 3227
-                  builtAtMillis: 1797874526870
-                  buildMs: 150
-                stt: 시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)
-                poc:
-                  stt: false
-                  classify: false
-                  summarize: false
-                time: '2026-12-21T17:35:27.892Z'
-                components:
-                - - 콜 인프라 (Amazon Connect)
-                  - … 외 2건
-                - … 외 8건
                 kms:
                   docs: 139
                   types: 135
                   dup: 14
                   conflict: 4
                   noType: 1
+                components:
+                - - 콜 인프라 (Amazon Connect)
+                  - … 외 2건
+                - … 외 8건
+                time: '2026-12-21T18:19:25.828Z'
+                poc:
+                  summarize: false
+                  classify: false
+                  stt: false
+                stt: 시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)
+                index:
+                  docs: 139
+                  chunks: 354
+                  vocab: 3578
+                  dims: 4096
+                  used: 3227
+                  builtAtMillis: 1797877164840
+                  buildMs: 95
+                llm:
+                  model: ''
+                  enabled: false
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4556,16 +5050,16 @@ paths:
                   additionalProperties:
                     type: string
               example:
-              - status: 구축 예정
-                flow: Amazon Connect → WiseN
-                name: 콜 이벤트
+              - id: IF-01
                 method: EventBridge → SQS
-                id: IF-01
-              - status: 구축 예정
-                flow: Amazon Connect → STT 게이트웨이
-                name: 실시간 통화 음성
+                name: 콜 이벤트
+                flow: Amazon Connect → WiseN
+                status: 구축 예정
+              - id: IF-02
                 method: Kinesis Video Streams
-                id: IF-02
+                name: 실시간 통화 음성
+                flow: Amazon Connect → STT 게이트웨이
+                status: 구축 예정
               - … 외 19건
         '400':
           description: 'bad_request: 입력 오류'
@@ -4595,79 +5089,79 @@ paths:
                 additionalProperties: {}
               example:
                 aiQa:
-                  timeoutMs: 30000
-                  breaker:
-                    lastAt: 1797874527059
-                    errors: 0
-                    lastError: ''
-                    name: ai-engine
-                    lastMs: 9
-                    calls: 35
-                    open: false
+                  mode: remote
+                  health:
+                    status: ok
+                    llm: down
+                    index: ready
+                    kms_count: 139
+                    model: local-rule
+                  baseUrl: http://localhost:8080/engine-api
                   separate: true
-                  baseUrl: http://localhost:8080/engine-api
-                  health:
-                    status: ok
-                    llm: down
-                    index: ready
-                    kms_count: 139
-                    model: local-rule
-                  mode: remote
-                ai:
-                  baseUrl: http://localhost:8080/engine-api
-                  mode: remote
-                  timeoutsMs:
-                    recommend: 1500
-                    qa: 30000
-                    summary: 5000
-                    answer: 3000
-                    ta: 1500
-                    search: 3000
                   breaker:
-                    lastAt: 1797874527059
-                    errors: 0
-                    lastError: ''
-                    name: ai-engine
-                    lastMs: 9
+                    open: false
                     calls: 35
-                    open: false
+                    lastMs: 7
+                    name: ai-engine
+                    lastError: ''
+                    errors: 0
+                    lastAt: 1797877165004
+                  timeoutMs: 30000
+                ai:
                   health:
                     status: ok
                     llm: down
                     index: ready
                     kms_count: 139
                     model: local-rule
+                  breaker:
+                    open: false
+                    calls: 35
+                    lastMs: 7
+                    name: ai-engine
+                    lastError: ''
+                    errors: 0
+                    lastAt: 1797877165004
+                  timeoutsMs:
+                    search: 3000
+                    ta: 1500
+                    answer: 3000
+                    summary: 5000
+                    qa: 30000
+                    recommend: 1500
+                  mode: remote
+                  baseUrl: http://localhost:8080/engine-api
                 stt:
-                  chunkMs: 200
-                  breaker:
-                    lastAt: 1797874522166
-                    errors: 0
-                    lastError: ''
-                    name: stt
-                    lastMs: 12
-                    calls: 7
-                    open: false
-                  sampleRate: 8000
-                  wsUrl: ws://127.0.0.1:8080/stt-sim/stream
-                  mode: sim
                   agentChannel: 1
-                poc:
-                  classify: false
+                  mode: sim
+                  wsUrl: ws://127.0.0.1:8080/stt-sim/stream
+                  sampleRate: 8000
                   breaker:
-                    lastAt: 0
-                    errors: 0
-                    lastError: ''
-                    name: poc-v1
-                    lastMs: -1
-                    calls: 0
                     open: false
-                  stt: false
-                  baseUrl: https://hyundai-ezwell-poc.wisenstt.com
-                  summarize: false
+                    calls: 7
+                    lastMs: 13
+                    name: stt
+                    lastError: ''
+                    errors: 0
+                    lastAt: 1797877160473
+                  chunkMs: 200
+                poc:
                   keySet: false
+                  summarize: false
+                  baseUrl: https://hyundai-ezwell-poc.wisenstt.com
+                  stt: false
+                  breaker:
+                    open: false
+                    calls: 0
+                    lastMs: -1
+                    name: poc-v1
+                    lastError: ''
+                    errors: 0
+                    lastAt: 0
+                  classify: false
                 llm:
-                  mode: 'off'
                   use: AI QA 채점(qa_score)·요약 대체 경로
+                  mode: 'off'
                   model: ''
         '400':
           description: 'bad_request: 입력 오류'
@@ -4701,8 +5195,8 @@ paths:
                 vocab: 3578
                 dims: 4096
                 used: 3227
-                builtAtMillis: 1797874526693
-                buildMs: 112
+                builtAtMillis: 1797877164725
+                buildMs: 87
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -4733,8 +5227,8 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - score: 1
-                title: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+              - title: '[복지몰] 비밀번호 초기화 > 본인인증 운영 > 본인인증 완료 고객'
+                score: 1
                 n: 54
         '400':
           description: 'bad_request: 입력 오류'
@@ -4787,12 +5281,12 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - id: S01
+              - lines: 11
                 title: 모바일 앱 로그인 실패
-                lines: 11
-              - id: S02
+                id: S01
+              - lines: 11
                 title: 출고지연보상 신청
-                lines: 11
+                id: S02
               - … 외 11건
         '400':
           description: 'bad_request: 입력 오류'
@@ -4946,6 +5440,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
+                model: ''
                 rubric:
                   id: default
                   name: KSQI 기본안
@@ -4972,7 +5467,6 @@ paths:
                     A: 91.0
                     B: 85.0
                     C: 75.0
-                model: ''
                 engine: llm
         '400':
           description: 'bad_request: 입력 오류'
@@ -5054,6 +5548,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
+                model: ''
                 rubric:
                   id: default
                   name: KSQI 기본안
@@ -5080,7 +5575,6 @@ paths:
                     A: 91.0
                     B: 85.0
                     C: 75.0
-                model: ''
                 engine: llm
         '400':
           description: 'bad_request: 입력 오류'
@@ -5118,20 +5612,20 @@ paths:
                   type: object
                   additionalProperties: {}
               example:
-              - examples:
+              - name: 공감·쿠션 표현
+                rate: 72
+                calls: 25
+                item: empathy
+                examples:
                 - A1021-2026-12-10-2
                 - … 외 4건
-                item: empathy
+              - name: 추가 문의 확인·끝인사
+                rate: 86
                 calls: 25
-                rate: 72
-                name: 공감·쿠션 표현
-              - examples:
+                item: close
+                examples:
                 - A1021-2026-12-10-2
                 - … 외 3건
-                item: close
-                calls: 25
-                rate: 86
-                name: 추가 문의 확인·끝인사
               - … 외 6건
         '400':
           description: 'bad_request: 입력 오류'
@@ -5171,10 +5665,10 @@ paths:
                 status: auto
                 eng: rule
                 items:
-                - a: 맞이인사
-                  sc: 10.0
+                - id: greet
                   w: 10
-                  id: greet
+                  sc: 10.0
+                  a: 맞이인사
                 - … 외 7건
                 type: 택배사지연분실
                 kw:
@@ -5189,10 +5683,10 @@ paths:
                 status: auto
                 eng: rule
                 items:
-                - a: 맞이인사
-                  sc: 10.0
+                - id: greet
                   w: 10
-                  id: greet
+                  sc: 10.0
+                  a: 맞이인사
                 - … 외 7건
                 type: 배송지연보상
                 kw:
@@ -5352,8 +5846,8 @@ paths:
                 rubricId: ksqi
                 rubricVersion: 1
                 lines:
-                - t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
-                  r: a
+                - r: a
+                  t: 감사합니다. 이지웰 고객센터 상담사 김하늘입니다. 무엇을 도와드릴까요?
                 - … 외 7건
                 qa:
                   items:
@@ -5523,9 +6017,10 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                tokens:
-                - 출고
-                - … 외 3건
+                engine:
+                  status: ok
+                  ms: 1
+                ms: 18.14476
                 items:
                 - n: 17
                   title: '[복지SHOP] 출고지연보상 신청 결과 확인 방법 문의'
@@ -5547,10 +6042,88 @@ paths:
                   related: []
                   representative: true
                 - … 외 2건
-                ms: 18.840874
-                engine:
-                  ms: 2
-                  status: ok
+                tokens:
+                - 출고
+                - … 외 3건
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/keywords/stt-vocabulary:
+    get:
+      tags:
+      - 키워드·마스킹
+      summary: STT 커스텀 어휘 (Amazon Connect·Contact Lens 형식 Phrase·IPA·SoundsLike·DisplayAs)
+      description: '권한: km. download=true 면 txt 파일로 받음. 한국어 Phrase 는 한글·영문·하이픈·마침표만, 파일 50KB 이하'
+      operationId: vocabulary
+      parameters:
+      - name: download
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+              example:
+                count: 50
+                bytes: 710
+                limitBytes: 51200
+                skipped: []
+                text: "Phrase\tIPA\tSoundsLike\tDisplayAs\n오류\t\t\t\n소멸\t\t\t\n연동\t\t\t\n유효기간\t\t\t\n패널티\t\t\t\n경찰청\t\t\t\n기본배송지\t\t\t\n재입고\t\t\t\n장바구니\t\t\t\n상품평\t\t\t\n적립\t\t\t\n지급\t\t\t\n배송완료\t…"
+        '400':
+          description: 'bad_request: 입력 오류'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: 'forbidden: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/v1/keywords/effective:
+    get:
+      tags:
+      - 키워드·마스킹
+      summary: '지금 적용 중인 업무용어 (출처: type 상담유형 · kms KMS 말머리 · user 등록)와 제외어로 빠진 자동 후보'
+      description: '권한: 로그인'
+      operationId: effective
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+              example:
+                total: 198
+                bySource:
+                  user: 27
+                  type: 157
+                  kms: 14
+                terms:
+                - word: 주문
+                  source: type
+                - … 외 197건
+                excluded:
+                - 상품문의
+                - … 외 48건
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -5579,32 +6152,32 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                agents:
-                - name: 김하늘
-                  passRate: 68
-                  team: 복지몰 1팀
-                  count: 25
-                  id: A1021
-                  avg: 93.6
-                types:
-                - count: 6
-                  type: 포인트문의
-                - … 외 5건
+                scope: agent
+                review: 6
+                passLine: 91.0
+                items:
+                - name: 첫인사 (인사·소속·이름)
+                  rate: 96
+                - … 외 7건
+                passRate: 68
+                avg: 93.6
+                count: 25
                 days:
-                - avg: 95.0
-                  date: '2026-12-15'
+                - date: '2026-12-15'
+                  avg: 95.0
                   count: 4
                 - … 외 5건
-                count: 25
-                avg: 93.6
-                passRate: 68
-                items:
-                - rate: 96
-                  name: 첫인사 (인사·소속·이름)
-                - … 외 7건
-                passLine: 91.0
-                review: 6
-                scope: agent
+                types:
+                - type: 포인트문의
+                  count: 6
+                - … 외 5건
+                agents:
+                - avg: 93.6
+                  id: A1021
+                  count: 25
+                  team: 복지몰 1팀
+                  passRate: 68
+                  name: 김하늘
         '400':
           description: 'bad_request: 입력 오류'
           content:
@@ -5639,7 +6212,7 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 agentName: 김하늘
                 scenarioId: S01
@@ -5654,7 +6227,7 @@ paths:
                 seq: 19
                 scriptLength: 11
                 position: 1
-                startedAt: 1797874518943
+                startedAt: 1797877157252
                 segments:
                 - idx: 0
                   r: c
@@ -5668,38 +6241,38 @@ paths:
                   sent: neg
                 analysis:
                   classification:
-                    large: 시스템문의
-                    code: CT2000203
-                    confidence: 74
-                    small: ID/PW문의
                     middle: 사이트 로그인
+                    small: ID/PW문의
+                    confidence: 74
+                    code: CT2000203
+                    large: 시스템문의
                     alt:
-                      large: 시스템문의
-                      code: CT2000201
-                      confidence: 15
-                      small: 로그인방법문의
                       middle: 사이트 로그인
+                      small: 로그인방법문의
+                      confidence: 15
+                      code: CT2000201
+                      large: 시스템문의
                     candidates:
-                    - large: 시스템문의
-                      code: CT2000203
-                      confidence: 74
+                    - middle: 사이트 로그인
                       small: ID/PW문의
-                      middle: 사이트 로그인
-                    - large: 시스템문의
-                      code: CT2000201
-                      confidence: 15
-                      small: 로그인방법문의
-                      middle: 사이트 로그인
-                    selected:
+                      confidence: 74
+                      code: CT2000203
                       large: 시스템문의
-                      code: CT2000201
+                    - middle: 사이트 로그인
                       small: 로그인방법문의
+                      confidence: 15
+                      code: CT2000201
+                      large: 시스템문의
+                    selected:
                       middle: 사이트 로그인
+                      small: 로그인방법문의
+                      code: CT2000201
+                      large: 시스템문의
                       by: agent
-                      at: 02:35:19
+                      at: 03:19:17
                   similar:
-                  - title: '[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)'
-                    n: 1
+                  - n: 1
+                    title: '[비밀번호초기화] 최초 로그인 고객 처리방법(미인증 고객)'
                   - … 외 4건
                   keywords:
                   - 로그인
@@ -5770,11 +6343,11 @@ paths:
                     evidence: '* 아이디나 비밀번호를 분실하신 경우, 로그인 화면 하단의 [사번/아이디 찾기] 또는 [비밀번호 재설정]을 이용하도록 안내 필요'
                     lead: "복지몰 접속 후 아래 단계로 로그인 가능합니다. \n1. 복지몰 홈페이지 접속 \n2. 그룹사을 선택합니다. (생략되는 고객사 있음)\n3. 아이디(사번)와 비밀번호를 입력하여 로그인합니다.\n* 아이디나 비밀번호를 분실하…"
                   nextAction:
+                    text: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…'
+                    sourceKmsNo: 54
                     steps:
                     - 초기비밀번호 정책 언급가능 / 실제 초기비밀번호 언급 불가
                     - … 외 3건
-                    sourceKmsNo: 54
-                    text: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…'
                     answer: '본인인증 완료 고객은 아래 내용에 따라 업무를 처리합니다. 1. 비밀번호를 알고 있는 경우 : 추가 정보(생년월일, 사번 등) 확인 후 PW 오류 횟수를 초기화 후 로그인 재시도 안내 2. 비밀번호를 분실한 경우 :…'
                     answerSources:
                     - kms_no: 54
@@ -5800,20 +6373,20 @@ paths:
                     intents: []
                   maskTotal: 0
                   timing:
-                    assistMs: 1.425445
-                    taMs: 1.830086
+                    taMs: 2.155403
+                    assistMs: 2.118952
                   engine:
                     mode: remote
                     ta:
-                      status: ok
                       matched: true
+                      status: ok
                       ms: 1
                     recommend:
+                      status: ok
                       ms: 1
-                      status: ok
                     answer:
-                      ms: 0
                       status: ok
+                      ms: 0
                   scripts:
                   - id: 1
                     stage: open
@@ -5829,30 +6402,30 @@ paths:
                     why: 고객 부정 감정
                   - … 외 3건
                 summary:
-                  ms: 3017.774356
-                  keywords:
-                  - 로그인
-                  - … 외 3건
-                  edited: false
-                  inquiry: '사이트 로그인 · 로그인방법문의 — 고객: "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"'
-                  confirmed: false
-                  action: ''
-                  by: rule
+                  result: ' (후속 조치 없음)'
                   recommendedKms:
                   - 58
                   - … 외 2건
-                  result: ' (후속 조치 없음)'
+                  by: rule
+                  action: ''
+                  confirmed: false
+                  inquiry: '사이트 로그인 · 로그인방법문의 — 고객: "앱 로그인이 안 되는데 비밀번호를 여러 번 틀렸어요"'
+                  edited: false
+                  keywords:
+                  - 로그인
+                  - … 외 3건
+                  ms: 3013.560403
                   consultType:
-                    small: 로그인방법문의
-                    middle: 사이트 로그인
-                    code: CT2000201
                     large: 시스템문의
+                    code: CT2000201
+                    middle: 사이트 로그인
+                    small: 로그인방법문의
                     by: agent
                   followUps: []
                   durationSec: 3
                   kmsDocs:
-                  - title: '[복지몰] PC에서 로그인은 어떻게 하나요?'
-                    n: 58
+                  - n: 58
+                    title: '[복지몰] PC에서 로그인은 어떻게 하나요?'
                   - … 외 2건
                 qa:
                   items:
@@ -5883,15 +6456,15 @@ paths:
                   grade: D
                   pass: false
                   engine: rule
-                  ms: 0.561231
+                  ms: 0.641883
                   rubric:
                     id: ksqi
                     name: KSQI 기본안
                     version: 1
                     std: KSQI
                     th:
-                      pass: 91.0
                       review: 85.0
+                      pass: 91.0
                       conf: 60
                     items:
                       ivr:
@@ -5938,9 +6511,9 @@ paths:
                           감사합니다|좋은 하루'
                   llm: true
                 timings:
-                - g: 3000
+                - v: 1.014225
                   k: '발화 #1 분류'
-                  v: 1.175424
+                  g: 3000
                 - … 외 13건
         '400':
           description: 'bad_request: 입력 오류'
@@ -5985,10 +6558,10 @@ paths:
                   additionalProperties: {}
               example:
               - id: 2436
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 date: '2026-12-22'
-                shownAt: '2026-12-22T02:35:18'
+                shownAt: '2026-12-22T03:19:17'
                 kind: doc
                 kindName: 업무지식
                 ref: '54'
@@ -6005,10 +6578,10 @@ paths:
                 vote: 1
                 seed: false
               - id: 2437
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 date: '2026-12-22'
-                shownAt: '2026-12-22T02:35:18'
+                shownAt: '2026-12-22T03:19:17'
                 kind: doc
                 kindName: 업무지식
                 ref: '53'
@@ -6065,16 +6638,16 @@ paths:
                 type: object
                 additionalProperties: {}
               example:
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 consultType:
-                  small: 로그인방법문의
-                  middle: 사이트 로그인
-                  code: CT2000201
                   large: 시스템문의
+                  code: CT2000201
+                  middle: 사이트 로그인
+                  small: 로그인방법문의
                   by: agent
                 summary:
-                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   action: 본인 확인 후 비밀번호 초기화 안내
+                  inquiry: 앱 로그인 실패 (비밀번호 오류 횟수 초과)
                   result: 고객이 재설정 후 로그인 확인
                 keywords:
                 - 로그인
@@ -6126,12 +6699,12 @@ paths:
                   $ref: '#/components/schemas/AuditEntity'
               example:
               - actor: M0101
-                at: '2026-12-21T17:35:26.870776Z'
+                at: '2026-12-21T18:19:24.841046Z'
                 id: 30
                 message: '다시 학습 (재색인): 조각 354개'
                 target: search
               - actor: M0101
-                at: '2026-12-21T17:35:26.569546Z'
+                at: '2026-12-21T18:19:24.628399Z'
                 id: 29
                 message: '검색 설정 저장: 키워드↔의미 0.5, 추천 개수 3, 최소 적합도 0.12, 동의어 0줄, 업무용어 0개'
                 target: search
@@ -6306,10 +6879,10 @@ paths:
                   additionalProperties: {}
               example:
               - id: 2449
-                callId: C20261222-763D0A
+                callId: C20261222-042AE1
                 agentId: A1021
                 date: '2026-12-22'
-                shownAt: '2026-12-22T02:35:19'
+                shownAt: '2026-12-22T03:19:17'
                 kind: nba
                 kindName: 다음 할 일
                 ref: '5'
@@ -6326,10 +6899,10 @@ paths:
                 vote: 0
                 seed: false
               - id: 2448
-                callId: C20261222-0412BF
+                callId: C20261222-9ED148
                 agentId: A1021
                 date: '2026-12-22'
-                shownAt: '2026-12-22T02:35:18'
+                shownAt: '2026-12-22T03:19:17'
                 kind: nba
                 kindName: 다음 할 일
                 ref: '4'
@@ -6379,11 +6952,11 @@ paths:
                   code: console
                 - … 외 7건
                 roles:
-                - users: 14
-                  role: agent
+                - name: 상담사
                   features:
                   - console
-                  name: 상담사
+                  role: agent
+                  users: 14
                 - … 외 3건
         '400':
           description: 'bad_request: 입력 오류'
@@ -6656,6 +7229,31 @@ components:
           type: string
         kind:
           type: string
+    KeywordEntity:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        word:
+          type: string
+        kind:
+          type: string
+        category:
+          type: string
+        display:
+          type: string
+        stt:
+          type: boolean
+        active:
+          type: boolean
+        memo:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
     TypeInput:
       type: object
       properties:
@@ -6785,6 +7383,34 @@ components:
           type: array
           items:
             type: string
+    MaskRuleEntity:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        name:
+          type: string
+        pattern:
+          type: string
+        replacement:
+          type: string
+        sample:
+          type: string
+        sortNo:
+          type: integer
+          format: int32
+        qaPii:
+          type: boolean
+        active:
+          type: boolean
+        memo:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
     Input:
       type: object
       properties:
@@ -6873,6 +7499,15 @@ components:
       type: object
       properties:
         rubricId:
+          type: string
+    BulkInput:
+      type: object
+      properties:
+        kind:
+          type: string
+        words:
+          type: string
+        category:
           type: string
     IngestSegment:
       type: object
@@ -7000,6 +7635,13 @@ components:
           type: string
         neg:
           type: boolean
+    MaskTestInput:
+      type: object
+      properties:
+        text:
+          type: string
+        rule:
+          $ref: '#/components/schemas/MaskRuleEntity'
     IndexRequest:
       type: object
       properties:
@@ -7117,6 +7759,7 @@ tags:
 - name: 상담 지원
 - name: STT 연동
 - name: 지식 관리
+- name: 키워드·마스킹
 - name: 품질 관리
 - name: 평가기준
 - name: 코칭

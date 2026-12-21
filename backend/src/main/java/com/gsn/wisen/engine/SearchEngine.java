@@ -26,7 +26,7 @@ public class SearchEngine {
     private static final class Index {
         List<Doc> docs; Map<Integer, Doc> byN; Map<String, TypeCode> byC; List<TypeCode> types;
         List<DocTf> tfs; Map<String, Integer> df; double avg; List<Chunk> chunks; float[] cidf;
-        List<Syn> syn; List<String> terms; Settings settings; Map<Integer, Integer> feedback; Stats stats;
+        List<Syn> syn; List<String> terms; Map<String, String> termSrc; List<String> excluded; Settings settings; Map<Integer, Integer> feedback; Stats stats;
     }
     private record Syn(Pattern re, String to) {}
 
@@ -38,7 +38,7 @@ public class SearchEngine {
         x.byC = new HashMap<>(); for (TypeCode t : types) x.byC.put(t.c(), t);
         List<Text.Syn> syns = new ArrayList<>(Text.BASE_SYN); syns.addAll(Text.userSyn(settings.syn()));
         x.syn = syns.stream().map(s -> new Syn(s.re(), s.to())).toList();
-        x.terms = buildTerms(types, docs, settings);
+        buildTerms(x, types, docs, settings);
         x.tfs = new ArrayList<>(); x.df = new HashMap<>(); x.chunks = new ArrayList<>();
         List<Map<Integer, Integer>> grams = new ArrayList<>();
         List<Chunk> raw = new ArrayList<>();
@@ -82,16 +82,24 @@ public class SearchEngine {
     public List<String> toks(String s) { return Text.toks(s, syns()); }
     public String norm(String s) { return Text.norm(s, syns()); }
 
-    private List<String> buildTerms(List<TypeCode> types, List<Doc> docs, Settings st) {
-        LinkedHashSet<String> s = new LinkedHashSet<>();
-        for (TypeCode t : types) for (String x : List.of(t.l(), t.m(), t.s())) for (String w : x.split("[/ ()]"))
-            if (w.length() >= 2 && !STOP.contains(w) && !w.endsWith("문의")) s.add(w);
+    /** 업무용어 = 상담유형 이름 + KMS 제목 [말머리] (제외어 빼고) + 등록 업무용어(키워드 관리). source: type · kms · user */
+    private void buildTerms(Index x, List<TypeCode> types, List<Doc> docs, Settings st) {
+        Set<String> stop = new HashSet<>();
+        if (st.stops() == null) stop.addAll(STOP); else for (String w : st.stops().split("[\\n,]")) { w = w.trim(); if (!w.isEmpty()) stop.add(w); }
+        LinkedHashMap<String, String> s = new LinkedHashMap<>(); LinkedHashSet<String> ex = new LinkedHashSet<>();
+        for (TypeCode t : types) for (String v : List.of(t.l(), t.m(), t.s())) for (String w : v.split("[/ ()]"))
+            if (w.length() >= 2) { if (stop.contains(w) || w.endsWith("문의")) ex.add(w); else s.putIfAbsent(w, "type"); }
         var br = Pattern.compile("\\[([^\\]]+)\\]");
-        for (Doc d : docs) { var m = br.matcher(d.t()); while (m.find()) for (String w : m.group(1).split("[/ ,]")) if (w.length() >= 2 && !STOP.contains(w)) s.add(w); }
-        s.addAll(Arrays.asList(EXTRA));
-        if (st.terms() != null) for (String w : st.terms().split("[\\n,]")) { w = w.trim(); if (w.length() > 1) s.add(w); }
-        return new ArrayList<>(s);
+        for (Doc d : docs) { var m = br.matcher(d.t()); while (m.find()) for (String w : m.group(1).split("[/ ,]")) if (w.length() >= 2) { if (stop.contains(w)) ex.add(w); else s.putIfAbsent(w, "kms"); } }
+        if (st.stops() == null) for (String w : EXTRA) s.putIfAbsent(w, "user");
+        if (st.terms() != null) for (String w : st.terms().split("[\\n,]")) { w = w.trim(); if (!w.isEmpty()) s.putIfAbsent(w, "user"); }
+        ex.removeAll(s.keySet());
+        x.termSrc = Collections.unmodifiableMap(s); x.terms = new ArrayList<>(s.keySet()); x.excluded = new ArrayList<>(ex);
     }
+
+    /** 키워드 관리 화면: 지금 적용 중인 업무용어와 출처, 제외어 때문에 빠진 자동 추출 후보. */
+    public Map<String, String> termSources() { return idx == null ? Map.of() : idx.termSrc; }
+    public List<String> excludedTerms() { return idx == null ? List.of() : idx.excluded; }
 
     public List<String> chunkify(Doc d) {
         List<String> parts = new ArrayList<>();

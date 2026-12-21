@@ -30,6 +30,8 @@ for s in sets.get('list', []):
     try:
         for v in json.loads(vs): rec(f"/rubrics/{s['id']}/versions/{v.get('version', v) if isinstance(v, dict) else v}", 'M0101')
     except Exception: pass
+# 키워드·마스킹 규칙 (관리자 권한 GET 이라 관리자로 한 번만 녹화, 다른 계정도 이 값을 씀)
+for p in ('/keywords', '/admin/mask-rules'): rec(p, 'S0001')
 for s in json.loads(get('/admin/scenarios', 'S0001')[1]): rec(f"/admin/scenarios/{s['id']}", 'S0001')
 for r in json.loads(get('/qa/results?full=true', 'M0101')[1]): rec(f"/qa/results/{r['id']}", 'M0101')
 print(json.dumps({'bodies': bodies, 'keys': keys}, ensure_ascii=False))

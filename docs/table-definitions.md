@@ -2,7 +2,7 @@
 
 `tools/dbdoc/gen.py` 가 Flyway DDL(`backend/src/main/resources/db/migration/V*.sql`)에서 만든 문서입니다. 스키마를 바꾸면 다시 돌립니다. 테이블 개요·시드·연결은 [database.md](database.md)에 있습니다.
 
-테이블 19개 · 컬럼 150개 · 인덱스 10개 (V1~V5). 형식은 PostgreSQL 16 기준이고, PC 데모는 같은 SQL 을 H2(PostgreSQL 모드)로 돌립니다.
+테이블 21개 · 컬럼 171개 · 인덱스 11개 (V1~V6). 형식은 PostgreSQL 16 기준이고, PC 데모는 같은 SQL 을 H2(PostgreSQL 모드)로 돌립니다.
 
 ## 목록
 
@@ -15,6 +15,8 @@
 | 지식·검색 | `kms_doc` | KMS 상담지식(FAQ·업무지식) | 11 | V1 |
 | 지식·검색 | `search_setting` | 하이브리드 검색 설정(1행) | 6 | V1 |
 | 지식·검색 | `recommend_feedback` | 추천 지식 피드백 누적 점수 | 2 | V1 |
+| 키워드·마스킹 | `keyword` | 키워드 관리(업무용어·제외어) | 10 | V6 |
+| 키워드·마스킹 | `mask_rule` | 개인정보 마스킹 규칙 | 11 | V6 |
 | Agent Assist 추천 | `assist_script` | 등록 상담 스크립트 | 11 | V5 |
 | Agent Assist 추천 | `nba_rule` | 다음 할 일(NBA) 룰 | 11 | V5 |
 | Agent Assist 추천 | `recommend_log` | 추천 이력(건별 추천·근거·클릭·채택) | 20 | V5 |
@@ -101,7 +103,7 @@
 | `min_score` | double precision |  | Y |  | 추천 최소 점수 |
 | `topk` | integer |  | Y |  | 추천 개수 |
 | `synonyms` | varchar(100000) |  |  |  | 동의어 사전(줄 단위) |
-| `terms` | varchar(100000) |  |  |  | 업무용어(대화록 밑줄·키워드) |
+| `terms` | varchar(100000) |  |  |  | 업무용어(호환용. 새 업무용어는 keyword 테이블) |
 
 ### recommend_feedback · 추천 지식 피드백 누적 점수
 
@@ -109,6 +111,41 @@
 |---|---|---|---|---|---|
 | `kms_no` | integer | PK | Y |  | 지식 번호 (kms_doc.n) |
 | `score` | integer |  | Y |  | 적합 +1 · 부적합 -1 누적 |
+
+## 키워드·마스킹
+
+### keyword · 키워드 관리(업무용어·제외어)
+
+| 컬럼 | 형식 | PK | NOT NULL | 기본값 | 설명 |
+|---|---|---|---|---|---|
+| `id` | integer | PK | Y |  | 키워드 번호 (업무용어 1~, 제외어 101~ 시드) |
+| `word` | varchar(60) |  | Y |  | 키워드 (업무용어·제외어, 60자 이내) |
+| `kind` | varchar(10) |  | Y |  | term 업무용어 · stop 제외어 |
+| `category` | varchar(20) |  |  |  | 분류 (상품·주문, 결제·포인트, 배송, 회원·로그인, 기본 등) |
+| `display` | varchar(60) |  |  |  | STT 사전 표기(DisplayAs). 비우면 word |
+| `stt` | boolean |  | Y | true | STT 커스텀 어휘 파일로 내보냄 (term 만) |
+| `active` | boolean |  | Y | true | 사용 여부 |
+| `memo` | varchar(200) |  |  |  | 메모 |
+| `updated_at` | timestamp(6) with time zone |  |  |  | 수정 시각 |
+| `updated_by` | varchar(20) |  |  |  | 수정자 사번 |
+
+인덱스: `ux_keyword` (kind,word, 유일)
+
+### mask_rule · 개인정보 마스킹 규칙
+
+| 컬럼 | 형식 | PK | NOT NULL | 기본값 | 설명 |
+|---|---|---|---|---|---|
+| `id` | integer | PK | Y |  | 규칙 번호 |
+| `name` | varchar(40) |  | Y |  | 규칙 이름 (예: 주민등록번호) |
+| `pattern` | varchar(500) |  | Y |  | 정규식 (Java·JS 공통 문법) |
+| `replacement` | varchar(100) |  | Y |  | 마스킹 형식 ($1~$9 = 괄호 그룹, 나머지 문자는 그대로) |
+| `sample` | varchar(200) |  |  |  | 예시 문장. 저장할 때 이 예시가 실제로 마스킹되는지 검사 |
+| `sort_no` | integer |  | Y | 0 | 작을수록 먼저 |
+| `qa_pii` | boolean |  | Y | true | AI QA '개인정보 노출' 항목 판정에 씀 |
+| `active` | boolean |  | Y | true | 사용 여부 |
+| `memo` | varchar(300) |  |  |  | 메모 (근거·주의) |
+| `updated_at` | timestamp(6) with time zone |  |  |  | 수정 시각 |
+| `updated_by` | varchar(20) |  |  |  | 수정자 사번 |
 
 ## Agent Assist 추천
 

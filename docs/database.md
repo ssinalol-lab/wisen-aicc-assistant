@@ -14,12 +14,13 @@
 | `V3__seed_calls.sql` | 채점된 과거 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준 |
 | `V4__engine_link.sql` | 엔진 연동 설정 `engine_link` (POC 연동 서버 주소·API Key·기능별 사용 여부, 키·값) |
 | `V5__assist_recommend.sql` | 고객사 12/18 질의답변(SFR-029) 반영: `kms_doc.kind`(faq·doc, FAQ 22건 지정), 상담 스크립트 `assist_script` 25건, 다음 할 일 룰 `nba_rule` 28건, 추천 이력 `recommend_log` |
+| `V6__keyword_mask.sql` | 키워드 관리 `keyword`(업무용어 50·제외어 38)와 개인정보 마스킹 규칙 `mask_rule`(고객사 Q23 대상 포함 10개) |
 
-스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V6__설명.sql`처럼 새 파일을 추가합니다.
+스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V7__설명.sql`처럼 새 파일을 추가합니다.
 
 ## 테이블
 
-컬럼별 형식·NOT NULL·기본값·설명과 인덱스는 [테이블 정의서](table-definitions.md)(생성기 `tools/dbdoc/gen.py`, 컬럼 150개)에 있습니다.
+컬럼별 형식·NOT NULL·기본값·설명과 인덱스는 [테이블 정의서](table-definitions.md)(생성기 `tools/dbdoc/gen.py`, 컬럼 171개)에 있습니다.
 
 | 영역 | 테이블 | 설명 |
 |---|---|---|
@@ -28,7 +29,9 @@
 | | `audit_log` | 감사 로그 |
 | 지식·검색 | `consult_type` | 상담유형 대 > 중 > 소 |
 | | `kms_doc` | KMS 상담지식 (원문은 `original`에 JSON). `kind` = faq(질문·답변 쌍) · doc(업무지식: KMS·매뉴얼·공지) |
-| | `search_setting` | 하이브리드 검색 가중치·추천 개수·최소 점수·동의어·업무용어 |
+| | `search_setting` | 하이브리드 검색 가중치·추천 개수·최소 점수·동의어 (업무용어 `terms` 는 호환용으로만 읽음) |
+| 키워드·마스킹 | `keyword` | 키워드 관리: kind = term(업무용어: 대화록 밑줄·TA 키워드·STT 커스텀 어휘) · stop(제외어: 자동 추출에서 뺌), category, display(STT DisplayAs), stt(STT 사전 포함), active. (kind, word) 유일 |
+| | `mask_rule` | 개인정보 마스킹 규칙: pattern(Java·JS 공통 정규식), replacement($1~$9 + 문자), sample(저장 시 마스킹 확인), sort_no(작은 것부터 적용), qa_pii(AI QA 개인정보 판정 포함), active |
 | | `recommend_feedback` | 추천 지식 피드백 점수 |
 | Agent Assist 추천 | `assist_script` | 등록 상담 스크립트: codes(유형 코드 접두어, 쉼표·비우면 모든 유형), stage(open·verify·empathy·guide·hold·close), title, body(`{상담사}` 치환), keywords(\| 구분), kms_no(근거 지식), sort_no, active |
 | | `nba_rule` | 다음 할 일 룰: codes, cond(always·keyword·neg), keywords, action, category(확인·처리·안내·이관·후속), kms_no, priority(작을수록 먼저), active |

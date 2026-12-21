@@ -6,6 +6,7 @@
  * - 고객 발화 확정마다 /v1/classify, 통화 종료 시 /v1/summarize. 지식 추천은 녹화한 KMS 목록으로 브라우저에서 계산한다.
  */
 import { aiBusy } from '../lib/busy'
+import * as DICT from './dict'
 import * as QA from './qa'
 export type Poc = { baseUrl: string; apiKey: string; stt: boolean; classify: boolean; summarize: boolean; sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number; qaBaseUrl?: string; qa?: boolean; qaMs?: number; updatedAt?: string; updatedBy?: string }
 const KEY = 'wisen-poc'
@@ -143,14 +144,8 @@ const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); ret
 const NEG = /안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|잃어버|없어요/, POS = /감사|고맙|좋네|좋아요|알겠습니다|그럼 그렇게/
 const toks = (s: string) => [...new Set((s.match(/[가-힣A-Za-z0-9]{2,}/g) || []).filter((w) => !/^(네|예|아|음|그럼|지금|혹시|그리고|제가|저희|고객님|있는데요|있어요|해요|했어요|합니다|입니다)$/.test(w)))]
 
-/** 개인정보 가림 (백엔드 Text.mask 와 같은 규칙: 휴대폰 가운데, 생년월일 뒤 4자리, 사번) */
-export function maskText(t: string) {
-  let c = 0
-  t = t.replace(/(01[016789])-?(\d{3,4})-?(\d{4})/g, (_m, a, _b, d) => { c++; return `${a}-****-${d}` })
-  t = t.replace(/(?<![A-Za-z0-9_])(\d{2})(\d{4})(?![A-Za-z0-9_])/g, (_m, a) => { c++; return `${a}****` })
-  t = t.replace(/(?<![A-Za-z0-9_])([A-Z])(\d{2})(\d{3})(?![A-Za-z0-9_])/g, (_m, a, b) => { c++; return `${a}${b}***` })
-  return { text: t, count: c }
-}
+/** 개인정보 마스킹 (백엔드 Text.mask 와 같은 규칙: 통합 어드민 > 시스템 > 개인정보 마스킹의 규칙을 순서대로) */
+export function maskText(t: string) { const m = DICT.mask(t); return { text: m.text, count: m.count } }
 
 export class LiveCall {
   h: Host; ws: WebSocket | null = null; timer = 0; idx = 0; finals = 0; sent: number[] = []; t0 = 0; seconds = 0; stopped = false; done = false; cls: any = null; lastClsMs = 0

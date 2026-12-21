@@ -459,3 +459,15 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wcon .wbar .ctl{flex:0 0 auto}
 #wcon .wbar .ctl button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;min-width:64px}
 #wcon .wbar>.seg{flex:0 0 auto}#wcon .wbar>.seg button{padding:0 9px}
+
+/* 키워드 관리 · 마스킹 규칙 */
+.kwall{display:flex;flex-wrap:wrap;gap:6px;max-height:420px;overflow:auto}
+.kw{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#e4e7ec);border-radius:999px;padding:2px 4px 2px 10px;font-size:12.5px;background:#fff}
+.kw small{font-size:10.5px;color:var(--faint,#98a2b3)}
+.kw.type{border-color:#b2ddff}.kw.kms{border-color:#d9d6fe}.kw.user{border-color:#a6f4c5;background:#f6fef9}
+.kw.off{color:var(--faint,#98a2b3);text-decoration:line-through;padding-right:10px}
+.kw .x{border:0;background:none;min-height:0;height:18px;width:18px;padding:0;line-height:1;color:var(--faint,#98a2b3);cursor:pointer;border-radius:50%}
+.kw .x:hover{background:#fef3f2;color:#b42318}
+.kwtest{margin-top:8px;padding:10px 12px;border-radius:10px;background:#f8f9fc;border:1px solid var(--line,#e4e7ec);line-height:1.7;font-size:13.5px}
+.kwtest u{text-decoration-color:#7a5af8;text-decoration-thickness:2px;text-underline-offset:3px}
+.mono,textarea.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}

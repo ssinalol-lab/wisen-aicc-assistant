@@ -4,6 +4,18 @@
 
 ## 0. 이번 판에서 바뀐 점
 
+### 0.00 2026-12-22 추가: 키워드 관리 · 개인정보 마스킹 관리
+
+| 항목 | 내용 |
+|---|---|
+| 키워드 관리 | 통합 어드민 > 지식 관리 > 키워드 관리 (`/admin/keywords`, 권한 km). 업무용어(분류·STT 표시형·STT 사전 포함 여부·사용·메모)와 제외어를 등록·일괄 추가·수정·삭제. "적용 중 전체" 보기는 상담유형 자동·KMS 말머리 자동·등록 업무용어를 출처별로 보여 주고, × 로 바로 제외어로 돌림. 저장하면 검색 색인을 다시 만들어 대화록 밑줄·TA 키워드·추천 근거 강조에 즉시 반영 |
+| STT 사전 내보내기 | 등록 업무용어 중 STT 포함분을 Amazon Connect·Contact Lens 커스텀 어휘 형식(Phrase·IPA·SoundsLike·DisplayAs 탭 구분, 50KB 제한, 숫자·공백 든 말은 제외 목록으로 표시)의 txt 로 내려받음 |
+| 개인정보 마스킹 | 통합 어드민 > 시스템 > 개인정보 마스킹 (`/admin/masking`, 수정 권한 sys). 규칙(이름·정규식·마스킹 형식 $1~$9·예시·순서·AI QA 판정 포함·사용)을 추가·수정·삭제·시험. 기본 10개에 고객사 Q23 Mute 대상(카드·주민·외국인등록·운전면허·계좌·여권)과 휴대폰·생년월일·사번 포함 |
+| 적용 위치 | STT 전사·직접 입력·전사 가져오기 모두 화면 표시·DB 저장·AI 엔진 전송 전에 같은 규칙으로 마스킹. AI QA 개인정보 노출 항목은 "QA 판정"이 켜진 규칙에 상담사 발화가 걸리면 감점 |
+| 검증 | 저장 전 서버에서 정규식 컴파일, Java 전용 문법 차단(단독 HTML 과 같은 동작), $n 그룹 범위, 빈 문자열 일치 금지, 예시 문장이 실제로 마스킹되는지 확인 |
+| DB | V6 `keyword`(업무용어 50·제외어 38 시드), `mask_rule`(10개 시드). 기존 `search_setting.terms` 는 호환용으로만 읽음 |
+| 단독 HTML | 같은 화면·API 를 브라우저 안에서 처리(이 브라우저에서만 반영) |
+
 ### 0.0 2026-12-21 추가: POC 연동 서버 (상담 분석 API v1)
 
 | 항목 | 내용 |
@@ -141,9 +153,9 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | 통합 어드민 | /admin/users, /admin/roles | 사용자, 역할별 권한 | users |
 | | /admin/rubric | 평가기준 | rubric |
 | | /admin/coaching | 코칭 과제 | coach |
-| | /admin/kms, /admin/types, /admin/index | 상담지식, 상담유형, 검색·학습 설정 | km |
+| | /admin/kms, /admin/types, /admin/index, /admin/keywords | 상담지식, 상담유형, 검색·학습 설정, 키워드 관리 | km |
 | | /admin/scenarios | 시연 시나리오 | km |
-| | /admin/guide, /admin/sys, /admin/audit | 운영 가이드, 연동 현황·규격, 감사 로그 | sys |
+| | /admin/guide, /admin/sys, /admin/engines, /admin/masking, /admin/audit | 운영 가이드, 연동 현황·규격, 엔진 연동 설정, 개인정보 마스킹, 감사 로그 | sys (마스킹 조회·시험은 로그인) |
 
 기능 키는 console, allqa, review, rubric, coach, km, sys, users 입니다. 로그인 응답(`GET /me`)의 features 로 메뉴와 버튼을 가리고, 서버가 API 마다 다시 검사합니다. 기본 역할 묶음은 상담사 console, 팀장 console·coach, QA 담당자 console·allqa·review·rubric·coach·km, 관리자 전체이며 통합 어드민에서 바꿉니다.
 
@@ -223,7 +235,9 @@ AI QA 결과는 현황 · 평가 대상 통화 · 통화 상세의 3단입니다
 | 화면 | 동작 | API |
 |---|---|---|
 | 상담지식(FAQ · 업무지식) | 목록·검색, 구분(FAQ·업무지식) 필터·편집, 수정/신규/중복/상충/미연결 필터, 편집·삭제·원본 되돌리기, xlsx·csv 가져오기 미리보기(신규·변경·동일)와 반영, 내보내기 | /kms, /import:preview, /import/{id}:apply, /kms:export |
-| 상담유형 · 검색·학습 설정 | 유형별 지식 수, 키워드↔의미 가중치·추천 개수·최소 적합도, 검색 시험, 동의어·업무용어, 재색인, AI 엔진 사전 처리 | /consult-types, /search/*, /admin/kms-index |
+| 상담유형 · 검색·학습 설정 | 유형별 지식 수, 키워드↔의미 가중치·추천 개수·최소 적합도, 검색 시험, 동의어 사전, 재색인, AI 엔진 사전 처리 | /consult-types, /search/*, /admin/kms-index |
+| 키워드 관리 | 등록 업무용어·제외어 목록(검색·분류 필터)·편집·일괄 추가, 적용 중 전체(출처별)와 제외된 자동 후보, 대화록 표시 시험(밑줄·마스킹), STT 사전 내보내기(txt) | /keywords, /keywords:bulk, /keywords/effective, /keywords/stt-vocabulary |
+| 개인정보 마스킹 | 규칙 목록(예시 → 결과, 시험 문장 적중 수), 편집·이 규칙 시험, 저장 규칙 전체 시험 | /admin/mask-rules, /admin/mask-rules/test |
 | Agent Assist 추천 | 상담 스크립트(단계·적용 유형 코드·키워드·근거 지식·순서·사용), 다음 할 일(NBA) 룰(조건·구분·우선순위·근거 지식), 룰 미리보기(유형·고객 발화 → 결과), 추천 이력·통계 | /assist/scripts, /assist/nba-rules, /assist/preview, /assist/recommend-logs, /assist/recommend-stats |
 | 시연 시나리오 | 목록, 녹취 전사 붙여넣기 → 상담사/고객 줄 미리보기 → 저장·수정·삭제 | /admin/scenarios |
 | 사용자·권한 | 계정 추가·수정·비활성, 역할별 기능 권한 | /admin/users, /admin/roles |
@@ -306,7 +320,7 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 
 ## 8. API
 
-응용 REST API 는 `/api/v1` 아래 104개(경로 84개)이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
+응용 REST API 는 `/api/v1` 아래 116개(경로 92개)이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
 
 | 분류 | 주요 API |
 |---|---|
@@ -319,11 +333,12 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 | 평가기준 | /rubrics, /rubrics/{id}(/meta, /teams, /default, /versions), /rubrics/test, /rubrics/rescore |
 | 코칭 | /coachings, :ack, :done, /coachings/acks |
 | 시연 시나리오 | /admin/scenarios, /admin/scenarios/parse |
+| 키워드·마스킹 | /keywords(:bulk, /effective, /stt-vocabulary), /admin/mask-rules(/test) |
 | 시스템·엔진 | /system/status, /system/interfaces, /system/engines, /admin/engine-link(/test, /qa-test), /admin/kms-index, /audit-logs |
 
 ## 9. 데이터 모델
 
-DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준, V4 는 엔진 연동 설정 engine_link, V5 는 Agent Assist 추천 범위(kms_doc.kind, 상담 스크립트 25건, NBA 룰 28건, 추천 이력)입니다. 지금은 테이블 19개·컬럼 150개이고, 컬럼별 정의는 [테이블 정의서](table-definitions.md)에 있습니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V6 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨지고, 시연용 추천 이력은 서버가 뜰 때마다 다시 만듭니다.
+DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준, V4 는 엔진 연동 설정 engine_link, V5 는 Agent Assist 추천 범위(kms_doc.kind, 상담 스크립트 25건, NBA 룰 28건, 추천 이력), V6 은 키워드 관리(keyword)와 개인정보 마스킹 규칙(mask_rule)입니다. 지금은 테이블 21개·컬럼 171개이고, 컬럼별 정의는 [테이블 정의서](table-definitions.md)에 있습니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V7 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨지고, 시연용 추천 이력은 서버가 뜰 때마다 다시 만듭니다.
 
 | 영역 | 테이블 | 주요 컬럼 |
 |---|---|---|
@@ -332,7 +347,9 @@ DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway
 | | audit_log | at, actor, target, message |
 | 지식·검색 | consult_type | code(소분류 코드), large, middle, small |
 | | kms_doc | n, title, answer, path, code, channel, conflict, source(원본·수정·신규), kind(faq·doc), original(가져온 원문 JSON), updated_at |
-| | search_setting | alpha(키워드↔의미), topk, min_score, synonyms, terms |
+| | search_setting | alpha(키워드↔의미), topk, min_score, synonyms, terms(호환용, 새 업무용어는 keyword) |
+| 키워드·마스킹 | keyword | id, word, kind(term 업무용어·stop 제외어), category, display(STT 표시형), stt, active, memo, updated_at·updated_by. (kind, word) 유일 |
+| | mask_rule | id, name, pattern(정규식), replacement($1~$9), sample, sort_no, qa_pii(AI QA 판정 포함), active, memo, updated_at·updated_by |
 | | recommend_feedback | kms_no, score(누적 피드백) |
 | Agent Assist 추천 | assist_script | id, codes(유형 코드 접두어), stage(open·verify·empathy·guide·hold·close), title, body, keywords, kms_no, sort_no, active |
 | | nba_rule | id, codes, cond(always·keyword·neg), keywords, action, category(확인·처리·안내·이관·후속), kms_no, priority, active |
@@ -345,7 +362,7 @@ DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway
 | | coach_ack | id, agent_id, ack_day, ack_at |
 | 시스템 | engine_link | k, v, updated_at, updated_by. 키 poc.*(POC 연동 서버 주소·키·기능별 사용·시간 제한), qa.*(AutoQA 주소·사용·시간 제한) |
 
-통화 중 세션(전사·분석·타이밍)은 서버 메모리에 두고, 통화가 끝나면 call_record 로 저장합니다. 전사·요약·채점을 JSON 열로 두어 BMT 기간에 화면 요구가 바뀌어도 스키마 변경 없이 대응합니다. 운영 단계에서는 CCAP 전송 대기열(ccap_outbox), 엔진 호출 로그, 통화 세그먼트 정규화 테이블을 V6 이후로 더하고, 개인정보 컬럼(전사 원문·고객 식별 정보)은 TDE 또는 컬럼 암호화 대상으로 둡니다.
+통화 중 세션(전사·분석·타이밍)은 서버 메모리에 두고, 통화가 끝나면 call_record 로 저장합니다. 전사·요약·채점을 JSON 열로 두어 BMT 기간에 화면 요구가 바뀌어도 스키마 변경 없이 대응합니다. 운영 단계에서는 CCAP 전송 대기열(ccap_outbox), 엔진 호출 로그, 통화 세그먼트 정규화 테이블을 V7 이후로 더하고, 개인정보 컬럼(전사 원문·고객 식별 정보)은 TDE 또는 컬럼 암호화 대상으로 둡니다.
 
 ## 10. 비기능 요구 대응
 

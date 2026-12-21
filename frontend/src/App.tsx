@@ -14,6 +14,8 @@ import Knowledge from './pages/Knowledge'
 import Types from './pages/Types'
 import Scenarios from './pages/admin/Scenarios'
 import IndexSettings from './pages/IndexSettings'
+import Keywords from './pages/admin/Keywords'
+import MaskRules from './pages/admin/MaskRules'
 import EngineLink from './pages/admin/EngineLink'
 import Sys from './pages/Sys'
 import Guide from './pages/Guide'
@@ -39,9 +41,9 @@ const ADMIN: Menu[] = [
   { n: '사용자·권한', feat: 'users', tabs: [['/admin/users', '사용자'], ['/admin/roles', '역할 권한']] },
   { n: '평가기준', feat: 'rubric', tabs: [['/admin/rubric', 'AI QA 평가기준']] },
   { n: '코칭', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리']] },
-  { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (FAQ · 업무지식)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정'], ['/admin/scenarios', '시연 시나리오']] },
+  { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (FAQ · 업무지식)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정'], ['/admin/keywords', '키워드 관리'], ['/admin/scenarios', '시연 시나리오']] },
   { n: 'Agent Assist 추천', feat: 'km', tabs: [['/admin/scripts', '상담 스크립트'], ['/admin/nba', '다음 할 일 (NBA) 룰'], ['/admin/recommend', '추천 이력 · 통계']] },
-  { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/engines', '엔진 연동 설정'], ['/admin/audit', '감사 로그']] },
+  { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/engines', '엔진 연동 설정'], ['/admin/masking', '개인정보 마스킹'], ['/admin/audit', '감사 로그']] },
 ]
 
 export default function App() {
@@ -92,6 +94,8 @@ export default function App() {
           <Route path="/admin/scripts" element={guard('km', <Scripts me={me} />)} />
           <Route path="/admin/nba" element={guard('km', <NbaRules me={me} />)} />
           <Route path="/admin/recommend" element={guard('km', <RecStats />)} />
+          <Route path="/admin/keywords" element={guard('km', <Keywords me={me} />)} />
+          <Route path="/admin/masking" element={guard('sys', <MaskRules me={me} />)} />
           <Route path="/admin/index" element={guard('km', <IndexSettings me={me} />)} />
           <Route path="/admin/guide" element={guard('sys', <Guide />)} />
           <Route path="/admin/sys" element={guard('sys', <Sys />)} />

@@ -22,9 +22,10 @@ import java.util.regex.Pattern;
 public class KnowledgeService {
     private final KmsRepo kms; private final TypeRepo types; private final SettingRepo settings; private final FeedbackRepo feedback;
     private final SearchEngine engine; private final Audit audit; private final ObjectMapper json;
+    private final com.gsn.wisen.dict.DictRepos.KeywordRepo keywords;
 
-    public KnowledgeService(KmsRepo kms, TypeRepo types, SettingRepo settings, FeedbackRepo feedback, SearchEngine engine, Audit audit, ObjectMapper json) {
-        this.kms = kms; this.types = types; this.settings = settings; this.feedback = feedback; this.engine = engine; this.audit = audit; this.json = json;
+    public KnowledgeService(KmsRepo kms, TypeRepo types, SettingRepo settings, FeedbackRepo feedback, SearchEngine engine, Audit audit, ObjectMapper json, com.gsn.wisen.dict.DictRepos.KeywordRepo keywords) {
+        this.keywords = keywords; this.kms = kms; this.types = types; this.settings = settings; this.feedback = feedback; this.engine = engine; this.audit = audit; this.json = json;
     }
 
     /** 검색 설정 행이 없으면 만든다. KMS 139건·상담유형 135개는 db/migration 시드 SQL로 들어간다. */
@@ -65,7 +66,11 @@ public class KnowledgeService {
 
     public SearchEngine.Stats reindex() {
         SettingEntity s = setting();
-        return engine.rebuild(docs(), typeCodes(), new Settings(s.alpha, s.topk, s.minScore, s.synonyms, s.terms), feedbackMap());
+        // 업무용어 = 키워드 관리(keyword, term) + 이전 방식 검색 설정 terms. 제외어 = keyword(stop). 키워드 사전이 비어 있으면 코드 기본값
+        var kw = keywords.findAll().stream().filter(k -> k.active).sorted(Comparator.comparing(k -> k.id)).toList();
+        String terms = String.join("\n", kw.stream().filter(k -> "term".equals(k.kind)).map(k -> k.word).toList()) + (s.terms == null || s.terms.isBlank() ? "" : "\n" + s.terms);
+        String stops = keywords.count() == 0 ? null : String.join("\n", kw.stream().filter(k -> "stop".equals(k.kind)).map(k -> k.word).toList());
+        return engine.rebuild(docs(), typeCodes(), new Settings(s.alpha, s.topk, s.minScore, s.synonyms, terms, stops), feedbackMap());
     }
 
     // ---------- KMS ----------

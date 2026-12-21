@@ -19,12 +19,15 @@ public class Bootstrap implements ApplicationRunner {
     /** true(기본)면 시드 평가 통화의 날짜를 오늘 기준 최근 영업일로 옮긴다. 운영 DB에서는 시드가 없으므로 영향 없음. */
     @org.springframework.beans.factory.annotation.Value("${wisen.seed.shift-dates:true}") boolean shiftDates;
 
+    @org.springframework.beans.factory.annotation.Autowired com.gsn.wisen.dict.MaskService masks;
+
     public Bootstrap(KnowledgeService ks, QaService qa, com.gsn.wisen.account.Accounts accounts, com.gsn.wisen.call.Scenarios scenarios, com.gsn.wisen.assist.AssistService assist, com.gsn.wisen.call.CallRepo calls) {
         this.assist = assist; this.calls = calls; this.ks = ks; this.qa = qa; this.accounts = accounts; this.scenarios = scenarios;
     }
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        log.info("마스킹 규칙 {}개 적용", masks.reload());
         accounts.ensureRoles();
         scenarios.reload();
         qa.loadRubric();

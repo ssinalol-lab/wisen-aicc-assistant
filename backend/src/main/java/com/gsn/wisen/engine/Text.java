@@ -13,11 +13,7 @@ public final class Text {
 
     public static final Pattern WORD = Pattern.compile("[가-힣]+|[a-z0-9.]+");
     public static final Pattern HANGUL = Pattern.compile("[가-힣]");
-    public static final Pattern PII_RE = Pattern.compile("01[016789]-?\\d{3,4}-?\\d{4}|(?<!\\d)\\d{6}(?!\\d)|" + WB_L + "[A-Z]\\d{5}" + WB_R);
     public static final Pattern COND_RE = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(영업일|개월|년|%|포인트|자리|원|회|시간|분|일)");
-    private static final Pattern PHONE = Pattern.compile("(01[016789])-?(\\d{3,4})-?(\\d{4})");
-    private static final Pattern BIRTH = Pattern.compile(WB_L + "(\\d{2})(\\d{4})" + WB_R);
-    private static final Pattern EMPNO = Pattern.compile(WB_L + "([A-Z])(\\d{2})(\\d{3})" + WB_R);
     private static final Pattern META = Pattern.compile("무엇을 도와|성함|생년월일 말씀|좋은 하루|궁금하신 점|^네[.,!]?\\s*$|^네 (알겠|감사)|감사합니다\\.?$");
     private static final Pattern META_ID = Pattern.compile("^[가-힣]{2,3}(이고요|이요)?,?\\s*\\d{6}");
     private static final Pattern STEP = Pattern.compile("^([0-9]+[.)]|[①-⑩]|[-▶■]|[0-9]차)");
@@ -79,12 +75,52 @@ public final class Text {
 
     public record Masked(String text, int count) {}
 
-    public static Masked mask(String t) {
+    /** 마스킹 규칙 1개 (DB mask_rule). replacement 는 $1~$9 와 일반 글자만. */
+    public record MaskRule(int id, String name, Pattern re, String replacement, boolean qaPii) {}
+
+    /** DB 를 읽기 전(시험·기동 직후)에 쓰는 기본 규칙: 휴대폰 · 생년월일 6자리 · 사번 (V6 이전과 같음). */
+    private static final List<MaskRule> BUILTIN = List.of(
+            new MaskRule(5, "휴대폰 번호", Pattern.compile("(01[016789])[- ]?(\\d{3,4})[- ]?(\\d{4})"), "$1-****-$3", true),
+            new MaskRule(9, "생년월일 6자리", Pattern.compile(WB_L + "(\\d{2})(\\d{4})" + WB_R), "$1****", true),
+            new MaskRule(10, "사번", Pattern.compile(WB_L + "([A-Z])(\\d{2})(\\d{3})" + WB_R), "$1$2***", true));
+    private static volatile List<MaskRule> rules = BUILTIN;
+
+    /** 마스킹 규칙 교체 (MaskService 가 기동·저장 때 부름). 순서대로 적용한다. */
+    public static void setMaskRules(List<MaskRule> list) { rules = List.copyOf(list); }
+    public static List<MaskRule> maskRules() { return rules; }
+
+    public static Masked mask(String t) { return mask(t, rules); }
+
+    public static Masked mask(String t, List<MaskRule> list) {
+        if (t == null) return new Masked("", 0);
         int[] c = {0};
-        t = PHONE.matcher(t).replaceAll(mr -> { c[0]++; return Matcher.quoteReplacement(mr.group(1) + "-****-" + mr.group(3)); });
-        t = BIRTH.matcher(t).replaceAll(mr -> { c[0]++; return Matcher.quoteReplacement(mr.group(1) + "****"); });
-        t = EMPNO.matcher(t).replaceAll(mr -> { c[0]++; return Matcher.quoteReplacement(mr.group(1) + mr.group(2) + "***"); });
+        for (MaskRule r : list) {
+            Matcher m = r.re().matcher(t);
+            if (!m.find()) continue;
+            t = m.replaceAll(mr -> { c[0]++; return Matcher.quoteReplacement(expand(r.replacement(), mr)); });
+        }
         return new Masked(t, c[0]);
+    }
+
+    /** "$1-****-$3" 같은 템플릿을 그룹 값으로 채운다 (없는 그룹은 빈 문자열). */
+    public static String expand(String tpl, java.util.regex.MatchResult m) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < tpl.length(); i++) {
+            char ch = tpl.charAt(i);
+            if (ch == '$' && i + 1 < tpl.length() && Character.isDigit(tpl.charAt(i + 1))) {
+                int g = tpl.charAt(++i) - '0';
+                String v = g <= m.groupCount() ? m.group(g) : null;
+                if (v != null) b.append(v);
+            } else b.append(ch);
+        }
+        return b.toString();
+    }
+
+    /** AI QA '개인정보 노출' 판정: qa_pii 로 표시한 규칙 중 하나라도 맞으면 true. */
+    public static boolean hasPii(String t) {
+        if (t == null) return false;
+        for (MaskRule r : rules) if (r.qaPii() && r.re().matcher(t).find()) return true;
+        return false;
     }
 
     public static boolean isMeta(String t) {

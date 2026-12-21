@@ -15,8 +15,10 @@ public final class Model {
 
     public record Line(String r, String t) {}
 
-    public record Settings(double alpha, int topk, double minS, String syn, String terms) {
-        public static Settings defaults() { return new Settings(.5, 3, .12, "", ""); }
+    /** terms: 등록 업무용어(줄바꿈·쉼표), stops: 자동 추출 제외어. null 이면 코드 기본값 */
+    public record Settings(double alpha, int topk, double minS, String syn, String terms, String stops) {
+        public Settings(double alpha, int topk, double minS, String syn, String terms) { this(alpha, topk, minS, syn, terms, null); }
+        public static Settings defaults() { return new Settings(.5, 3, .12, "", "", null); }
     }
 
     /** 검색 결과: s 최종, bm 키워드(정규화), cos 벡터, ch 가장 가까운 조각. */

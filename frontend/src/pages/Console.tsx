@@ -110,7 +110,7 @@ export default function Console({ me }: { me: Me }) {
           <div className="card grow tx">
             <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">{snap.segments.length}줄</span></h2>
             <TranscriptView snap={snap} partial={partial} />
-            <p className="note txn">업무용어 밑줄 · 개인정보 가림 · 점선 말풍선은 인식 중(partial)</p>
+            <p className="note txn">업무용어 밑줄 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
           </div>
         </section>
 

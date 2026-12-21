@@ -65,6 +65,8 @@ VOC 키워드 통계는 데모 HTML과 PR #1 코드 어디에도 없었습니다
 |---|---|---|---|
 | KMS 목록·편집·필터·내보내기·가져오기 미리보기 | 수정/신규/중복/상충/미연결 필터, CSV·엑셀 가져오기 | `Knowledge.tsx`, ImportBox | 기존 구현 유지 |
 | 상담유형·검색·학습 설정·사전 | 유형 통계, 슬라이더, 검색 시험, 동의어 | `Types.tsx`, `IndexSettings.tsx` | 기존 구현 유지 |
+| 키워드 관리 (12/22 신규) | 업무용어·제외어 등록, 적용 중 전체(출처별), 대화록 표시 시험, STT 커스텀 어휘 내보내기 | `admin/Keywords.tsx`, `dict/KeywordService` | DB `keyword` |
+| 개인정보 마스킹 (12/22 신규) | 정규식 규칙 등록·시험, 고객사 Q23 대상 기본 포함, AI QA 개인정보 판정 연동 | `admin/MaskRules.tsx`, `dict/MaskService`, `engine/Text` | DB `mask_rule` |
 | 시연 시나리오 관리 (신규) | 데모는 대본이 코드에 고정 | `admin/Scenarios.tsx` (/admin/scenarios): 목록, 녹취 전사 붙여넣기 → 상담사/고객 줄 미리보기 → 저장·수정·삭제. DB `scenario`·`scenario_line` | ✓ 브라우저·API |
 | 운영 가이드 | 목차, 오늘 점검 체크, .md 내려받기, 인쇄 | `Guide.tsx` (/admin/guide), 본문은 데모 GUIDE 그대로 | ✓ 브라우저 |
 | 연동 현황·규격, 계정·권한, 감사 로그 | — | Sys · Users · Roles · Audit | 기존 구현 유지 |

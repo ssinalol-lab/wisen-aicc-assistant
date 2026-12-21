@@ -213,7 +213,7 @@ paths:
                 action: ''
                 result: 주문 완료 후 2영업일이 지나 출고지연 보상 신청이 가능합니다. (후속 조치 없음)
                 status: partial
-                elapsed_ms: 1
+                elapsed_ms: 2
                 timing:
                   llm_ms: 0
                 follow_ups: null
@@ -347,9 +347,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 0
+                elapsed_ms: 1
                 timing:
-                  retrieval_ms: 0
+                  retrieval_ms: 1
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED
