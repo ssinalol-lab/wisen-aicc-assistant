@@ -4,7 +4,7 @@ import { Client } from '../../frontend/node_modules/@stomp/stompjs/esm6/index.js
 const base = process.argv[2] || 'http://localhost:8080', H = { 'Content-Type': 'application/json', 'X-User-Id': 'A1021' }
 const req = (m, p, b) => fetch(base + '/api/v1' + p, { method: m, headers: H, body: b === undefined ? undefined : JSON.stringify(b) }).then((r) => r.json())
 const VR = ['', 'noVerify', 'noGreet,noClose', 'noEmpathy', 'ban', 'pii', 'dropCond,vague', 'noGreet,noVerify,noEmpathy,ban,pii,dropCond,noClose']
-const SPEED = 4
+const SPEED = 4, CONC = Number(process.env.CONC || 13) // 실제 AI 엔진으로 녹화할 때는 CONC=2 (동시 통화가 많으면 엔진 차단기가 열려 규칙 결과로 녹화된다)
 const scenarios = await req('GET', '/scenarios')
 const c = new Client({ brokerURL: base.replace('http', 'ws') + '/ws', reconnectDelay: 0 })
 await new Promise((ok) => { c.onConnect = ok; c.activate() })
@@ -21,8 +21,8 @@ async function one(sc, vr) {
 }
 const out = []
 const jobs = scenarios.flatMap((s) => VR.map((v) => [s.id, v]))
-for (let i = 0; i < jobs.length; i += 13) {
-  const r = await Promise.all(jobs.slice(i, i + 13).map(([s, v]) => one(s, v)))
+for (let i = 0; i < jobs.length; i += CONC) {
+  const r = await Promise.all(jobs.slice(i, i + CONC).map(([s, v]) => one(s, v)))
   out.push(...r); console.error('recorded', out.length, '/', jobs.length)
 }
 c.deactivate()

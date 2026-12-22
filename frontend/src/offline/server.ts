@@ -174,6 +174,22 @@ function kmsSearch(q: string, topK: number) {
   return { items: scored, ms: 3, engine: { ms: 0, status: 'offline' }, tokens: qt }
 }
 
+// ---------------- BMT 원본 비교 (녹화본 = 원본) ----------------
+const canKm = () => ((rawGet('/me')?.[1] || {}).features || []).includes('km')
+function setKms(list: any[]) { local.set('* /kms', list); termCache = null }
+function setTypes(list: any[]) { local.set('* /consult-types', list); termCache = null }
+function diffPart(base: any[], cur: any[], key: string, fields: string[]) {
+  const b = new Map(base.map((x) => [String(x[key]), x])), c = new Map(cur.map((x) => [String(x[key]), x]))
+  const added = [...c.keys()].filter((k) => !b.has(k)), removed = [...b.keys()].filter((k) => !c.has(k))
+  const changed = [...c.keys()].filter((k) => b.has(k) && fields.some((f) => String(b.get(k)[f] ?? '') !== String(c.get(k)[f] ?? '')))
+  return { baseline: base.length, current: cur.length, added, changed, removed, same: !added.length && !changed.length && !removed.length }
+}
+function baselineDiff() {
+  const kms = diffPart(rawGet('/kms')?.[1] || [], get('/kms')?.[1] || [], 'n', ['title', 'answer', 'path', 'code', 'channel', 'conflict', 'kind'])
+  const types = diffPart(rawGet('/consult-types')?.[1] || [], get('/consult-types')?.[1] || [], 'code', ['large', 'middle', 'small'])
+  return { kms, types, same: kms.same && types.same, capturedAt: '녹화본' }
+}
+
 // ---------------- 라우팅 ----------------
 function ok(v: any, st = 200) { return new Response(typeof v === 'string' ? v : JSON.stringify(v), { status: st, headers: { 'content-type': typeof v === 'string' ? 'text/plain; charset=utf-8' : 'application/json' } }) }
 function err(st: number, msg: string) { return ok({ code: st === 403 ? 'forbidden' : st === 404 ? 'not_found' : 'bad_request', message: msg, traceId: 'offline' }, st) }
@@ -279,6 +295,36 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   if (p === '/admin/engine-link/qa-test' && method === 'POST') { try { return ok(await live.qaTest(body)) } catch (e: any) { return err(400, e.message) } }
   if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
   if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), poc: { stt: live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
+  // 지식·상담유형 추가·수정·삭제와 BMT 원본 복구 (이 브라우저에서만 반영, 원본은 녹화본)
+  if (p === '/kms/baseline' && method === 'GET') return ok(baselineDiff())
+  if (p === '/kms:restore-baseline' && method === 'POST') { const d = baselineDiff(); local.delete('* /kms'); local.delete('* /consult-types'); termCache = null; return ok({ ok: true, restored: d }) }
+  if ((p === '/kms' && method === 'POST') || ((m = p.match(/^\/kms\/(\d+)$/)) && (method === 'PUT' || method === 'DELETE'))) {
+    if (!canKm()) return err(403, '지식 관리 권한이 없습니다')
+    const list: any[] = get('/kms')?.[1] || [], n = m ? Number(m[1]) : null, i = n == null ? -1 : list.findIndex((x) => x.n === n)
+    if (n != null && i < 0) return err(404, '지식 #' + n + ' 이 없습니다')
+    if (method === 'DELETE') { list.splice(i, 1); setKms(list); return ok({ ok: true }) }
+    if (!String(body?.title || '').trim()) return err(400, '제목을 입력하세요')
+    const old = i >= 0 ? list[i] : null, code = String(body?.code ?? old?.code ?? ''), t = (get('/consult-types')?.[1] || []).find((x: any) => x.code === code)
+    const d = { ...(old || {}), n: old ? old.n : Math.max(0, ...list.map((x) => x.n)) + 1, title: String(body.title).trim(), answer: String(body.answer ?? ''), code, channel: String(body.channel ?? old?.channel ?? ''), conflict: String(body.conflict ?? old?.conflict ?? ''),
+      date: old?.date || '', dup: old?.dup || [], kind: body.kind || old?.kind || 'doc', path: t ? `${t.large} > ${t.middle} > ${t.small}` : old?.path || '', source: !old ? '신규' : old.source === '원본' ? '수정' : old.source }
+    if (old) list[i] = d; else list.push(d)
+    setKms(list); return ok(d)
+  }
+  if ((m = p.match(/^\/kms\/(\d+):revert$/)) && method === 'POST') {
+    const list: any[] = get('/kms')?.[1] || [], o = (rawGet('/kms')?.[1] || []).find((x: any) => String(x.n) === m![1]), i = list.findIndex((x) => String(x.n) === m![1])
+    if (!o || i < 0) return err(400, '원본이 없는 지식입니다')
+    list[i] = clone(o); setKms(list); return ok(list[i])
+  }
+  if ((p === '/consult-types' && method === 'POST') || ((m = p.match(/^\/consult-types\/([^/]+)$/)) && (method === 'PUT' || method === 'DELETE'))) {
+    if (!canKm()) return err(403, '상담유형 관리 권한이 없습니다')
+    const list: any[] = get('/consult-types')?.[1] || [], code = m ? decodeURIComponent(m[1]) : String(body?.code || ''), i = list.findIndex((x) => x.code === code)
+    if (method === 'DELETE') { if (i < 0) return err(404, '유형 ' + code + ' 이 없습니다'); list.splice(i, 1); setTypes(list); return ok({ ok: true }) }
+    if (!/^[A-Za-z0-9]{4,20}$/.test(code)) return err(400, '소분류 코드를 확인하세요')
+    const old = i >= 0 ? list[i] : null
+    const t = { ...(old || { kmsCount: 0 }), code, large: String(body?.large ?? ''), middle: String(body?.middle ?? ''), small: String(body?.small ?? ''), source: !old ? '신규' : old.source === '원본' ? '수정' : old.source }
+    if (old) list[i] = t; else list.push(t)
+    setTypes(list); return ok({ c: t.code, l: t.large, m: t.middle, s: t.small })
+  }
   if (method === 'GET') {
     if ((m = p.match(/^\/kms\/(\d+)$/))) { const d = (get('/kms')?.[1] || []).find((x: any) => String(x.n) === m![1]); return d ? ok(d) : err(404, 'KMS 문서가 없습니다') }
     if (p === '/kms' && q.get('kind') && !q.get('code') && !q.get('q')) return ok((get('/kms')?.[1] || []).filter((x: any) => (x.kind || 'doc') === q.get('kind')))
