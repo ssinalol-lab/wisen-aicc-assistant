@@ -65,4 +65,4 @@ LLM_BASE_URL·EMB_BASE_URL 을 비우면 sLLM 없이(모든 생성 API 가 fallb
 
 - 키워드 점수는 메모리 BM25 다. 실제 KMS 7,356건 규모에서는 Qdrant sparse 벡터(BGE-M3 sparse) 로 옮긴다.
 - 고객사별로 답이 다른 문서는 Qdrant payload 필터(고객사·채널)를 추가한다.
-- 백엔드에서 KMS 저장·삭제 시 `POST /kms/index`(kms_nos)·`DELETE /kms/{n}` 을 부르는 연결은 아직 없다. 지금은 백엔드 `POST /api/v1/admin/kms-index`(관리자 사전 처리, 엔진 `/kms/index` 로 전달) 또는 엔진 `/kms/sync` 로 반영한다.
+- (반영됨) 백엔드는 KMS 등록·수정·삭제·되돌리기·파일 반영 때 1.5초 동안 모아 `POST /kms/index`(kms_nos, force)·`DELETE /kms/{n}` 을 부른다(`integration/ai/KmsEngineSync`). 결과는 `GET /api/v1/system/engines` 의 `ai.kmsSync`.

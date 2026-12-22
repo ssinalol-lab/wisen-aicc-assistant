@@ -2,7 +2,7 @@
 
 `tools/dbdoc/gen.py` 가 Flyway DDL(`backend/src/main/resources/db/migration/V*.sql`)에서 만든 문서입니다. 스키마를 바꾸면 다시 돌립니다. 테이블 개요·시드·연결은 [database.md](database.md)에 있습니다.
 
-테이블 21개 · 컬럼 171개 · 인덱스 11개 (V1~V6). 형식은 PostgreSQL 16 기준이고, PC 데모는 같은 SQL 을 H2(PostgreSQL 모드)로 돌립니다.
+테이블 23개 · 컬럼 187개 · 인덱스 11개 (V1~V7). 형식은 PostgreSQL 16 기준이고, PC 데모는 같은 SQL 을 H2(PostgreSQL 모드)로 돌립니다.
 
 ## 목록
 
@@ -15,6 +15,8 @@
 | 지식·검색 | `kms_doc` | KMS 상담지식(FAQ·업무지식) | 11 | V1 |
 | 지식·검색 | `search_setting` | 하이브리드 검색 설정(1행) | 6 | V1 |
 | 지식·검색 | `recommend_feedback` | 추천 지식 피드백 누적 점수 | 2 | V1 |
+| 지식·검색 | `kms_baseline` | BMT 원본 KMS 스냅숏(V7, 139건). 전체 복구 기준 | 11 | V7 |
+| 지식·검색 | `consult_type_baseline` | BMT 원본 상담유형 스냅숏(V7, 135개). 전체 복구 기준 | 5 | V7 |
 | 키워드·마스킹 | `keyword` | 키워드 관리(업무용어·제외어) | 10 | V6 |
 | 키워드·마스킹 | `mask_rule` | 개인정보 마스킹 규칙 | 11 | V6 |
 | Agent Assist 추천 | `assist_script` | 등록 상담 스크립트 | 11 | V5 |
@@ -111,6 +113,32 @@
 |---|---|---|---|---|---|
 | `kms_no` | integer | PK | Y |  | 지식 번호 (kms_doc.n) |
 | `score` | integer |  | Y |  | 적합 +1 · 부적합 -1 누적 |
+
+### kms_baseline · BMT 원본 KMS 스냅숏(V7, 139건). 전체 복구 기준
+
+| 컬럼 | 형식 | PK | NOT NULL | 기본값 | 설명 |
+|---|---|---|---|---|---|
+| `n` | integer | PK | Y |  | 지식 번호 |
+| `title` | varchar(1000) |  |  |  | 제목([말머리] 포함) |
+| `answer` | varchar(1000000) |  |  |  | 답변·본문 |
+| `path` | varchar(500) |  |  |  | 분류 경로 |
+| `code` | varchar(20) |  |  |  |  |
+| `channel` | varchar(50) |  |  |  | 적용 채널 |
+| `conflict` | varchar(1000) |  |  |  | 상충·중복 지식 메모 |
+| `source` | varchar(10) |  |  |  | 원본 · 신규 · 수정 |
+| `original` | varchar(1000000) |  |  |  |  |
+| `kind` | varchar(10) |  | Y | 'doc' |  |
+| `captured_at` | timestamp(6) with time zone |  |  |  | 스냅숏 시각(V7 적용 시) |
+
+### consult_type_baseline · BMT 원본 상담유형 스냅숏(V7, 135개). 전체 복구 기준
+
+| 컬럼 | 형식 | PK | NOT NULL | 기본값 | 설명 |
+|---|---|---|---|---|---|
+| `code` | varchar(20) | PK | Y |  | 상담유형 코드 (예: CT2000201) |
+| `large` | varchar(100) |  |  |  | 대분류 |
+| `middle` | varchar(100) |  |  |  | 중분류 |
+| `small` | varchar(100) |  |  |  | 소분류 |
+| `source` | varchar(10) |  |  |  |  |
 
 ## 키워드·마스킹
 

@@ -5,6 +5,7 @@ import { api, currentUserId } from '../lib/api'
 import type { Me, Rec } from '../lib/types'
 import { DocBadges } from '../components/Badges'
 import ImportBox from '../components/ImportBox'
+import RestoreBaseline from '../components/RestoreBaseline'
 import { Chips, HeadActions, Stats } from '../components/Ui'
 
 export default function Knowledge({ me }: { me: Me }) {
@@ -31,7 +32,7 @@ export default function Knowledge({ me }: { me: Me }) {
   const stCls: Record<string, string> = { 신규: 'g', 수정: 'p' }
   return (
     <>
-      <HeadActions><span className="badge p">{all.length}건</span><button onClick={exp}>내보내기</button><button onClick={() => setEdit({ title: '', answer: '', code: '', channel: '복지몰', conflict: '', kind: 'doc' })}>새 지식</button><ImportBox kind="kms" /></HeadActions>
+      <HeadActions><span className="badge p">{all.length}건</span><button onClick={exp}>내보내기</button><button onClick={() => setEdit({ title: '', answer: '', code: '', channel: '복지몰', conflict: '', kind: 'doc' })}>새 지식</button><ImportBox kind="kms" />{me.features.includes('km') && <RestoreBaseline onMsg={setMsg} />}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['지식 문서', all.length, '', '#08806d'], ['업무지식 · FAQ', `${all.filter((d) => d.kind !== 'faq').length} · ${all.filter((d) => d.kind === 'faq').length}`, '', '#0196ff'], ['유형 연결', linked, all.length ? ` ${Math.round(100 * linked / all.length)}%` : '', '#12b76a'], ['중복 의심', all.filter((d) => d.dup.length).length, '', '#f79009'], ['내용 상충', all.filter((d) => d.conflict).length, '', '#f04438'], ['유형 미연결', all.length - linked, '', '#98a2b3']]} />
         <div id="pv-slot" />

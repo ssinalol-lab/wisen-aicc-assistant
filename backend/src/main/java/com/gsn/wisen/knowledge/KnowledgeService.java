@@ -23,6 +23,18 @@ public class KnowledgeService {
     private final KmsRepo kms; private final TypeRepo types; private final SettingRepo settings; private final FeedbackRepo feedback;
     private final SearchEngine engine; private final Audit audit; private final ObjectMapper json;
     private final com.gsn.wisen.dict.DictRepos.KeywordRepo keywords;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    /** KMS 한 건이 바뀌거나(deleted=false) 지워졌을 때. AI 엔진 서버 색인 반영용 (integration.ai.KmsEngineSync). */
+    public record KmsChanged(int n, boolean deleted) {}
+
+    private void changed(int n, boolean deleted) { if (events != null) events.publishEvent(new KmsChanged(n, deleted)); }
+
+    /** 상담유형이 바뀌었을 때 (AI 엔진 서버 분류 사전 갱신용). */
+    public record TypesChanged() {}
+
+    private void typesChanged() { if (events != null) events.publishEvent(new TypesChanged()); }
 
     public KnowledgeService(KmsRepo kms, TypeRepo types, SettingRepo settings, FeedbackRepo feedback, SearchEngine engine, Audit audit, ObjectMapper json, com.gsn.wisen.dict.DictRepos.KeywordRepo keywords) {
         this.keywords = keywords; this.kms = kms; this.types = types; this.settings = settings; this.feedback = feedback; this.engine = engine; this.audit = audit; this.json = json;
@@ -90,7 +102,7 @@ public class KnowledgeService {
         e.path = t == null ? nz(e.path) : t.large + " > " + t.middle + " > " + t.small; e.updatedAt = Instant.now();
         kms.save(e);
         audit.log(actor, "kms", (isNew ? "지식 추가" : "지식 수정") + ": #" + e.n + " " + e.title);
-        reindex();
+        reindex(); changed(e.n, false);
         final int n = e.n;
         return docs().stream().filter(d -> d.n() == n).findFirst().orElseThrow();
     }
@@ -98,7 +110,7 @@ public class KnowledgeService {
     @Transactional
     public void deleteKms(int n, String actor) {
         KmsEntity e = kms.findById(n).orElseThrow(() -> ApiException.notFound("지식 #" + n));
-        kms.delete(e); audit.log(actor, "kms", "지식 삭제: #" + n + " " + e.title); reindex();
+        kms.delete(e); audit.log(actor, "kms", "지식 삭제: #" + n + " " + e.title); reindex(); changed(n, true);
     }
 
     @Transactional
@@ -107,8 +119,68 @@ public class KnowledgeService {
         if (e.original == null) throw ApiException.bad("원본이 없는 지식입니다");
         JsonNode o = json.readTree(e.original);
         e.title = o.get("t").asText(); e.answer = o.get("a").asText(); e.path = o.get("p").asText(); e.code = o.get("c").asText(); e.channel = o.get("ch").asText(); e.conflict = o.path("x").asText("");
-        e.source = "원본"; kms.save(e); audit.log(actor, "kms", "원본으로 되돌림: #" + n); reindex();
+        e.source = "원본"; kms.save(e); audit.log(actor, "kms", "원본으로 되돌림: #" + n); reindex(); changed(n, false);
         return docs().stream().filter(d -> d.n() == n).findFirst().orElseThrow();
+    }
+
+    // ---------- BMT 원본 복구 (kms_baseline·consult_type_baseline, V7) ----------
+    private static final String COLS = "n, title, answer, path, code, channel, conflict, source, original, kind";
+
+    /** 현재 KMS·상담유형이 BMT 원본과 얼마나 다른지: 추가(원본에 없음)·수정·삭제(원본에만 있음) 번호/코드. */
+    public Map<String, Object> baselineDiff() {
+        Map<String, Object> k = diff(sig("SELECT n, title, answer, code, channel, conflict, kind FROM kms_baseline"), sig("SELECT n, title, answer, code, channel, conflict, kind FROM kms_doc"));
+        Map<String, Object> t = diff(sig("SELECT code, large, middle, small FROM consult_type_baseline"), sig("SELECT code, large, middle, small FROM consult_type"));
+        Object at = jdbc.queryForList("SELECT MIN(captured_at) AS at FROM kms_baseline").get(0).get("at");
+        return Map.of("kms", k, "types", t, "same", Boolean.TRUE.equals(k.get("same")) && Boolean.TRUE.equals(t.get("same")), "capturedAt", String.valueOf(at));
+    }
+
+    private static Map<String, Object> diff(Map<String, String> base, Map<String, String> cur) {
+        Comparator<String> c = Comparator.comparing((String x) -> x.length()).thenComparing(x -> x);
+        List<String> added = cur.keySet().stream().filter(n -> !base.containsKey(n)).sorted(c).toList();
+        List<String> removed = base.keySet().stream().filter(n -> !cur.containsKey(n)).sorted(c).toList();
+        List<String> changed = base.keySet().stream().filter(n -> cur.containsKey(n) && !cur.get(n).equals(base.get(n))).sorted(c).toList();
+        return Map.of("baseline", base.size(), "current", cur.size(), "added", added, "changed", changed, "removed", removed, "same", added.isEmpty() && changed.isEmpty() && removed.isEmpty());
+    }
+
+    private Map<String, String> sig(String sql) {
+        Map<String, String> m = new HashMap<>();
+        jdbc.query(sql, rs -> {
+            int cols = rs.getMetaData().getColumnCount(); StringBuilder b = new StringBuilder();
+            for (int i = 2; i <= cols; i++) b.append(nz(rs.getString(i))).append('\u0001');
+            m.put(rs.getString(1), b.toString());
+        });
+        return m;
+    }
+
+    /**
+     * KMS·상담유형 전체를 BMT 원본으로: 추가한 것은 지우고, 바뀌거나 지운 것은 원본으로 다시 넣는다.
+     * AI 엔진 서버에는 바뀐 KMS 번호만 알리고(색인·임베딩), 상담유형이 바뀌었으면 전체 동기화를 요청한다.
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> restoreBaseline(String actor) {
+        Map<String, Object> d = baselineDiff();
+        Map<String, Object> k = (Map<String, Object>) d.get("kms"), t = (Map<String, Object>) d.get("types");
+        List<String> ka = (List<String>) k.get("added"), kc = (List<String>) k.get("changed"), kr = (List<String>) k.get("removed");
+        boolean kDiff = !Boolean.TRUE.equals(k.get("same")), tDiff = !Boolean.TRUE.equals(t.get("same"));
+        if (tDiff) {
+            jdbc.update("DELETE FROM consult_type");
+            jdbc.update("INSERT INTO consult_type (code, large, middle, small, source) SELECT code, large, middle, small, source FROM consult_type_baseline");
+        }
+        if (kDiff) {
+            jdbc.update("DELETE FROM kms_doc");
+            jdbc.update("INSERT INTO kms_doc (" + COLS + ", updated_at) SELECT " + COLS + ", CURRENT_TIMESTAMP FROM kms_baseline");
+        }
+        if (kDiff || tDiff) {
+            audit.log(actor, "kms", "BMT 원본으로 전체 복구: 지식 추가분 삭제 " + ka.size() + "·수정분 복구 " + kc.size() + "·삭제분 복구 " + kr.size()
+                    + "건, 상담유형 추가분 삭제 " + ((List<?>) t.get("added")).size() + "·수정분 복구 " + ((List<?>) t.get("changed")).size() + "·삭제분 복구 " + ((List<?>) t.get("removed")).size() + "건");
+            reindex();
+            for (String n : ka) changed(Integer.parseInt(n), true);
+            for (String n : kc) changed(Integer.parseInt(n), false);
+            for (String n : kr) changed(Integer.parseInt(n), false);
+            if (tDiff) typesChanged();
+        }
+        return Map.of("restored", kDiff || tDiff, "kms", k, "types", t);
     }
 
     // ---------- 상담유형 ----------
@@ -121,14 +193,14 @@ public class KnowledgeService {
         if (isNew) { e = new TypeEntity(); e.code = in.code(); e.source = "신규"; } else if ("원본".equals(e.source)) e.source = "수정";
         e.large = nz(in.large()); e.middle = nz(in.middle()); e.small = nz(in.small()); types.save(e);
         audit.log(actor, "types", (isNew ? "유형 추가" : "유형 수정") + ": " + e.code + " " + e.large + ">" + e.middle + ">" + e.small);
-        reindex();
+        reindex(); typesChanged();
         return new TypeCode(e.code, e.large, e.middle, e.small);
     }
 
     @Transactional
     public void deleteType(String code, String actor) {
         TypeEntity e = types.findById(code).orElseThrow(() -> ApiException.notFound("유형 " + code));
-        types.delete(e); audit.log(actor, "types", "유형 삭제: " + code); reindex();
+        types.delete(e); audit.log(actor, "types", "유형 삭제: " + code); reindex(); typesChanged();
     }
 
     public List<Map<String, Object>> typeRows() {

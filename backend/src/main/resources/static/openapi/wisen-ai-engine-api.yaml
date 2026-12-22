@@ -294,7 +294,7 @@ paths:
                 confidence: 92
                 comment: ''
                 status: ok
-                elapsed_ms: 1
+                elapsed_ms: 2
                 timing:
                   llm_ms: 0
         '400':
@@ -347,9 +347,9 @@ paths:
                   related: []
                 - … 외 2건
                 status: ok
-                elapsed_ms: 1
+                elapsed_ms: 0
                 timing:
-                  retrieval_ms: 1
+                  retrieval_ms: 0
                   llm_ms: 0
         '400':
           description: CONTENT_REQUIRED
@@ -399,6 +399,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+    delete:
+      tags:
+      - AI 엔진 계약 (내장 구현)
+      summary: KMS 색인에서 삭제
+      operationId: deleteKms
+      parameters:
+      - name: kmsNo
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+        '404':
+          description: KMS_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
   /kms/index:
     post:
       tags:
@@ -422,7 +447,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexAccepted'
               example:
-                job_id: idx_20261221_02
+                job_id: idx_20261222_02
                 total: 1
                 status: queued
         '422':
@@ -451,7 +476,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IndexJob'
               example:
-                job_id: idx_20261221_02
+                job_id: idx_20261222_02
                 status: done
                 total: 1
                 done: 1

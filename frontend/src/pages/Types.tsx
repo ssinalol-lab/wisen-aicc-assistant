@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import ImportBox from '../components/ImportBox'
 import { HeadActions, Stats } from '../components/Ui'
+import RestoreBaseline from '../components/RestoreBaseline'
 
 export default function Types({ me }: { me: Me }) {
   const qc = useQueryClient()
@@ -18,7 +19,7 @@ export default function Types({ me }: { me: Me }) {
   const all = rows || []
   return (
     <>
-      <HeadActions><span className="badge p">{all.length}개</span><button onClick={() => { setNew(true); setEdit({ code: '', large: '', middle: '', small: '' }) }}>유형 추가</button><ImportBox kind="types" /></HeadActions>
+      <HeadActions><span className="badge p">{all.length}개</span><button onClick={() => { setNew(true); setEdit({ code: '', large: '', middle: '', small: '' }) }}>유형 추가</button><ImportBox kind="types" /><RestoreBaseline onMsg={setMsg} /></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['상담유형', all.length, '', '#08806d'], ['대분류', new Set(all.map((t) => t.large)).size, '', '#0196ff'], ['지식 연결', all.filter((t) => t.kmsCount).length, '', '#12b76a'], ['연결 지식 없음', all.filter((t) => !t.kmsCount).length, '', '#f79009']]} />
         <div id="pv-slot" />

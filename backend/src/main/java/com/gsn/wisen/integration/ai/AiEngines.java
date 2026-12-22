@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -57,6 +58,15 @@ public class AiEngines {
     }
 
     public boolean remote() { return remote != null; }
+
+    /** KMS 변경을 AI 엔진 서버 색인에 반영: 바뀐 문서는 /kms/index (force), 지운 문서는 DELETE /kms/{n}. 내장 엔진은 KnowledgeService.reindex 가 이미 반영. */
+    public void syncAll() { if (remote instanceof RemoteAiEngine r) r.syncAll(); }
+
+    public IndexAccepted kmsChanged(List<Integer> changed, List<Integer> deleted) {
+        if (remote == null) return null;
+        if (remote instanceof RemoteAiEngine r) for (int n : deleted) r.deleteKms(n);
+        return changed.isEmpty() ? null : remote.index(new IndexRequest(changed, true, null));
+    }
     /** AI QA 채점(/qa/score)을 원격 서버로 보내는지 (AI 엔진 서버 또는 별도 AI QA 서버). */
     public boolean qaRemote() { return qaEngine() != null; }
 

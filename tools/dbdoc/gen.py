@@ -13,7 +13,7 @@ from parse import parse, ROOT
 
 AREA = [
     ('계정·권한', ['app_user', 'role_perm', 'audit_log']),
-    ('지식·검색', ['consult_type', 'kms_doc', 'search_setting', 'recommend_feedback']),
+    ('지식·검색', ['consult_type', 'kms_doc', 'search_setting', 'recommend_feedback', 'kms_baseline', 'consult_type_baseline']),
     ('키워드·마스킹', ['keyword', 'mask_rule']),
     ('Agent Assist 추천', ['assist_script', 'nba_rule', 'recommend_log']),
     ('시연 시나리오', ['scenario', 'scenario_line', 'scenario_phrase']),
@@ -23,7 +23,7 @@ AREA = [
 ]
 TDESC = {
     'app_user': '사용자(상담사·팀장·QA·관리자)', 'role_perm': '역할별 기능 권한', 'audit_log': '감사 로그(설정·권한·평가기준 변경 등)',
-    'consult_type': '상담유형 대 > 중 > 소', 'kms_doc': 'KMS 상담지식(FAQ·업무지식)', 'search_setting': '하이브리드 검색 설정(1행)',
+    'consult_type': '상담유형 대 > 중 > 소', 'kms_doc': 'KMS 상담지식(FAQ·업무지식)', 'kms_baseline': 'BMT 원본 KMS 스냅숏(V7, 139건). 전체 복구 기준', 'consult_type_baseline': 'BMT 원본 상담유형 스냅숏(V7, 135개). 전체 복구 기준', 'search_setting': '하이브리드 검색 설정(1행)',
     'recommend_feedback': '추천 지식 피드백 누적 점수', 'assist_script': '등록 상담 스크립트', 'nba_rule': '다음 할 일(NBA) 룰',
     'recommend_log': '추천 이력(건별 추천·근거·클릭·채택)', 'scenario': '시연 시나리오', 'scenario_line': '시연 시나리오 대본 줄',
     'scenario_phrase': '시연 표준 문구', 'call_record': '통화 기록(전사·요약·AI 채점·확정 채점·검수·이의)',
@@ -45,7 +45,7 @@ DESC = {
     ('consult_type', 'code'): '상담유형 코드 (예: CT2000201)', ('consult_type', 'large'): '대분류', ('consult_type', 'middle'): '중분류', ('consult_type', 'small'): '소분류',
     ('kms_doc', 'n'): '지식 번호', ('kms_doc', 'title'): '제목([말머리] 포함)', ('kms_doc', 'answer'): '답변·본문',
     ('kms_doc', 'path'): '분류 경로', ('kms_doc', 'channel'): '적용 채널', ('kms_doc', 'conflict'): '상충·중복 지식 메모',
-    ('kms_doc', 'source'): '원본 · 신규 · 수정', ('kms_doc', 'updated_at'): '수정 시각',
+    ('kms_doc', 'source'): '원본 · 신규 · 수정', ('kms_baseline', 'captured_at'): '스냅숏 시각(V7 적용 시)', ('kms_doc', 'updated_at'): '수정 시각',
     ('search_setting', 'id'): '항상 1', ('search_setting', 'alpha'): '벡터 가중치(0~1, 나머지는 키워드)',
     ('search_setting', 'min_score'): '추천 최소 점수', ('search_setting', 'topk'): '추천 개수',
     ('search_setting', 'synonyms'): '동의어 사전(줄 단위)', ('search_setting', 'terms'): '업무용어(호환용. 새 업무용어는 keyword 테이블)',
@@ -75,6 +75,9 @@ DESC = {
     ('engine_link', 'k'): '설정 키 (아래 키 목록)', ('engine_link', 'v'): '값 (API Key 는 화면·API 에서 가려서 보여 줌)',
     ('engine_link', 'updated_at'): '수정 시각', ('engine_link', 'updated_by'): '수정자 사번',
 }
+# 스냅숏 표(V7)는 원래 표와 같은 컬럼 설명
+for (_t, _c), _v in list(DESC.items()):
+    if _t in ('kms_doc', 'consult_type'): DESC.setdefault((_t.replace('kms_doc', 'kms_baseline').replace('consult_type', 'consult_type_baseline'), _c), _v)
 ENGINE_KEYS = [
     ('poc.base_url', 'POC 연동 서버 주소 (https://…)'), ('poc.api_key', 'X-API-Key (웹 전용 키)'),
     ('poc.stt', 'STT(WS /v1/stt) 사용'), ('poc.classify', '상담유형 분류(/v1/classify) 사용'), ('poc.summarize', '요약(/v1/summarize) 사용'),

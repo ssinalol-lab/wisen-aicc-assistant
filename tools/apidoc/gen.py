@@ -164,6 +164,8 @@ def collect():
     ex('POST', '/api/v1/consult-types', body={'code': 'CT9999901', 'large': '예시', 'middle': '예시', 'small': '예시 유형'})
     ex('PUT', '/api/v1/consult-types/{code}', '/api/v1/consult-types/CT9999901', body={'large': '예시', 'middle': '예시', 'small': '예시 유형 (수정)'})
     ex('DELETE', '/api/v1/consult-types/{code}', '/api/v1/consult-types/CT9999901')
+    ex('GET', '/api/v1/kms/baseline')
+    ex('POST', '/api/v1/kms:restore-baseline')
     s = ex('GET', '/api/v1/search/settings')
     st, sraw = req('GET', '/api/v1/search/settings')
     ex('PUT', '/api/v1/search/settings', body={k: sraw[k] for k in ['alpha', 'topk', 'minScore', 'synonyms', 'terms']})
@@ -387,6 +389,8 @@ CHANGES = '''**2026-12-22 판 변경점 (2026-12-19 판 대비)**
 | AI Assist 창 SSO | `POST /api/v1/auth/sso-ticket` (60초·1회용) → `POST /api/v1/auth/sso`. iFrame 대신 별도 창 |
 | `:step` | 상담 지원 화면의 [한 줄] 버튼을 없앰. API 는 시험·자동화용으로 남김 |
 | 키워드 관리 | `/keywords`(목록·추가·수정·삭제), `/keywords:bulk`, `/keywords/effective`(출처별 적용 업무용어·제외된 후보), `/keywords/stt-vocabulary`(Contact Lens 커스텀 어휘 txt). 업무용어는 `search_setting.terms` 대신 DB `keyword` |
+| BMT 원본 복구 | `GET /api/v1/kms/baseline`(원본과 다른 지식·상담유형 번호), `POST /api/v1/kms:restore-baseline`(지식 139건·상담유형 135개 원본으로 복구, AI 엔진 재색인). DB `kms_baseline`·`consult_type_baseline`(V7) |
+| AI 엔진 계약 | `DELETE /kms/{kmsNo}`(엔진 색인에서 삭제) 추가. 백엔드가 KMS 등록·수정·삭제·복구 때 엔진 `/kms/index`·`DELETE /kms/{n}`, 상담유형 변경 때 `/kms/sync` 를 부름 |
 | 개인정보 마스킹 | `/admin/mask-rules`(목록·추가·수정·삭제, 수정은 sys), `/admin/mask-rules/test`. 전사 마스킹과 AI QA 개인정보 판정이 DB `mask_rule` 규칙을 씀(고객사 Q23 대상 포함 10개) |
 
 **2026-12-19 판 변경점 (2026-12-16 판 대비)**

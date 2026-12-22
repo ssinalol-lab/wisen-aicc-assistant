@@ -107,9 +107,12 @@ def create_app(settings: Settings | None = None, llm=None, embedder=None, source
         return eng.index_job(job_id)
 
     @app.post("/kms/sync", dependencies=dep)
-    def kms_sync():
-        """운영 보조: 백엔드 KMS·유형·용어 전체를 다시 읽고 바뀐 청크만 임베딩."""
-        return kb.sync()
+    def kms_sync(wait: bool = False):
+        """백엔드 KMS·유형·용어 전체를 다시 읽고 바뀐 청크만 임베딩. 기본은 바로 돌려주고 뒤에서 처리(wait=true 면 끝까지 기다림)."""
+        if wait:
+            return kb.sync()
+        threading.Thread(target=kb.sync, daemon=True).start()
+        return {"status": "started"}
 
     @app.get("/kms/{kms_no}", dependencies=dep)
     def kms(kms_no: int):

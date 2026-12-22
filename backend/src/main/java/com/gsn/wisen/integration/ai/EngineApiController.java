@@ -1,5 +1,6 @@
 package com.gsn.wisen.integration.ai;
 
+import java.util.Map;
 import com.gsn.wisen.integration.ai.AiApi.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +29,7 @@ public class EngineApiController {
     @Operation(summary = "KMS 원문") @GetMapping("/kms/{kmsNo}") public KmsDoc kms(@PathVariable String kmsNo) {
         try { return e.kms(Integer.parseInt(kmsNo)); } catch (NumberFormatException x) { throw EngineError.invalid("kms_no는 숫자입니다", null); }
     }
+    @Operation(summary = "KMS 색인에서 삭제") @DeleteMapping("/kms/{kmsNo}") public Map<String, Object> deleteKms(@PathVariable String kmsNo) { int n; try { n = Integer.parseInt(kmsNo); } catch (NumberFormatException x) { throw EngineError.invalid("kms_no는 숫자입니다", null); } e.kms(n); return Map.of("kms_no", n, "status", "deleted"); }
     @Operation(summary = "KMS 사전 처리 시작 (처리 절차·기준일·중복·상충)") @PostMapping("/kms/index") public ResponseEntity<IndexAccepted> index(@RequestBody(required = false) IndexRequest r) { return ResponseEntity.status(HttpStatus.ACCEPTED).body(e.index(r)); }
     @Operation(summary = "KMS 사전 처리 진행 확인") @GetMapping("/kms/index/{jobId}") public IndexJob job(@PathVariable String jobId) { return e.indexJob(jobId); }
     @Operation(summary = "상태 확인") @GetMapping("/health") public Health health() { return e.health(); }

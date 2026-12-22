@@ -52,4 +52,12 @@ public class RemoteAiEngine implements Engine {
     @Override public IndexAccepted index(IndexRequest r) { return post(index, "/kms/index", r, IndexAccepted.class, null); }
     @Override public IndexJob indexJob(String jobId) { return get(quick, "/kms/index/" + jobId, IndexJob.class); }
     @Override public Health health() { return get(quick, "/health", Health.class); }
+
+    /** 엔진이 백엔드 KMS·상담유형·업무용어 전체를 다시 읽게 한다 (바뀐 청크만 재임베딩). */
+    public void syncAll() { index.post().uri("/kms/sync").retrieve().toBodilessEntity(); }
+
+    /** 엔진 색인에서 KMS 한 건 삭제 (엔진에 없으면 404 → 무시). */
+    public void deleteKms(int n) {
+        index.delete().uri("/kms/" + n).retrieve().onStatus(s -> s.value() == 404, (req, res) -> {}).onStatus(HttpStatusCode::is4xxClientError, (req, res) -> { throw error(res.getStatusCode().value(), res.getBody().readAllBytes(), null); }).toBodilessEntity();
+    }
 }

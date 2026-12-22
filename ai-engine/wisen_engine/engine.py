@@ -19,7 +19,7 @@ from . import prompts as P
 from . import text as T
 from .config import Settings
 from .models import (AnswerRequest, IndexRequest, QaScoreRequest, RecommendRequest, SearchRequest, SummaryRequest, TaRequest)
-from .store import Doc, Hit, KnowledgeStore
+from .store import Doc, Hit, KnowledgeStore, doc_hash
 
 log = logging.getLogger("wisen.engine")
 OK, PARTIAL, FALLBACK = "ok", "partial", "fallback"
@@ -432,7 +432,7 @@ class Engine:
 
     def _index_one(self, d: Doc, vecs: dict[int, list[float]], force: bool, model: str | None) -> dict:
         old = self.kb.meta.get(d.n)
-        h = str(hash((d.title, d.answer)))
+        h = doc_hash(d)
         if old and not force and old.get("_h") == h:
             return {k: v for k, v in old.items() if not k.startswith("_")}
         steps, bd, used_llm = T.steps(d.answer), T.base_date(d.answer), False

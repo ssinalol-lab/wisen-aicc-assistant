@@ -45,6 +45,8 @@ OPS = {
 ("PUT","/api/v1/kms/{n}"):("지식 관리","KMS 수정","km"),
 ("DELETE","/api/v1/kms/{n}"):("지식 관리","KMS 삭제","km"),
 ("POST","/api/v1/kms/{n}:revert"):("지식 관리","KMS 원본으로 되돌리기","km"),
+("GET","/api/v1/kms/baseline"):("지식 관리","BMT 원본과 현재 KMS·상담유형 비교 (추가·수정·삭제)","km"),
+("POST","/api/v1/kms:restore-baseline"):("지식 관리","KMS·상담유형 전체를 BMT 원본으로 복구 (AI 엔진 재색인)","km"),
 ("GET","/api/v1/kms:export"):("지식 관리","KMS 내보내기 (xlsx)","km"),
 ("POST","/api/v1/import:preview"):("지식 관리","파일 반영 미리보기 (kind = kms·type, 신규·변경·삭제)","km"),
 ("POST","/api/v1/import/{id}:apply"):("지식 관리","미리보기 반영 후 재색인","km"),

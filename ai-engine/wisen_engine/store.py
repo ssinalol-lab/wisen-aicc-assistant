@@ -75,6 +75,11 @@ def _hash(s: str) -> str:
     return hashlib.sha1(s.encode()).hexdigest()[:16]
 
 
+def doc_hash(d: "Doc") -> str:
+    """사전 처리 결과가 지금 본문 기준인지 확인용 (프로세스가 바뀌어도 같은 값)."""
+    return _hash(d.title + "\u0001" + d.answer)
+
+
 class Source:
     """백엔드 또는 파일에서 KMS·유형·용어를 읽는다."""
 
@@ -308,8 +313,12 @@ class KnowledgeStore:
             out.append(h if d is h.doc else Hit(d, h.score, h.vec, h.kw, h.chunk))
         return out
 
-    def related(self, d: Doc) -> list[dict]:
+    def _meta(self, d: Doc) -> dict | None:
         m = self.meta.get(d.n)
+        return m if m and m.get("_h") == doc_hash(d) else None
+
+    def related(self, d: Doc) -> list[dict]:
+        m = self._meta(d)
         if m and m.get("related") is not None:
             return m["related"]
         out = [{"kms_no": x, "relation": "중복", "note": None} for x in d.dup]
@@ -319,11 +328,11 @@ class KnowledgeStore:
         return out
 
     def steps(self, d: Doc) -> list[str]:
-        m = self.meta.get(d.n)
+        m = self._meta(d)
         return m["steps"] if m and m.get("steps") else T.steps(d.answer)
 
     def base_date(self, d: Doc) -> str | None:
-        m = self.meta.get(d.n)
+        m = self._meta(d)
         if m and m.get("base_date"):
             return m["base_date"]
         return d.date.replace(".", "-") if d.date.strip() else None

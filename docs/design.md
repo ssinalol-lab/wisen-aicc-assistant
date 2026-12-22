@@ -320,7 +320,7 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 
 ## 8. API
 
-응용 REST API 는 `/api/v1` 아래 116개(경로 92개)이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
+응용 REST API 는 `/api/v1` 아래 118개(경로 94개)이고, 응답은 JSON, 오류는 {code, message, traceId} 입니다. 시연 인증은 X-User-Id 헤더, 운영은 SSO 액세스 토큰(Bearer)입니다. 엔드포인트별 권한, 요청·응답 예시는 API 명세서에 있고, 같은 내용이 OpenAPI 파일(docs/openapi/wisen-app-api.yaml)과 서버의 /swagger-ui.html(정의 ①·②) 에 있습니다. 명세서와 OpenAPI 파일은 `tools/apidoc/gen.py` 가 실행 중인 서버에 실제 요청을 보내 다시 만들고, 화면 정적 파일(/openapi/)로도 복사합니다.
 
 | 분류 | 주요 API |
 |---|---|
@@ -338,7 +338,7 @@ AI QA 채점(/qa/score) 요청은 conversation_id, 마스킹한 history, 루브�
 
 ## 9. 데이터 모델
 
-DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준, V4 는 엔진 연동 설정 engine_link, V5 는 Agent Assist 추천 범위(kms_doc.kind, 상담 스크립트 25건, NBA 룰 28건, 추천 이력), V6 은 키워드 관리(keyword)와 개인정보 마스킹 규칙(mask_rule)입니다. 지금은 테이블 21개·컬럼 171개이고, 컬럼별 정의는 [테이블 정의서](table-definitions.md)에 있습니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V7 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨지고, 시연용 추천 이력은 서버가 뜰 때마다 다시 만듭니다.
+DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway SQL 로 관리합니다. V1 은 테이블 15개와 인덱스, V2 는 계정 19명·역할별 권한·상담유형 135개·KMS 139건·시연 시나리오 12개(대본 108줄)·검색 설정, V3 은 채점된 평가 통화 308건(상담사 14명 × 최근 6영업일)과 KSQI 기본 평가기준, V4 는 엔진 연동 설정 engine_link, V5 는 Agent Assist 추천 범위(kms_doc.kind, 상담 스크립트 25건, NBA 룰 28건, 추천 이력), V6 은 키워드 관리(keyword)와 개인정보 마스킹 규칙(mask_rule), V7 은 BMT 원본 스냅숏(kms_baseline·consult_type_baseline, 전체 복구 기준)입니다. 지금은 테이블 23개·컬럼 187개이고, 컬럼별 정의는 [테이블 정의서](table-definitions.md)에 있습니다. Hibernate 는 엔티티와 스키마가 맞는지 검사만 하고(`ddl-auto: validate`), 스키마를 바꿀 때는 V8 부터 새 파일을 더합니다. 시드 평가 통화의 날짜는 서버가 뜰 때 최근 6영업일로 옮겨지고, 시연용 추천 이력은 서버가 뜰 때마다 다시 만듭니다.
 
 | 영역 | 테이블 | 주요 컬럼 |
 |---|---|---|

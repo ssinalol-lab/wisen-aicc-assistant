@@ -16,8 +16,8 @@ import java.util.Map;
 @RestController
 @Tag(name = "엔진 상태")
 public class EngineStatusController {
-    private final AiEngines ai; private final SttStreamer stt; private final LlmGateway llm; private final Accounts acc; private final LinkSettings link;
-    public EngineStatusController(AiEngines ai, SttStreamer stt, LlmGateway llm, Accounts acc, LinkSettings link) { this.ai = ai; this.stt = stt; this.llm = llm; this.acc = acc; this.link = link; }
+    private final AiEngines ai; private final SttStreamer stt; private final LlmGateway llm; private final Accounts acc; private final LinkSettings link; private final com.gsn.wisen.integration.ai.KmsEngineSync kmsSync;
+    public EngineStatusController(AiEngines ai, SttStreamer stt, LlmGateway llm, Accounts acc, LinkSettings link, com.gsn.wisen.integration.ai.KmsEngineSync kmsSync) { this.kmsSync = kmsSync; this.ai = ai; this.stt = stt; this.llm = llm; this.acc = acc; this.link = link; }
 
     @Operation(summary = "엔진 연결 상태")
     @GetMapping("/api/v1/system/engines")
@@ -25,7 +25,7 @@ public class EngineStatusController {
         Map<String, Object> m = new LinkedHashMap<>();
         var a = ai.config();
         m.put("aiQa", Map.of("mode", ai.qaRemote() ? "remote" : "local", "baseUrl", ai.qaUrlNow(), "separate", a.qaSeparate() || !ai.qaUrlNow().isEmpty(), "health", ai.qaHealth(), "breaker", ai.qaBreakerView().view(), "timeoutMs", a.qaMs()));
-        m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(),
+        m.put("ai", Map.of("mode", ai.remote() ? "remote" : "local", "baseUrl", ai.remote() ? a.baseUrl() : "", "health", ai.health(), "breaker", ai.breaker.view(), "kmsSync", kmsSync.last(),
                 "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs(), "qa", a.qaMs())));
         var s = stt.config();
         var p = link.poc();

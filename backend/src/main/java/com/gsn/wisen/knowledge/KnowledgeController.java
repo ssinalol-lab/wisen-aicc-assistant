@@ -93,6 +93,14 @@ public class KnowledgeController {
     @PostMapping("/kms/{n}:revert")
     public Map<String, Object> revert(@PathVariable int n) throws Exception { return doc(ks.revertKms(n, acc.require("km").id())); }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "BMT 원본과 현재 KMS·상담유형 비교 (추가·수정·삭제)", description = "권한: km")
+    @GetMapping("/kms/baseline")
+    public Map<String, Object> baseline() { acc.require("km"); return ks.baselineDiff(); }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "KMS·상담유형 전체를 BMT 원본으로 복구 (추가분 삭제·수정분·삭제분 복구, AI 엔진 재색인)", description = "권한: km")
+    @PostMapping("/kms:restore-baseline")
+    public Map<String, Object> restoreBaseline() { return ks.restoreBaseline(acc.require("km").id()); }
+
     @io.swagger.v3.oas.annotations.Operation(summary = "KMS 내보내기 (xlsx)", description = "권한: km")
     @GetMapping("/kms:export")
     public ResponseEntity<byte[]> export() {
