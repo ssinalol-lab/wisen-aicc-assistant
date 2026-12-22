@@ -70,19 +70,6 @@ export default function EngineLink() {
   return (
     <div className="page iset elink">
       <section className="stack">
-        <div className="card"><h2 className="c-none">지금 기능별 처리 경로 <span className="r">{eng ? <span className="badge g dot">WiseN AI 엔진 연결 · LLM {data?.ai?.llm}</span> : <span className="badge dot">내장 엔진만</span>}</span></h2>
-          <p className="note" style={{ marginTop: 0 }}>{eng
-            ? <>기본은 <b>WiseN AI 엔진</b>(Gemma 4 · BGE-M3 · Qdrant)이 처리합니다. 아래 ① POC 서버, ② AutoQA 는 <b>선택 사항</b>이고, 켠 기능만 그쪽으로 보냅니다. 엔진 키는 엔진 서버 설정(.env)에 있어 여기서 넣지 않습니다.</>
-            : <>AI 엔진 서버가 연결되지 않아 내장 규칙·검색 엔진으로 처리합니다. 아래 ① POC 서버, ② AutoQA 를 켜면 그 기능만 그쪽으로 보냅니다.</>}</p>
-          <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 경로</th><th>처리하는 곳</th></tr></thead>
-            <tbody>{MAP.map(([f, api0, k, eng]) => {
-              const poc = !!k && !!(data?.active as any)?.[k], ai = !!eng && !!data?.ai?.remote
-              const who = poc ? 'POC 서버' : ai ? 'WiseN AI 엔진' : k === 'stt' ? '시연 대본' : '내장 엔진', path = poc ? 'POC ' + api0 : ai ? eng : k === 'stt' ? '시나리오 대본 재생 · 전사 붙여넣기 (Contact Lens 수신)' : '내장 규칙·검색'
-              return <tr key={f}><td><b>{f}</b></td><td>{path}</td><td className={poc || ai ? 'g' : 'mute'}>{who}</td></tr> })}
-              <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → {data?.qa?.active ? 'AutoQA POST /qa/score' : data?.ai?.remote ? 'POST /qa/score (Gemma 4)' : '없음'}</td><td className={data?.qa?.active || data?.ai?.remote ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : data?.ai?.remote ? 'WiseN AI 엔진' : '규칙 채점'}</td></tr></tbody></table>
-          {data?.ai?.remote && <p className="note">WiseN AI 엔진 {data.ai.baseUrl} · LLM {data.ai.llm} ({data.ai.model}) · 지식 {data.ai.kmsCount}건 {data.ai.index}. POC 서버 기능을 켜면 그 기능만 POC 서버로 갑니다.</p>}
-          <p className="note">POC 요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
-        </div>
         <div className="card"><h2 className="ai">① POC 상담 분석 서버 <small className="mute">선택</small> <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>상담 분석 API v1 (명세서 0.0.1). 아래에서 켠 기능(STT · 상담유형 분류 · 요약)만 이 서버로 보내고, 끈 기능은 {fb}이 처리합니다. 저장하면 재시작 없이 바로 적용됩니다.</p>
           <label className="fld">서버 주소</label>
@@ -138,6 +125,19 @@ export default function EngineLink() {
         </div>
       </section>
       <section className="stack">
+        <div className="card"><h2 className="c-none">지금 기능별 처리 경로 <span className="r">{eng ? <span className="badge g dot">WiseN AI 엔진 연결 · LLM {data?.ai?.llm}</span> : <span className="badge dot">내장 엔진만</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>{eng
+            ? <>기본은 <b>WiseN AI 엔진</b>(Gemma 4 · BGE-M3 · Qdrant)이 처리합니다. 왼쪽 ① POC 서버, ② AutoQA 는 <b>선택 사항</b>이고, 켠 기능만 그쪽으로 보냅니다. 엔진 키는 엔진 서버 설정(.env)에 있어 여기서 넣지 않습니다.</>
+            : <>AI 엔진 서버가 연결되지 않아 내장 규칙·검색 엔진으로 처리합니다. 왼쪽 ① POC 서버, ② AutoQA 를 켜면 그 기능만 그쪽으로 보냅니다.</>}</p>
+          <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 경로</th><th>처리하는 곳</th></tr></thead>
+            <tbody>{MAP.map(([f, api0, k, eng]) => {
+              const poc = !!k && !!(data?.active as any)?.[k], ai = !!eng && !!data?.ai?.remote
+              const who = poc ? 'POC 서버' : ai ? 'WiseN AI 엔진' : k === 'stt' ? '시연 대본' : '내장 엔진', path = poc ? 'POC ' + api0 : ai ? eng : k === 'stt' ? '시나리오 대본 재생 · 전사 붙여넣기 (Contact Lens 수신)' : '내장 규칙·검색'
+              return <tr key={f}><td><b>{f}</b></td><td>{path}</td><td className={poc || ai ? 'g' : 'mute'}>{who}</td></tr> })}
+              <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → {data?.qa?.active ? 'AutoQA POST /qa/score' : data?.ai?.remote ? 'POST /qa/score (Gemma 4)' : '없음'}</td><td className={data?.qa?.active || data?.ai?.remote ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : data?.ai?.remote ? 'WiseN AI 엔진' : '규칙 채점'}</td></tr></tbody></table>
+          {data?.ai?.remote && <p className="note">WiseN AI 엔진 {data.ai.baseUrl} · LLM {data.ai.llm} ({data.ai.model}) · 지식 {data.ai.kmsCount}건 {data.ai.index}. POC 서버 기능을 켜면 그 기능만 POC 서버로 갑니다.</p>}
+          <p className="note">POC 요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
+        </div>
         <div className="card"><h2 className="c-ok">연결 시험 결과 {res && <span className="r">{res.ok ? <span className="badge g dot">모두 통과</span> : <span className="badge b dot">실패 있음</span>}</span>}</h2>
           {res ? <table className="lt"><thead><tr><th>단계</th><th>결과</th><th>시간</th></tr></thead>
             <tbody>{res.steps.map((s) => <tr key={s.name}><td><b>{s.name}</b><div className={s.ok ? 'mute' : 'b'} style={{ fontSize: 12, wordBreak: 'break-all' }}>{s.detail}</div></td><td className={s.ok ? 'g' : 'b'}>{s.ok ? '정상' : '실패'}</td><td className="n">{ms(s.ms)}</td></tr>)}</tbody></table>
