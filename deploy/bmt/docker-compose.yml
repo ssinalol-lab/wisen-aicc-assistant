@@ -1,0 +1,64 @@
+# WiseN BMT 서버 한 대 구성: 웹·백엔드(app) + AI 엔진(ai-engine) + Qdrant + PostgreSQL
+# 사용법은 docs/deploy-bmt.md. 키는 이 폴더의 .env 에만 둔다 (.env.example 참고, 저장소에 올리지 않음).
+# 밖으로 여는 포트는 app 8080 하나이고, 그것도 127.0.0.1 에만 묶는다. 외부 접속은 앞단 nginx(HTTPS·접속 제한)로 받는다.
+name: wisen-bmt
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wisen
+      POSTGRES_USER: wisen
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 를 .env 에 넣으세요}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wisen -d wisen"]
+      interval: 5s
+      retries: 30
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    restart: unless-stopped
+    volumes: [qdrant:/qdrant/storage]
+
+  app:
+    build: { context: ../.., dockerfile: Dockerfile }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/wisen
+      DB_USER: wisen
+      DB_PASSWORD: ${DB_PASSWORD}
+      WISEN_AI_MODE: remote
+      WISEN_AI_BASE_URL: http://ai-engine:8000
+      WISEN_AI_API_KEY: ${ENGINE_API_KEY:?ENGINE_API_KEY 를 .env 에 넣으세요}
+      TZ: Asia/Seoul
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 5s
+      retries: 60
+
+  ai-engine:
+    build: { context: ../../ai-engine }
+    restart: unless-stopped
+    depends_on:
+      qdrant: { condition: service_started }
+      app: { condition: service_healthy }
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:?LLM_BASE_URL 를 .env 에 넣으세요}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-gemma-4-26b}
+      EMB_BASE_URL: ${EMB_BASE_URL:?EMB_BASE_URL 을 .env 에 넣으세요}
+      EMB_API_KEY: ${EMB_API_KEY}
+      EMB_KEY_HEADER: ${EMB_KEY_HEADER:-X-API-Key}
+      QDRANT_URL: http://qdrant:6333
+      WISEN_BACKEND_URL: http://app:8080
+      WISEN_BACKEND_USER: S0001
+      ENGINE_API_KEY: ${ENGINE_API_KEY}
+      TZ: Asia/Seoul
+
+volumes:
+  pgdata: {}
+  qdrant: {}

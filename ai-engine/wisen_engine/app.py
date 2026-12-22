@@ -36,10 +36,17 @@ def create_app(settings: Settings | None = None, llm=None, embedder=None, source
     async def lifespan(_app):
         if sync:
             def run():
-                try:
-                    kb.sync()
-                except Exception:  # noqa: BLE001
-                    log.exception("KMS 동기화 실패 (POST /kms/sync 로 다시 시도)")
+                # 백엔드가 늦게 뜨는 경우(docker compose 동시 기동)를 위해 10초 간격으로 5분까지 다시 시도한다
+                for i in range(30):
+                    try:
+                        kb.sync()
+                        return
+                    except Exception as e:  # noqa: BLE001
+                        if i == 29:
+                            log.exception("KMS 동기화 실패 (POST /kms/sync 로 다시 시도)")
+                        else:
+                            log.warning("KMS 동기화 대기 (%d/30): %s", i + 1, e)
+                            time.sleep(10)
             threading.Thread(target=run, daemon=True).start()
         yield
 
