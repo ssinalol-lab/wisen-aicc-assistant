@@ -8,6 +8,7 @@ GSN 제공 범위인 세 층을 한 저장소에 담았습니다.
 | 백엔드 엔진 | 검색·분류·다음 할 일·요약·AI QA 채점, REST·WebSocket API | `backend/` |
 | 응용 앱 | 상담사·팀장용: 대시보드, 상담 지원, AI QA 결과, 내 코칭 | `/dash`, `/console`, `/qa`, `/coaching` |
 | 통합 어드민 웹 | 운영·관리자용: 사용자·권한, 평가기준, 코칭 관리, 지식 관리(키워드 관리 포함), Agent Assist 추천, 엔진 연동 설정, 개인정보 마스킹, 연동 현황, 감사 로그 | `/admin/*` |
+| AI 엔진 서버 | 임베딩(BGE-M3)·Qdrant 검색·LangGraph·sLLM(vLLM) 으로 분류·추천·답변·요약·AI QA·KMS 사전 처리. 백엔드 `WISEN_AI_MODE=remote` 로 연결 | `ai-engine/` ([README](ai-engine/README.md)) |
 
 브라우저 단일 HTML 데모의 규칙 엔진(지식 검색, 상담유형 분류, 다음 할 일, 요약, AI QA 채점)을 Java로 그대로 이식했으며, 같은 질의에 데모와 같은 점수를 냅니다.
 

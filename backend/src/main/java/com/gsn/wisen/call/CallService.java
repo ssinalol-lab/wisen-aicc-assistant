@@ -482,7 +482,14 @@ public class CallService {
     }
 
     // ---------- 통화 종료 (요약 + AI QA) ----------
-    public synchronized void end(Session s) {
+    public void end(Session s) {
+        // 진행 중인 원격 추천(remoteAssist)은 send·timing 에서 이 객체 잠금을 쓰므로, 잠금을 잡기 전에 끝나기를 기다린다 (잠금 안에서 기다리면 3초 대기 시간을 다 채움)
+        synchronized (this) { if (s.ended) return; s.playing = false; if (s.task != null) s.task.cancel(false); }
+        if (ai.remote() || ai.pocSummary()) try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {}
+        endLocked(s);
+    }
+
+    private synchronized void endLocked(Session s) {
         if (s.ended) return;
         s.playing = false; if (s.task != null) s.task.cancel(false);
         if (s.lines.isEmpty()) { status(s, "대기"); return; }
