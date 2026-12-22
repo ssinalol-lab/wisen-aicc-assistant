@@ -112,6 +112,8 @@ export default function Console({ me }: { me: Me }) {
             <TranscriptView snap={snap} partial={partial} />
             <p className="note txn">업무용어 밑줄 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
           </div>
+          {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
+          {scn === 'NEW' && !snap.summary && <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
         </section>
 
         <Splitter target={conRef} cssVar="--wL" side="l" ratio measure={lRef} def={0.3} min={300} max={1100} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
@@ -159,9 +161,9 @@ export default function Console({ me }: { me: Me }) {
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {(a.ta || kw.length > 0) && <dl className="taR">
               <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">분석 중</span>}</dd>
-              {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{EMO[a.ta.emotion]}</span>{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
-                <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={EMO[x]} />)}</div></dd>
-              {a.ta.fromStt && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: Contact Lens 제공</dd></>}
+              {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
+                <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={a.ta!.trendNames?.[i] || EMO[x]} />)}</div></dd>
+              {(a.ta.fromStt || a.ta.byEngine) && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: {a.ta.fromStt ? 'Contact Lens 극성' : ''}{a.ta.fromStt && a.ta.byEngine ? ' + ' : ''}{a.ta.byEngine ? 'AI 엔진 세부 감정 (BGE-M3)' : ''}</dd></>}
               <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">분석 중</span>}</dd></>}
             </dl>}
           </div>
@@ -355,7 +357,7 @@ export function SummaryEditor({ snap, onCcap, say, copy, onFill }: { snap: Snaps
         <dl>
           <dt>통화 시간</dt><dd>{dur ? `${Math.floor(dur / 60)}분 ${dur % 60}초` : '-'} · 발화 {snap.segments.length}건</dd>
           <dt>상담유형</dt><dd>{ct ? <>{ct.large} › {ct.middle} › <b>{ct.small}</b> <span className="mute">{ct.code}</span> <span className={'badge ' + (ct.by === 'agent' ? 'g' : '')}>{ct.by === 'agent' ? '상담사 지정' : 'AI 분류'}</span></> : '-'}</dd>
-          <dt>고객 감정</dt><dd>{ta ? <>{first && <span className={'emo ' + first}><i />{EM[first]}</span>}{first !== last && last && <> → <span className={'emo ' + last}><i />{EM[last]}</span></>}{ta.negCount > 0 && <span className="mute"> · 불만 {ta.negCount}회</span>}</> : '-'}</dd>
+          <dt>고객 감정</dt><dd>{(s as any).emotion?.by === 'engine' && (s as any).emotion.trend?.length ? <>{(s as any).emotion.start} → {(s as any).emotion.peak && (s as any).emotion.peak !== (s as any).emotion.start && (s as any).emotion.peak !== (s as any).emotion.end ? <>{(s as any).emotion.peak} → </> : null}<b>{(s as any).emotion.end}</b>{(s as any).emotion.summary && <div className="mute" style={{ fontSize: 12.5 }}>{(s as any).emotion.summary}</div>}</> : ta ? <>{first && <span className={'emo ' + first}><i />{EM[first]}</span>}{first !== last && last && <> → <span className={'emo ' + last}><i />{EM[last]}</span></>}{ta.negCount > 0 && <span className="mute"> · 불만 {ta.negCount}회</span>}</> : '-'}</dd>
           <dt>참조 KMS</dt><dd>{s.kmsDocs?.length ? <ul className="kd">{s.kmsDocs.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul> : s.recommendedKms.length ? s.recommendedKms.map((n) => '#' + n).join(' ') : '-'}</dd>
           <dt>키워드</dt><dd>{s.keywords.length ? s.keywords.map((k) => <span key={k} className="chip">{k}</span>) : '-'}</dd>
         </dl>

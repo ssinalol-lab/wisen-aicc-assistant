@@ -61,6 +61,10 @@ LLM_BASE_URL·EMB_BASE_URL 을 비우면 sLLM 없이(모든 생성 API 가 fallb
 | 사전 처리 | 문서당 약 1.1초 | - |
 | 최초 전체 임베딩 | 약 100초 (이후 재시작은 바뀐 청크만) | - |
 
+## 감정 분석
+
+`/ta/analyze`·`/summary/consult` 응답의 `emotion`. 임베딩 시드 분류(발화마다, LLM 없음) + 통화 종료 때 Gemma 4 가 감정 흐름 한 문장. 시드·단어 규칙은 `wisen_engine/emotion.py`. 자세한 내용은 docs/engine-integration.md B-2.
+
 ## 운영 전 보완
 
 - 키워드 점수는 메모리 BM25 다. 실제 KMS 7,356건 규모에서는 Qdrant sparse 벡터(BGE-M3 sparse) 로 옮긴다.

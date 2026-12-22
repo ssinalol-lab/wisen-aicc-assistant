@@ -145,3 +145,15 @@ def test_llm_bad_json_falls_back(make_client):
     c = make_client(FakeLlm(lambda t, s, u: {"wrong": 1}))
     j = c.post("/assist/answer", json={"cntnt": "x", "history": [], "kms_nos": [1]}).json()
     assert j["status"] == "fallback"
+
+
+def test_emotion_in_ta_and_summary(client):
+    c = client
+    h = [{"agent": "안녕하세요 상담사 김하늘입니다"}, {"customer": "주문한 지 일주일이 넘었는데 아직도 안 왔어요 정말 화가 나네요"}]
+    r = c.post("/ta/analyze", json={"conversation_id": "e1", "history": h}).json()
+    e = r["emotion"]["customer"]
+    assert e["polarity"] == "neg" and e["label"] in ("anger", "dissatisfied") and 0 <= e["confidence"] <= 100
+    assert r["emotion"]["agent"]["label"] in ("warm", "neutral", "curt", "irritated")
+    s = c.post("/summary/consult", json={"conversation_id": "e1", "history": h + [{"agent": "불편을 드려 죄송합니다 바로 확인해 드리겠습니다"}, {"customer": "덕분에 해결됐네요 정말 감사합니다"}]}).json()
+    em = s["emotion"]
+    assert len(em["trend"]) == 2 and em["neg"] is True and em["end"] == "만족"

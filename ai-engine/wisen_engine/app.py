@@ -40,6 +40,10 @@ def create_app(settings: Settings | None = None, llm=None, embedder=None, source
                 for i in range(30):
                     try:
                         kb.sync()
+                        try:
+                            eng.emo.warm()  # 감정 시드 임베딩 (첫 통화 지연 방지)
+                        except Exception:  # noqa: BLE001
+                            log.warning("감정 시드 임베딩 실패, 첫 요청 때 다시 시도")
                         return
                     except Exception as e:  # noqa: BLE001
                         if i == 29:

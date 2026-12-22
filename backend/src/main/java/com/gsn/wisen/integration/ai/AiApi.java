@@ -23,7 +23,13 @@ public final class AiApi {
     public record Category(String code, String large, String middle, String small) {}
     public record Candidate(int rank, String code, String path, int confidence) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record TaResponse(String conversation_id, Category category, List<Candidate> candidates, List<String> keywords, String status, long elapsed_ms) {}
+    /** emotion (WiseN 추가, 선택): 마지막 고객·상담사 발화의 감정. 없으면 응용이 규칙으로 판단한다. */
+    public record TaResponse(String conversation_id, Category category, List<Candidate> candidates, List<String> keywords, String status, long elapsed_ms, Emotion emotion) {
+        public TaResponse(String conversation_id, Category category, List<Candidate> candidates, List<String> keywords, String status, long elapsed_ms) { this(conversation_id, category, candidates, keywords, status, elapsed_ms, null); }
+    }
+    /** 고객 label: anger·dissatisfied·anxious·confused·neutral·satisfied / 상담사: warm·neutral·curt·irritated. polarity: neg·neu·pos, intensity 0~3, confidence 0~100. */
+    public record Emo(String label, String name, String polarity, int intensity, int confidence, String text) {}
+    public record Emotion(Emo customer, Emo agent) {}
 
     // POST /assist/recommend
     public record RecommendRequest(String conversation_id, String cntnt, List<Map<String, String>> history, String type_code, Integer top_k, String model) {}
@@ -37,8 +43,10 @@ public final class AiApi {
     // POST /summary/consult
     public record SummaryRequest(String conversation_id, List<Map<String, String>> history, List<Integer> kms_refs, String model) {}
     /** follow_ups: 상담사가 고객에게 약속한 후속 조치 문장 (선택, 없으면 null · 응용은 규칙 추출로 보완). */
-    public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing, List<String> follow_ups) {
-        public SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) { this(conversation_id, inquiry, action, result, status, elapsed_ms, timing, null); }
+    /** emotion (WiseN 추가, 선택): 통화 전체 감정 흐름 {trend, start, end, peak, peak_intensity, neg_ratio, neg, summary(Gemma 4 한 문장), agent}. */
+    public record SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing, List<String> follow_ups, Map<String, Object> emotion) {
+        public SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing) { this(conversation_id, inquiry, action, result, status, elapsed_ms, timing, null, null); }
+        public SummaryResponse(String conversation_id, String inquiry, String action, String result, String status, long elapsed_ms, Timing timing, List<String> follow_ups) { this(conversation_id, inquiry, action, result, status, elapsed_ms, timing, follow_ups, null); }
     }
 
     // POST /qa/score (WiseN 추가: AI QA 채점)

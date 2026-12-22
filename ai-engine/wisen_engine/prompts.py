@@ -42,10 +42,13 @@ def answer(docs: list[tuple[int, str, str]], lines: list[tuple[str, str]], q: st
 {{"answer":"","used":[],"answerable":true}}"""
 
 
-def summary(lines: list[tuple[str, str]], type_path: str | None, doc: tuple[int, str, str] | None) -> str:
+def summary(lines: list[tuple[str, str]], type_path: str | None, doc: tuple[int, str, str] | None, emo: list[str] | None = None) -> str:
     p = ("아래 상담 전사를 문의 내용, 처리 내용, 상담 결과로 각각 한두 문장씩 요약하세요. 개인정보는 이미 마스킹되어 있습니다. "
          "상담사가 통화 뒤에 직접 하기로 약속한 일(회신 전화·재확인·서류 발송 등)이 있으면 follow_ups 에 한 문장씩 적고, 고객이 할 일이나 일반 안내는 넣지 말고 없으면 빈 배열로 두세요. "
-         'JSON 으로만 답하세요: {"inquiry":"","action":"","result":"","follow_ups":[]}\n\n')
+         "emotion_flow 에는 고객 감정이 통화 중 어떻게 바뀌었는지(처음 → 가장 격했던 때 → 끝)와 그 계기를 한 문장으로 적으세요. [발화별 감정]은 참고용 자동 판정이니 전사와 다르면 전사를 따르세요. "
+         'JSON 으로만 답하세요: {"inquiry":"","action":"","result":"","follow_ups":[],"emotion_flow":""}\n\n')
+    if emo:
+        p += "[발화별 감정] " + " → ".join(emo) + "\n"
     if type_path:
         p += f"[상담 유형] {type_path}\n"
     if doc:

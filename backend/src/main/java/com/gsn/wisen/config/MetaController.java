@@ -12,8 +12,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/v1")
 public class MetaController {
-    private final Scenarios scenarios; private final SearchEngine engine; private final LlmGateway llm; private final com.gsn.wisen.integration.LinkSettings link;
-    public MetaController(Scenarios scenarios, SearchEngine engine, LlmGateway llm, com.gsn.wisen.integration.LinkSettings link) { this.scenarios = scenarios; this.engine = engine; this.llm = llm; this.link = link; }
+    private final Scenarios scenarios; private final SearchEngine engine; private final LlmGateway llm; private final com.gsn.wisen.integration.LinkSettings link; private final com.gsn.wisen.integration.ai.AiEngines ai;
+    public MetaController(Scenarios scenarios, SearchEngine engine, LlmGateway llm, com.gsn.wisen.integration.LinkSettings link, com.gsn.wisen.integration.ai.AiEngines ai) { this.ai = ai; this.scenarios = scenarios; this.engine = engine; this.llm = llm; this.link = link; }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "시연 시나리오 목록 (상담 화면 선택용)", description = "권한: 로그인")
     @GetMapping("/scenarios")
@@ -36,18 +36,26 @@ public class MetaController {
             kms.put("noType", docs.stream().filter(d -> d.c() == null || d.c().isBlank()).count());
         }
         var p = link.poc();
-        return Map.of("poc", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn()), "index", st == null ? Map.of() : st, "llm", Map.of("enabled", llm.enabled(), "model", llm.model() == null ? "" : llm.model()),
-                "stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)", "time", new Date(), "kms", kms,
-                "components", List.of(
-                        List.of("콜 인프라 (Amazon Connect)", "plan", "시나리오 재생으로 통화 대체 · IF-01~05"),
-                        List.of("STT (WiseN STT 서버)", "plan", "시연 대본 · 전사 붙여넣기 · IF-06~08"),
-                        List.of("TA · 상담유형 분류", "ok", "WiseN 서버 엔진 (키워드+벡터) · IF-10"),
-                        List.of("Agent Assist · KMS 검색", "ok", "BM25 + 해시 벡터 " + (st == null ? 0 : st.chunks()) + "조각 · IF-11·19"),
-                        List.of("AI Summary", llm.enabled() ? "ok" : "ok", llm.enabled() ? "sLLM 요약" : "규칙 기반 정형 요약 · IF-12"),
-                        List.of("AI QA · 코칭", "ok", llm.enabled() ? "sLLM 채점 (" + llm.model() + ")" : "규칙 엔진 채점 · IF-15·16"),
-                        List.of("WiseN sLLM", llm.enabled() ? "ok" : "warn", llm.enabled() ? "연결됨 · " + llm.model() : "설정 안 됨 (WISEN_LLM_BASE_URL)"),
-                        List.of("CCAP 상담이력 저장", "plan", "요약 확정 → 전송 미리보기 · IF-20"),
-                        List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21")));
+        boolean re = ai.remote(); var h = re ? ai.cachedHealth() : null; boolean llmOk = re && "ok".equals(h.llm());
+        String model = re && h.model() != null ? h.model() : llm.model();
+        Map<String, Object> aiInfo = new LinkedHashMap<>(); aiInfo.put("remote", re);
+        if (re) { aiInfo.put("status", h.status()); aiInfo.put("llm", h.llm()); aiInfo.put("model", h.model() == null ? "" : h.model()); aiInfo.put("index", h.index()); aiInfo.put("kms", h.kms_count()); }
+        String eng = "WiseN AI 엔진";
+        List<List<String>> comps = List.of(
+                List.of("콜 인프라 (Amazon Connect)", "plan", "시나리오 재생으로 통화 대체 · IF-01~05"),
+                List.of("STT (WiseN STT 서버)", p.sttOn() ? "ok" : "plan", p.sttOn() ? "POC STT 서버 (WS /v1/stt) · IF-06~08" : "시연 대본 · 전사 붙여넣기 · IF-06~08"),
+                List.of("TA · 상담유형 분류", "ok", p.classifyOn() ? "POC 분류 서버 · IF-10" : re ? eng + " (BGE-M3 벡터 + 지식 투표, 감정 6종) · IF-10" : "WiseN 서버 엔진 (키워드+벡터) · IF-10"),
+                List.of("Agent Assist · KMS 검색", "ok", re ? eng + " (BGE-M3 + Qdrant " + h.kms_count() + "건, 답변 " + model + ") · IF-11·19" : "BM25 + 해시 벡터 " + (st == null ? 0 : st.chunks()) + "조각 · IF-11·19"),
+                List.of("AI Summary", "ok", p.summarizeOn() ? "POC 요약 서버 · IF-12" : re ? eng + " (" + model + ") · IF-12" : llm.enabled() ? "sLLM 요약" : "규칙 기반 정형 요약 · IF-12"),
+                List.of("AI QA · 코칭", "ok", re ? eng + " 채점 (" + model + ") · 코칭은 규칙 · IF-15·16" : llm.enabled() ? "sLLM 채점 (" + llm.model() + ")" : "규칙 엔진 채점 · IF-15·16"),
+                List.of("WiseN sLLM", re ? (llmOk ? "ok" : "warn") : llm.enabled() ? "ok" : "warn", re ? (llmOk ? "연결됨 · " + model + " (AI 엔진 경유)" : "AI 엔진에서 LLM 응답 없음") : llm.enabled() ? "연결됨 · " + llm.model() : "설정 안 됨 (WISEN_LLM_BASE_URL)"),
+                List.of("CCAP 상담이력 저장", "plan", "요약 확정 → 전송 미리보기 · IF-20"),
+                List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21"));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("poc", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
+        out.put("llm", Map.of("enabled", llm.enabled() || llmOk, "model", model == null ? "" : model)); out.put("ai", aiInfo);
+        out.put("stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)"); out.put("time", new Date()); out.put("kms", kms); out.put("components", comps);
+        return out;
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "연동 인터페이스 목록 (IF-01~21)", description = "권한: 로그인")

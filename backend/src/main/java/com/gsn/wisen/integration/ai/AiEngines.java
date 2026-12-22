@@ -113,6 +113,12 @@ public class AiEngines {
     public KmsDoc kms(int n) { return call("kms", e -> e.kms(n), () -> local.kms(n)); }
     public IndexAccepted index(IndexRequest r) { return remote == null ? local.index(r) : remote.index(r); }
     public IndexJob indexJob(String id) { return remote == null ? local.indexJob(id) : remote.indexJob(id); }
+    private volatile Health hCache; private volatile long hAt;
+    /** 화면 머리글·시스템 상태용: 15초 동안 같은 결과를 쓴다 (엔진 /health 가 LLM 서버까지 확인해 1초 가까이 걸릴 수 있음). */
+    public Health cachedHealth() {
+        if (hCache == null || System.currentTimeMillis() - hAt > 15_000) { hCache = health(); hAt = System.currentTimeMillis(); }
+        return hCache;
+    }
     public Health health() {
         if (remote == null) return local.health();
         try { return remote.health(); } catch (RuntimeException e) { return new Health("down", "down", "not_ready", 0); }

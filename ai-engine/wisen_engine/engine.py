@@ -19,6 +19,7 @@ from . import prompts as P
 from . import text as T
 from .config import Settings
 from .models import (AnswerRequest, IndexRequest, QaScoreRequest, RecommendRequest, SearchRequest, SummaryRequest, TaRequest)
+from .emotion import EmotionClassifier, flow as emo_flow, usable as emo_ok
 from .store import Doc, Hit, KnowledgeStore, doc_hash
 
 log = logging.getLogger("wisen.engine")
@@ -92,6 +93,7 @@ class St(TypedDict, total=False):
 class Engine:
     def __init__(self, s: Settings, store: KnowledgeStore, llm):
         self.s, self.kb, self.llm = s, store, llm
+        self.emo = EmotionClassifier(store.emb)
         self.jobs: dict[str, dict] = {}
         self.jobs_lock = threading.Lock()
         self.graphs = {k: self._graph(v) for k, v in {"answer": self._chk_answer, "summary": self._chk_summary, "qa": self._chk_qa, "index": self._chk_index, "relation": self._chk_rel}.items()}
@@ -162,14 +164,28 @@ class Engine:
         if not any(x == "c" for x, _ in L):
             raise E.required("history(고객 발화)", cid)
         q = self._query(L)
-        qv = self.kb.emb.embed([q])[0]
+        # 감정: 마지막 고객 발화·마지막 상담사 발화를 분류용 질의와 한 번에 임베딩 (추가 호출 없음)
+        lc = next((t for x, t in reversed(L) if x == "c" and emo_ok(t)), None)
+        la = next((t for x, t in reversed(L) if x == "a" and emo_ok(t)), None)
+        texts = [q] + [t for t in (lc, la) if t]
+        vs = self.kb.emb.embed(texts)
+        qv = vs[0]
+        emo = {"customer": None, "agent": None}
+        try:
+            k = 1
+            if lc:
+                emo["customer"] = {**self.emo.classify("c", lc, vs[k]), "text": T.cut(mask(lc), 80)}; k += 1
+            if la:
+                emo["agent"] = {**self.emo.classify("a", la, vs[k]), "text": T.cut(mask(la), 80)}
+        except Exception:  # noqa: BLE001  감정 실패가 분류를 막지 않게
+            log.exception("감정 분류 실패")
         hits = self.kb.search(q, 15, qv)
         cands = self._classify(qv, hits)
         cat = None
         if cands:
             t = cands[0][0]
             cat = {"code": t.code, "large": t.large, "middle": t.middle, "small": t.small}
-        out = {"conversation_id": cid, "category": cat, "candidates": None, "keywords": self._keywords(L), "status": OK if cat else PARTIAL, "elapsed_ms": 0}
+        out = {"conversation_id": cid, "category": cat, "candidates": None, "keywords": self._keywords(L), "emotion": emo, "status": OK if cat else PARTIAL, "elapsed_ms": 0}
         if r.with_candidates:
             out["candidates"] = [{"rank": i + 1, "code": t.code, "path": t.path, "confidence": min(95, int(round(p * 100)))} for i, (t, p) in enumerate(cands[:3])]
         out["elapsed_ms"] = ms(t0)
@@ -277,18 +293,42 @@ class Engine:
         doc = hs[0] if hs else None
         tp = self.kb.type_by_code(doc.code).path if doc and self.kb.type_by_code(doc.code) else (doc.path if doc else None)
         ML = [(x, mask(t)) for x, t in L]
-        st = self._run("summary", "summary", P.SYS_SUMMARY, P.summary(ML, tp, (doc.n, doc.title, doc.answer) if doc else None), 400, self.s.summary_timeout, r.model)
+        emo = self._emotion_trend(L)
+        st = self._run("summary", "summary", P.SYS_SUMMARY, P.summary(ML, tp, (doc.n, doc.title, doc.answer) if doc else None, [e["name"] for e in emo["trend"]]), 500, self.s.summary_timeout, r.model)
         timing = {"retrieval_ms": None, "llm_ms": st.get("llm_ms", 0)}
         if st.get("ok"):
             o = st["out"]
             fu = [str(x)[:200] for x in (o.get("follow_ups") or []) if str(x).strip()][:5]
             res = {k: T.cut(o[k].strip(), n) for k, n in (("inquiry", 300), ("action", 500), ("result", 300))}
             status = OK if all(res.values()) else PARTIAL
-            return {"conversation_id": cid, **res, "status": status, "elapsed_ms": ms(t0), "timing": timing, "follow_ups": fu}
+            ef = str(o.get("emotion_flow") or "").strip()
+            if ef:
+                emo["summary"] = T.cut(ef, 200)
+            return {"conversation_id": cid, **res, "status": status, "elapsed_ms": ms(t0), "timing": timing, "follow_ups": fu, "emotion": emo}
         cs = [t for x, t in L if x == "c" and not T.is_meta(t)]
         ag = [t for x, t in L if x == "a" and not T.is_meta(t)]
         return {"conversation_id": cid, "inquiry": T.cut(" ".join(cs[:2]), 300), "action": T.cut(" ".join(ag[:3]), 500), "result": T.cut(ag[-1] if ag else "", 300),
-                "status": FALLBACK, "elapsed_ms": ms(t0), "timing": timing, "follow_ups": None}
+                "status": FALLBACK, "elapsed_ms": ms(t0), "timing": timing, "follow_ups": None, "emotion": emo}
+
+    def _emotion_trend(self, L) -> dict:
+        """통화 전체 발화별 감정 (고객·상담사 한 번에 임베딩). 실패하면 빈 흐름."""
+        idx = [(x, t) for x, t in L if emo_ok(t)][-60:]
+        try:
+            vs = self.kb.emb.embed([t for _, t in idx]) if idx else []
+            cs = [self.emo.classify("c", t, v) for (x, t), v in zip(idx, vs) if x == "c"]
+            ag = [self.emo.classify("a", t, v) for (x, t), v in zip(idx, vs) if x == "a"]
+        except Exception:  # noqa: BLE001
+            log.exception("감정 흐름 계산 실패")
+            cs, ag = [], []
+        out = {"trend": [{k: e[k] for k in ("label", "name", "polarity", "intensity")} for e in cs], **emo_flow(cs), "summary": None}
+        if ag:
+            cnt: dict[str, int] = {}
+            for e in ag:
+                cnt[e["name"]] = cnt.get(e["name"], 0) + 1
+            out["agent"] = {"main": max(cnt, key=cnt.get), "counts": cnt, "neg": sum(1 for e in ag if e["polarity"] == "neg")}
+        else:
+            out["agent"] = None
+        return out
 
     # ---------- 5. AI QA 채점 ----------
     def qa_score(self, r: QaScoreRequest) -> dict:

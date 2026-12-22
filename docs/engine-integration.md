@@ -144,6 +144,15 @@ BMT 원본 복구: 지식 관리·상담유형 화면의 "BMT 원본으로 복�
 
 같이 고친 백엔드 문제: 통화 종료(`CallService.end`)가 세션 잠금을 잡은 채 진행 중인 원격 추천을 최대 3초 기다려, 추천 쪽이 잠금을 못 얻고 요약이 3초 늦어졌습니다. 잠금 밖에서 기다리도록 바꿨습니다.
 
+### B-2. 감정 분석 (2026-12-22)
+
+- 실시간: `/ta/analyze` 응답에 `emotion` 을 더했다 (선택 필드). `customer`·`agent` 각각 `{label, name, polarity(neg·neu·pos), intensity(0~3), confidence(0~100), text}`.
+  - 고객 6종: 분노 anger · 불만 dissatisfied · 불안 anxious · 당황 confused · 중립 neutral · 만족 satisfied. 상담사 4종: 공감·친절 warm · 중립 · 사무적 curt · 짜증·언쟁 irritated.
+  - 방식: 라벨별 대표 문장(시드)을 BGE-M3 로 임베딩해 두고, 새 발화와의 유사도(상위 3개 평균) softmax + 강한 감정 단어 가산(분노 표현은 분노 우선). 분류용 질의와 같은 임베딩 호출에 묶어 LLM 호출·추가 지연 없음 (`ai-engine/wisen_engine/emotion.py`).
+  - 시험: 시드에 없는 별도 문장 20개 중 20개 정답 (BMT BGE-M3, 12/22). 표본이 작으므로 녹취 샘플로 다시 측정 필요.
+- 통화 종료: `/summary/consult` 응답에 `emotion` `{trend, start, end, peak, peak_intensity, neg_ratio, neg, summary, agent}`. 발화별 결과를 Gemma 4 요약 프롬프트에 넣어 `summary`(감정 흐름 한 문장)를 받는다. LLM 실패 시 summary 만 null.
+- 백엔드: STT(Contact Lens) 극성이 있으면 극성은 그대로 두고 세부 감정만 붙인다. 엔진이 없으면 단어 규칙(neg·neu·pos). 끝인사처럼 분류·추천이 필요 없는 고객 발화는 감정만 받는다. 대시보드 '불만 감정 통화'·VOC 는 저장된 요약의 `emotion.neg` 를 먼저 쓴다.
+
 ## E. POC 연동 서버 (상담 분석 API v1, 명세서 0.0.1)
 
 이번 POC 서버는 B 계약(`/ta/analyze` 등)이 아니라 **상담 분석 API v1** 을 제공합니다. 백엔드에 어댑터를 두어 같은 화면·같은 흐름으로 붙입니다. 명세서 8장의 지식 추천·추천 답변·AI QA·KMS 검색은 아직 서버에 없으므로 내장 엔진을 그대로 씁니다.

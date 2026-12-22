@@ -18,7 +18,9 @@ export interface Analysis {
   nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
   similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number
   timing?: { taMs: number; assistMs: number }
-  ta?: { emotion: 'neg' | 'pos' | 'neu'; trend: ('neg' | 'pos' | 'neu')[]; negCount: number; fromStt: boolean; intents: string[] } | null
+  ta?: { emotion: 'neg' | 'pos' | 'neu'; trend: ('neg' | 'pos' | 'neu')[]; negCount: number; fromStt: boolean; intents: string[]
+    /** AI 엔진 세부 감정 (분노·불만·불안·당황·중립·만족), 강도 1~3, 상담사 태도 */
+    emo?: string; emoLv?: number; emoConf?: number; trendNames?: string[]; agentEmo?: string; byEngine?: boolean } | null
 }
 export interface Summary {
   inquiry: string; action: string; result: string; keywords: string[]; recommendedKms: number[]

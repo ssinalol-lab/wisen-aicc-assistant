@@ -9,16 +9,19 @@ type Link = {
   active: { stt: boolean; classify: boolean; summarize: boolean }; updatedAt?: string; updatedBy?: string
   /** AI QA 채점 서버 (AutoQA) */
   qa?: { baseUrl: string; enabled: boolean; timeoutMs: number; active: boolean }
+  /** WiseN AI 엔진 (Gemma 4·BGE-M3). 연결돼 있으면 분류·추천·답변·요약·AI QA 가 이 엔진으로 간다 */
+  ai?: { remote: boolean; baseUrl: string; llm?: string; index?: string; model?: string; kmsCount?: number; qaRemote: boolean }
 }
 type Step = { name: string; ok: boolean; ms: number; detail: string }
 
-const MAP: [string, string, string][] = [
-  ['실시간 STT (녹취 스트리밍)', 'WS /v1/stt', 'stt'],
-  ['상담유형 분류 (1·2순위 후보)', 'POST /v1/classify', 'classify'],
-  ['AI Summary (통화 종료)', 'POST /v1/summarize', 'summarize'],
-  ['TA 키워드', '내장 엔진 (v1 미제공)', ''],
-  ['지식 추천 · 추천 답변', '내장 엔진 (명세서 8장 제공 예정)', ''],
-  ['KMS 검색', '내장 엔진 (명세서 8장 제공 예정)', ''],
+/** [기능, POC API, POC 켜짐 키, AI 엔진 경로(비면 AI 엔진 미사용)] */
+const MAP: [string, string, string, string][] = [
+  ['실시간 STT (녹취 스트리밍)', 'WS /v1/stt', 'stt', ''],
+  ['상담유형 분류 (1·2순위 후보)', 'POST /v1/classify', 'classify', 'POST /ta/analyze (BGE-M3)'],
+  ['AI Summary (통화 종료)', 'POST /v1/summarize', 'summarize', 'POST /summary/consult (Gemma 4)'],
+  ['TA 키워드·감정', '', '', 'POST /ta/analyze (BGE-M3)'],
+  ['지식 추천 · 추천 답변', '', '', 'POST /assist/recommend · /assist/answer (Gemma 4)'],
+  ['KMS 검색', '', '', 'POST /kms/search (BGE-M3 + Qdrant)'],
 ]
 
 /** 통합 어드민 > 시스템 > 엔진 연동 설정: POC 연동 서버(상담 분석 API v1) 주소·API Key·기능별 사용 여부, 연결 시험. */
@@ -63,11 +66,25 @@ export default function EngineLink() {
   }
   const set = (p: Partial<Link>) => setV({ ...v, ...p })
   const noKey = !v.keySet && !key.trim()
+  const eng = !!data?.ai?.remote, fb = eng ? 'WiseN AI 엔진' : '내장 엔진'
   return (
     <div className="page iset elink">
       <section className="stack">
-        <div className="card"><h2 className="ai">POC 연동 서버 <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
-          <p className="note" style={{ marginTop: 0 }}>상담 분석 API v1 (명세서 0.0.1) · STT · 상담유형 분류 · 상담 요약. 저장하면 재시작 없이 바로 적용됩니다.</p>
+        <div className="card"><h2 className="c-none">지금 기능별 처리 경로 <span className="r">{eng ? <span className="badge g dot">WiseN AI 엔진 연결 · LLM {data?.ai?.llm}</span> : <span className="badge dot">내장 엔진만</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>{eng
+            ? <>기본은 <b>WiseN AI 엔진</b>(Gemma 4 · BGE-M3 · Qdrant)이 처리합니다. 아래 ① POC 서버, ② AutoQA 는 <b>선택 사항</b>이고, 켠 기능만 그쪽으로 보냅니다. 엔진 키는 엔진 서버 설정(.env)에 있어 여기서 넣지 않습니다.</>
+            : <>AI 엔진 서버가 연결되지 않아 내장 규칙·검색 엔진으로 처리합니다. 아래 ① POC 서버, ② AutoQA 를 켜면 그 기능만 그쪽으로 보냅니다.</>}</p>
+          <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 경로</th><th>처리하는 곳</th></tr></thead>
+            <tbody>{MAP.map(([f, api0, k, eng]) => {
+              const poc = !!k && !!(data?.active as any)?.[k], ai = !!eng && !!data?.ai?.remote
+              const who = poc ? 'POC 서버' : ai ? 'WiseN AI 엔진' : k === 'stt' ? '시연 대본' : '내장 엔진', path = poc ? 'POC ' + api0 : ai ? eng : k === 'stt' ? '시나리오 대본 재생 · 전사 붙여넣기 (Contact Lens 수신)' : '내장 규칙·검색'
+              return <tr key={f}><td><b>{f}</b></td><td>{path}</td><td className={poc || ai ? 'g' : 'mute'}>{who}</td></tr> })}
+              <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → {data?.qa?.active ? 'AutoQA POST /qa/score' : data?.ai?.remote ? 'POST /qa/score (Gemma 4)' : '없음'}</td><td className={data?.qa?.active || data?.ai?.remote ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : data?.ai?.remote ? 'WiseN AI 엔진' : '규칙 채점'}</td></tr></tbody></table>
+          {data?.ai?.remote && <p className="note">WiseN AI 엔진 {data.ai.baseUrl} · LLM {data.ai.llm} ({data.ai.model}) · 지식 {data.ai.kmsCount}건 {data.ai.index}. POC 서버 기능을 켜면 그 기능만 POC 서버로 갑니다.</p>}
+          <p className="note">POC 요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
+        </div>
+        <div className="card"><h2 className="ai">① POC 상담 분석 서버 <small className="mute">선택</small> <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>상담 분석 API v1 (명세서 0.0.1). 아래에서 켠 기능(STT · 상담유형 분류 · 요약)만 이 서버로 보내고, 끈 기능은 {fb}이 처리합니다. 저장하면 재시작 없이 바로 적용됩니다.</p>
           <label className="fld">서버 주소</label>
           <input type="text" value={v.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://hyundai-ezwell-poc.wisenstt.com" style={{ width: '100%' }} />
           <p className="note">WebSocket: {v.baseUrl.replace(/\/+$/, '').replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')}/v1/stt · 인증 헤더 X-API-Key</p>
@@ -76,13 +93,13 @@ export default function EngineLink() {
             <input type={show ? 'text' : 'password'} autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)}
               placeholder={v.keySet ? `등록됨 ${v.keyHint} · 바꿀 때만 입력` : '발급받은 서버용 키를 붙여 넣으세요'} style={{ flex: 1 }} />
             <button onClick={() => setShow(!show)}>{show ? '가리기' : '보기'}</button>
-            {v.keySet && <button onClick={() => { if (confirm('저장된 API Key 를 지울까요? 연동 기능이 모두 내장 엔진으로 돌아갑니다.')) save({ apiKey: '' }) }}>키 삭제</button>}
+            {v.keySet && <button onClick={() => { if (confirm('저장된 API Key 를 지울까요? POC 서버로 보내던 기능이 모두 ' + fb + '으로 돌아갑니다.')) save({ apiKey: '' }) }}>키 삭제</button>}
           </div>
           {(data as any)?.browser
             ? <p className="note">단독 HTML 데모: 설정은 <b>이 브라우저에만</b> 저장되고, 브라우저가 POC 서버를 직접 부릅니다. 그래서 서버용 키가 아니라 <b>웹 전용 키</b>를 넣으세요.</p>
             : <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>}
 
-          <h2 className="c-vio" style={{ marginTop: 16 }}>사용할 기능</h2>
+          <h2 className="c-vio" style={{ marginTop: 16 }}>POC 서버로 보낼 기능 <small className="mute">끄면 {fb}</small></h2>
           <label className="chk"><input type="checkbox" checked={v.stt} onChange={(e) => set({ stt: e.target.checked })} /> <b>실시간 STT</b> <span className="mute">WS /v1/stt · 상담 지원 녹취 파일 스트리밍 (스테레오, 채널 = 화자)</span></label>
           <label className="chk"><input type="checkbox" checked={v.classify} onChange={(e) => set({ classify: e.target.checked })} /> <b>상담유형 분류</b> <span className="mute">POST /v1/classify · 고객 발화가 확정될 때마다 1·2순위 후보</span></label>
           <label className="chk"><input type="checkbox" checked={v.summarize} onChange={(e) => set({ summarize: e.target.checked })} /> <b>AI Summary</b> <span className="mute">POST /v1/summarize · 통화 종료 시 고객·상담사·전체 요약</span></label>
@@ -105,11 +122,11 @@ export default function EngineLink() {
           {data?.updatedAt && <p className="note">마지막 저장 {data.updatedAt.replace('T', ' ')} · {data.updatedBy}</p>}
           {msg && <div className="flash">{msg}</div>}
         </div>
-        <div className="card"><h2 className="ai">AI QA 채점 서버 (AutoQA) <span className="r">{data?.qa?.active ? <span className="badge g dot">사용 중</span> : <span className="badge dot">규칙 채점만</span>}</span></h2>
-          <p className="note" style={{ marginTop: 0 }}>자체 LLM 채점 API v1.0.0 · POST /qa/score · GET /health · 인증 없음(사내망). 통화가 끝나면 규칙 채점 점수를 먼저 보여 주고, AutoQA 결과가 오면 그 점수·감점 사유로 바꿉니다.</p>
+        <div className="card"><h2 className="ai">② 별도 AutoQA 채점 서버 <small className="mute">선택</small> <span className="r">{data?.qa?.active ? <span className="badge g dot">사용 중</span> : data?.ai?.remote ? <span className="badge g dot">WiseN AI 엔진(Gemma 4) 채점 중</span> : <span className="badge dot">규칙 채점만</span>}</span></h2>
+          <p className="note" style={{ marginTop: 0 }}>{eng ? 'AI QA 는 기본으로 WiseN AI 엔진(Gemma 4)이 채점합니다. 다른 AutoQA 서버를 쓸 때만 넣으세요. ' : ''}자체 LLM 채점 API v1.0.0 · POST /qa/score · GET /health · 인증 없음(사내망). 통화가 끝나면 규칙 채점 점수를 먼저 보여 주고, AutoQA 결과가 오면 그 점수·감점 사유로 바꿉니다.</p>
           <label className="fld">서버 주소</label>
           <input type="text" value={q.baseUrl} onChange={(e) => setQ({ ...q, baseUrl: e.target.value })} placeholder="http://AutoQA 호스트:36063" style={{ width: '100%' }} />
-          <label className="chk"><input type="checkbox" checked={q.enabled} onChange={(e) => setQ({ ...q, enabled: e.target.checked })} /> <b>AutoQA 로 채점</b> <span className="mute">끄면 규칙 채점만 씁니다</span></label>
+          <label className="chk"><input type="checkbox" checked={q.enabled} onChange={(e) => setQ({ ...q, enabled: e.target.checked })} /> <b>AutoQA 로 채점</b> <span className="mute">{data?.ai?.remote ? '비워 두면 WiseN AI 엔진(Gemma 4)이 채점합니다' : '끄면 규칙 채점만 씁니다'}</span></label>
           <div className="fld2"><label>채점 시간 제한</label><input type="range" min={10000} max={120000} step={5000} value={q.timeoutMs} onChange={(e) => setQ({ ...q, timeoutMs: +e.target.value })} /><b>{Math.round(q.timeoutMs / 1000)}초</b></div>
           {(data as any)?.browser
             ? <p className="note">단독 HTML 데모: 이 브라우저가 AutoQA 서버를 직접 부릅니다. 사내망 PC 에서 열고, 서버가 CORS 를 허용해야 합니다(https 페이지에서는 http 주소를 막을 수 있음).</p>
@@ -125,12 +142,6 @@ export default function EngineLink() {
           {res ? <table className="lt"><thead><tr><th>단계</th><th>결과</th><th>시간</th></tr></thead>
             <tbody>{res.steps.map((s) => <tr key={s.name}><td><b>{s.name}</b><div className={s.ok ? 'mute' : 'b'} style={{ fontSize: 12, wordBreak: 'break-all' }}>{s.detail}</div></td><td className={s.ok ? 'g' : 'b'}>{s.ok ? '정상' : '실패'}</td><td className="n">{ms(s.ms)}</td></tr>)}</tbody></table>
             : <p className="empty">{noKey ? 'API Key 를 넣으면 시험할 수 있습니다. 저장 전 값으로도 시험합니다.' : '[연결 시험]을 누르면 /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize → WS /v1/stt 순서로 확인합니다.'}</p>}
-        </div>
-        <div className="card"><h2 className="c-none">기능별 연결 대상</h2>
-          <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 대상</th><th>지금</th></tr></thead>
-            <tbody>{MAP.map(([f, api0, k]) => { const on = k && (data?.active as any)?.[k]; return <tr key={f}><td><b>{f}</b></td><td>{k ? 'POC ' + api0 : api0}</td><td className={on ? 'g' : 'mute'}>{k ? (on ? 'POC 서버' : '내장 엔진') : '내장 엔진'}</td></tr> })}
-              <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → AutoQA POST /qa/score</td><td className={data?.qa?.active ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : '규칙 채점'}</td></tr></tbody></table>
-          <p className="note">요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
         </div>
       </section>
     </div>

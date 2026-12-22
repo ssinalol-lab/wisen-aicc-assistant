@@ -162,7 +162,7 @@ public class CallService {
         Map<String, Object> seg = new LinkedHashMap<>();
         seg.put("idx", s.lines.size() - 1); seg.put("r", l.r()); seg.put("t", mk.text()); seg.put("maskCount", mk.count());
         seg.put("terms", engine.terms(l.t())); seg.put("at", String.format("%02d:%02d", el / 60, el % 60)); seg.put("src", src);
-        String st = sttSent.remove(l.t()); seg.put("sent", "c".equals(l.r()) && !Text.isMeta(l.t()) ? (st != null ? st : sentOf(l.t())) : null); if (st != null) seg.put("sentSrc", "stt");
+        String st = sttSent.remove(l.t()); seg.put("sent", "c".equals(l.r()) && emoUsable(l.t()) ? (st != null ? st : sentOf(l.t())) : null); if (st != null) seg.put("sentSrc", "stt");
         if (extra != null) { extra.forEach((k, v) -> { if (!"sttSentiment".equals(k)) seg.put(k, v); }); }
         s.segments.add(seg); s.lastFinalAt = System.currentTimeMillis();
         send(s, "segment", seg);
@@ -300,6 +300,7 @@ public class CallService {
         if (!follow) return;
         Line last = s.lines.get(s.lines.size() - 1);
         if (ai.remote() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
+        else if (ai.remote() && "c".equals(last.r()) && emoUsable(last.t())) { s.aiChain = s.aiChain.thenRunAsync(() -> remoteEmotion(s), aiPool); } // 끝인사 등: 분류·추천 없이 감정만
         else if (ai.pocTa() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> pocClassify(s, at, fin), aiPool); }
     }
 
@@ -363,6 +364,7 @@ public class CallService {
             a.put("classification", cls);
         }
         if (keywords && ta.keywords() != null) a.put("keywords", ta.keywords());
+        if (applyEmotion(s, ta.emotion())) a.put("ta", ta(s));
         eng.put("ta", Map.of("status", ta.status(), "ms", ta.elapsed_ms(), "matched", ta.category() != null)); a.put("engine", eng); assist(s, a); s.analysis = a; send(s, "analysis", a);
         return a;
     }
@@ -416,6 +418,44 @@ public class CallService {
     private static final java.util.regex.Pattern NEG = java.util.regex.Pattern.compile("안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|불이익|잃어버|없어요|결제됐"),
         POS = java.util.regex.Pattern.compile("감사|고맙|좋네|좋아요|이제 (들어|되)|알겠습니다|그럼 그렇게|쓸게요|등록할게요");
     public static String sentOf(String t) { return NEG.matcher(t).find() ? "neg" : POS.matcher(t).find() ? "pos" : "neu"; }
+    /** 감정 판단에 쓸 발화: 맞장구만 있는 발화·본인확인 정보는 빼고, 끝인사(감사합니다 등)는 만족 신호라 남긴다 (AI 엔진 emotion.usable 과 같은 기준). */
+    private static final java.util.regex.Pattern EMO_SKIP = java.util.regex.Pattern.compile("^\\s*(네|예|아|음)?[.,!?]?\\s*$|^[가-힣]{2,3}(이고요|이요)?,?\\s*\\d{6}");
+    static boolean emoUsable(String t) { return t != null && t.strip().length() >= 2 && !EMO_SKIP.matcher(t).find(); }
+    /** 끝인사처럼 분류·추천이 필요 없는 고객 발화: 엔진 TA 로 감정만 받아 붙인다. */
+    private void remoteEmotion(Session s) {
+        if (s.ended) return;
+        try {
+            var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, history(s.lines), false, null));
+            synchronized (this) { if (applyEmotion(s, ta.emotion()) && s.analysis != null) { Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("ta", ta(s)); s.analysis = a; send(s, "analysis", a); } }
+        } catch (Exception ignored) {}
+    }
+    /** 엔진 TA 감정(임베딩 분류)을 해당 발화 세그먼트에 붙인다. STT(Contact Lens) 극성이 있으면 극성은 그대로 두고 세부 감정만 더한다. */
+    private boolean applyEmotion(Session s, com.gsn.wisen.integration.ai.AiApi.Emotion em) {
+        if (em == null) return false;
+        boolean ch = false;
+        for (var pair : List.of(Map.entry("c", Optional.ofNullable(em.customer())), Map.entry("a", Optional.ofNullable(em.agent())))) {
+            var e = pair.getValue().orElse(null); if (e == null) continue;
+            for (int i = s.segments.size() - 1; i >= 0; i--) {
+                var g = s.segments.get(i);
+                if (!pair.getKey().equals(g.get("r"))) continue;
+                if ("c".equals(pair.getKey()) && !"stt".equals(g.get("sentSrc"))) { g.put("sent", e.polarity()); g.put("sentSrc", "engine"); }
+                g.put("emo", e.name()); g.put("emoLabel", e.label()); g.put("emoLv", e.intensity()); g.put("emoConf", e.confidence()); ch = true;
+                break;
+            }
+        }
+        return ch;
+    }
+    private static Map<String, Object> withBy(Map<String, Object> m, String by) { Map<String, Object> x = new LinkedHashMap<>(m); x.put("by", by); return x; }
+    /** 엔진이 없을 때 통화 감정 요약 (발화별 극성 규칙 결과). */
+    private Map<String, Object> ruleEmotion(Session s) {
+        List<String> e = s.segments.stream().filter(x -> "c".equals(x.get("r"))).map(x -> (String) x.get("sent")).filter(Objects::nonNull).toList();
+        Map<String, String> nm = Map.of("neg", "부정", "neu", "중립", "pos", "긍정");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("trend", e.stream().map(x -> Map.of("label", x, "name", nm.get(x), "polarity", x, "intensity", "neu".equals(x) ? 0 : 1)).toList());
+        m.put("start", e.isEmpty() ? null : nm.get(e.get(0))); m.put("end", e.isEmpty() ? null : nm.get(e.get(e.size() - 1)));
+        m.put("neg", e.contains("neg")); m.put("neg_ratio", e.isEmpty() ? 0 : Math.round(100.0 * e.stream().filter("neg"::equals).count() / e.size()) / 100.0); m.put("by", "rule");
+        return m;
+    }
     private Map<String, Object> ta(Session s) {
         List<String> e = s.segments.stream().map(x -> (String) x.get("sent")).filter(java.util.Objects::nonNull).toList();
         if (e.isEmpty()) return null;
@@ -428,6 +468,13 @@ public class CallService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("emotion", e.get(e.size() - 1)); m.put("trend", e); m.put("negCount", e.stream().filter("neg"::equals).count());
         m.put("fromStt", s.segments.stream().anyMatch(x -> "stt".equals(x.get("sentSrc")))); m.put("intents", ints.subList(0, Math.min(3, ints.size())));
+        // 엔진 세부 감정 (분노·불만·불안·당황·중립·만족, 강도 1~3) 과 상담사 태도
+        var lastC = s.segments.stream().filter(x -> "c".equals(x.get("r")) && x.get("sent") != null).reduce((x, y) -> y).orElse(null);
+        if (lastC != null && lastC.get("emo") != null) { m.put("emo", lastC.get("emo")); m.put("emoLv", lastC.get("emoLv")); m.put("emoConf", lastC.get("emoConf")); }
+        m.put("trendNames", s.segments.stream().filter(x -> "c".equals(x.get("r")) && x.get("sent") != null).map(x -> x.get("emo") == null ? "" : (String) x.get("emo")).toList());
+        var lastA = s.segments.stream().filter(x -> "a".equals(x.get("r")) && x.get("emo") != null).reduce((x, y) -> y).orElse(null);
+        if (lastA != null) m.put("agentEmo", lastA.get("emo"));
+        m.put("byEngine", s.segments.stream().anyMatch(x -> x.get("emo") != null));
         return m;
     }
 
@@ -497,11 +544,12 @@ public class CallService {
         long t0 = System.nanoTime();
         var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
         if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
-        Summarizer.Summary sm = null; List<String> engFu = null;
+        Summarizer.Summary sm = null; List<String> engFu = null; Map<String, Object> engEmo = null;
         if (ai.remote() || ai.pocSummary()) {
             try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
             try {
                 var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
+                engEmo = r0.emotion();
                 if (!"fallback".equals(r0.status())) {
                     engFu = r0.follow_ups();
                     var b = summarizer.summarize(s.lines, rs, it, false);
@@ -514,6 +562,7 @@ public class CallService {
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
         s.summary.put("followUps", followUps(s.lines, engFu));
+        s.summary.put("emotion", engEmo != null ? withBy(engEmo, "engine") : ruleEmotion(s));
         s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);
         s.summary.put("kmsDocs", sm.recommendedKms().stream().map(engine::doc).filter(Objects::nonNull).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
         s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 5000));

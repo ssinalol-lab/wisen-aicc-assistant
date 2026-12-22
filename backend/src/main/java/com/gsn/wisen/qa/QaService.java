@@ -509,7 +509,10 @@ public class QaService {
     private Voc voc(CallEntity e) {
         List<Line> c = lines(e).stream().filter(l -> "c".equals(l.r()) && !Text.isMeta(l.t())).toList();
         List<String> kw = engine.terms(String.join(" ", c.stream().map(Line::t).toList())).stream().distinct().limit(8).toList();
-        boolean neg = c.stream().anyMatch(l -> "neg".equals(com.gsn.wisen.call.CallService.sentOf(l.t())));
+        // 통화 종료 때 저장한 감정 요약(엔진 임베딩 분류 또는 STT 감정)을 먼저 쓰고, 없으면 단어 규칙
+        Boolean sv = null;
+        try { if (e.summaryJson != null) { var n = json.readTree(e.summaryJson).path("emotion").path("neg"); if (n.isBoolean()) sv = n.asBoolean(); } } catch (Exception ignored) {}
+        boolean neg = sv != null ? sv : c.stream().anyMatch(l -> "neg".equals(com.gsn.wisen.call.CallService.sentOf(l.t())));
         return new Voc(kw, neg);
     }
 

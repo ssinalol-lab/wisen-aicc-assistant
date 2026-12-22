@@ -30,16 +30,24 @@ import java.util.concurrent.TimeUnit;
 @RestController
 @Tag(name = "엔진 연동 설정")
 public class EngineLinkController {
-    private final LinkSettings link; private final Accounts acc; private final Audit audit; private final ObjectMapper json; private final LocalAiEngine local; private final SearchEngine engine;
+    private final LinkSettings link; private final Accounts acc; private final Audit audit; private final ObjectMapper json; private final LocalAiEngine local; private final SearchEngine engine; private final com.gsn.wisen.integration.ai.AiEngines ai;
     private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(5)).build();
 
-    public EngineLinkController(LinkSettings link, Accounts acc, Audit audit, ObjectMapper json, LocalAiEngine local, SearchEngine engine) {
-        this.link = link; this.acc = acc; this.audit = audit; this.json = json; this.local = local; this.engine = engine;
+    public EngineLinkController(LinkSettings link, Accounts acc, Audit audit, ObjectMapper json, LocalAiEngine local, SearchEngine engine, com.gsn.wisen.integration.ai.AiEngines ai) {
+        this.ai = ai; this.link = link; this.acc = acc; this.audit = audit; this.json = json; this.local = local; this.engine = engine;
     }
 
     @Operation(summary = "엔진 연동 설정 조회", description = "POC 연동 서버 주소, API Key 등록 여부(끝 4자리), STT·분류·요약 사용 여부, AI QA 채점 서버(AutoQA) 주소·사용·시간 제한. 권한: sys")
     @GetMapping("/api/v1/admin/engine-link")
-    public Map<String, Object> get() { acc.require("sys"); return link.view(); }
+    public Map<String, Object> get() {
+        acc.require("sys");
+        Map<String, Object> m = new LinkedHashMap<>(link.view());
+        // WiseN AI 엔진(분류·추천·답변·요약·AI QA)이 연결돼 있으면 화면이 실제 경로를 보여 주도록 함께 내려준다
+        Map<String, Object> a = new LinkedHashMap<>(); a.put("remote", ai.remote()); a.put("baseUrl", ai.remote() ? ai.config().baseUrl() : "");
+        if (ai.remote()) { var h = ai.health(); a.put("llm", h.llm()); a.put("index", h.index()); a.put("model", h.model() == null ? "" : h.model()); a.put("kmsCount", h.kms_count()); }
+        a.put("qaRemote", ai.qaRemote()); m.put("ai", a);
+        return m;
+    }
 
     @Operation(summary = "엔진 연동 설정 저장", description = "저장하면 바로 적용된다 (재시작 불필요). apiKey 를 빼면 기존 키 유지, 빈 문자열이면 삭제. qaBaseUrl·qa·qaMs 로 AutoQA 설정. 권한: sys")
     @PutMapping("/api/v1/admin/engine-link")
