@@ -160,11 +160,11 @@ export default function Console({ me }: { me: Me }) {
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {(a.ta || kw.length > 0) && <dl className="taR">
-              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">분석 중</span>}</dd>
+              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
               {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
                 <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={a.ta!.trendNames?.[i] || EMO[x]} />)}</div></dd>
               {(a.ta.fromStt || a.ta.byEngine) && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: {a.ta.fromStt ? 'Contact Lens 극성' : ''}{a.ta.fromStt && a.ta.byEngine ? ' + ' : ''}{a.ta.byEngine ? 'AI 엔진 세부 감정 (BGE-M3)' : ''}</dd></>}
-              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">분석 중</span>}</dd></>}
+              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
             </dl>}
           </div>
           <div className="card grow">
@@ -413,7 +413,7 @@ function QaNow({ snap }: { snap: Snapshot }) {
     return <div className="aqa">
       <div className="qsc"><span className="big">{fmt(q.total)}</span><span className={'gr ' + q.grade}>{q.grade}</span><StatusBadge s={q.status} />
         <span className="mute" style={{ fontSize: 12.5 }}>신뢰도 {q.conf}%</span>
-        <span className={'badge ' + (q.engine === 'llm' ? 'g dot' : pending ? 'w dot' : '')} title={pending ? '규칙 엔진 결과를 먼저 보여 주고, LLM 채점이 끝나면 바뀝니다' : ''}>{q.engine === 'llm' ? 'WiseN AutoQA (LLM)' : pending ? '규칙 엔진 · AutoQA 채점 중…' : '규칙 엔진'}</span></div>
+        <span className={'badge ' + (q.engine === 'llm' ? 'g dot' : pending ? 'w dot' : '')} title={pending ? '규칙 엔진 결과를 먼저 보여 주고, LLM 채점이 끝나면 바뀝니다' : ''}>{q.engine === 'llm' ? 'WiseN AutoQA (LLM)' : pending ? '규칙 엔진 · AutoQA 채점 중…' : (q as any).aiFailed ? '규칙 채점 · ' + (q as any).aiFailed : '규칙 엔진'}</span></div>
       <p className="aqaM">{ru ? <>평가기준 <b>{ru.name}</b> v{ru.version}{ru.std ? ` · ${ru.std}` : ''}{ru.th ? ` · 합격 ${ru.th.pass}점 · 검수 기준 ${ru.th.review}점` : ''}</> : '평가기준 기본'}{q.path ? ` · 상담유형 ${q.path}` : ''}{q.doc ? ` · 근거 KMS #${q.doc}` : ''}</p>
       {q.reasons.length > 0 && <p className="aqaR">2차 검수 사유: {q.reasons.join(' · ')}</p>}
       <div className={'aqaL' + (lost.length ? '' : ' none')}>

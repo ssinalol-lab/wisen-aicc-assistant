@@ -108,9 +108,11 @@ public class AiEngines {
     public TaResponse ta(TaRequest r) {
         if (pocTa()) {
             // POC 분류 서버는 감정을 주지 않으므로, AI 엔진이 있으면 감정만 같은 시각에 받아 붙인다 (분류 결과는 POC 그대로)
-            var em = remote == null || !breaker.allow() ? null : java.util.concurrent.CompletableFuture.supplyAsync(() -> remote.ta(new TaRequest(r.conversation_id(), r.history(), false, null)).emotion());
+            // 키워드도 AI 엔진 것을 쓴다 (POC 분류 응답의 키워드는 비어 있을 수 있음)
+            var side = remote == null || !breaker.allow() ? null : java.util.concurrent.CompletableFuture.supplyAsync(() -> remote.ta(new TaRequest(r.conversation_id(), r.history(), false, null)));
             var x = pocCall("classify", p -> p.ta(r), () -> { var y = local.ta(r); return new TaResponse(y.conversation_id(), y.category(), y.candidates(), y.keywords(), AiApi.FALLBACK, y.elapsed_ms()); });
-            return new TaResponse(x.conversation_id(), x.category(), x.candidates(), x.keywords(), x.status(), x.elapsed_ms(), sideEmotion(em, cfg.taMs()));
+            var e = sideEmotion(side, cfg.taMs());
+            return new TaResponse(x.conversation_id(), x.category(), x.candidates(), e != null && e.keywords() != null && !e.keywords().isEmpty() ? e.keywords() : x.keywords(), x.status(), x.elapsed_ms(), e == null ? null : e.emotion());
         }
         return call("ta", e -> e.ta(r), () -> { var x = local.ta(r); return new TaResponse(x.conversation_id(), x.category(), x.candidates(), x.keywords(), AiApi.FALLBACK, x.elapsed_ms()); }); }
     public RecommendResponse recommend(RecommendRequest r) { return call("recommend", e -> e.recommend(r), () -> { var x = local.recommend(r); return new RecommendResponse(x.conversation_id(), x.sources(), x.steps(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }

@@ -337,7 +337,7 @@ public class CallService {
             }
             Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "poc");
             String before = s.analysis == null ? null : effCode(s, s.analysis); boolean hadEngine = s.analysis != null && s.analysis.containsKey("engine");
-            applyTa(s, ta, eng, false);
+            applyTa(s, ta, eng, ai.remote() && ta.keywords() != null && !ta.keywords().isEmpty()); // AI 엔진이 있으면 키워드는 엔진 것
             String after = effCode(s, s.analysis);
             if (s.chosenType == null && after != null && (!after.equals(before) || !hadEngine)) reanalyze(s); // 분류가 바뀌면 그 유형으로 추천을 다시
             timing(s, "POC 분류 #" + n, ta.elapsed_ms(), 1000);
@@ -587,7 +587,10 @@ public class CallService {
             long t1 = System.nanoTime();
             if (!qa.aiScoring()) return;
             QaScorer.Result L = qa.llmScore(s.id, s.lines, r, qa.rubricFor(s.agentId));
-            if (L == null) return;
+            if (L == null) { // AI 채점 실패: '채점 중' 으로 남지 않게 규칙 점수 확정을 알린다
+                Map<String, Object> q2 = new LinkedHashMap<>(s.qa); q2.put("llm", false); q2.put("aiFailed", s.lines.stream().noneMatch(l -> "a".equals(l.r())) ? "상담사 발화가 없어 AI 채점 불가 (모노 녹취는 화자를 나눌 수 없음)" : "AI 엔진 채점 실패"); s.qa = q2;
+                s.timings.add(Map.of("k", "AI QA 엔진 채점 실패 → 규칙 점수 유지", "v", (System.nanoTime() - t1) / 1e6, "g", 30000)); send(s, "qa_result", s.qa); return;
+            }
             double tl = (System.nanoTime() - t1) / 1e6;
             CallEntity ce = repo.findById(s.id).orElse(null); if (ce == null) return;
             qa.apply(ce, L); repo.save(ce);
