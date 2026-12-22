@@ -1,0 +1,195 @@
+# WiseN BMT 데모 설치 안내서
+
+이 문서는 WiseN 데모(상담 지원 화면 + 통합 어드민 + AI 엔진)를 새로 설치하는 방법을 설명한다.
+
+- **A. 개인 PC에 설치** (Windows + Docker Desktop): 그 PC에서만 접속한다.
+- **B. 서버에 설치하고 원격 접속**: 브라우저 주소만으로 어디서나 접속한다. BMT 서빙 서버(Gemma 4·BGE-M3가 있는 서버)에 함께 올리는 경우를 기준으로 쓴다.
+- **C. 서버 권한 없이 원격 접속이 급할 때** (사설 VPN)
+
+## 0. 구성
+
+```
+브라우저 ──▶ app :8080 (웹·백엔드·PostgreSQL) ──▶ ai-engine :8000 ──▶ Gemma 4(vLLM) · BGE-M3 (BMT 서빙 서버)
+                    │                               └─▶ Qdrant (지식 벡터)
+                    └─▶ POC 상담 분석 서버 (STT·분류·요약, 선택)
+```
+
+컨테이너 4개(app, ai-engine, db, qdrant)를 `deploy/bmt/docker-compose.yml` 하나로 띄운다. GPU는 쓰지 않는다. 밖으로 여는 포트는 app 8080 하나이고, 그것도 그 컴퓨터 안(127.0.0.1)에서만 열린다.
+
+### 키와 설정이 있는 곳
+
+| 항목 | 어디에 넣나 | 새로 설치할 때 |
+|---|---|---|
+| DB 비밀번호, 엔진 인증 키 | `deploy/bmt/.env` | 아무 긴 문자열 |
+| Gemma 4(vLLM) 주소·키, BGE-M3 주소·서버용 키 | `deploy/bmt/.env` | BMT 서빙 정보 문서의 값 |
+| POC 상담 분석 서버 키 (선택) | `.env` 의 `POC_API_KEY` 또는 화면 | 화면에서 STT·분류·요약 켜기는 따로 |
+| POC 기능 선택(STT·분류·요약), 화면에서 바꾼 설정, 통화·QA 기록 | 각 설치의 DB | 옮겨지지 않음. 처음부터 시작 |
+
+키는 `.env` 에만 둔다. `.env` 는 저장소에 올라가지 않는다(.gitignore). 메일·메신저로 보내지 말고, USB 등으로 직접 옮긴다. 화면·브라우저에는 키를 보내지 않는다.
+
+## A. 개인 PC에 설치 (Windows)
+
+### A-1. 준비
+- Windows 10/11, 메모리 16GB 권장(최소 8GB), 디스크 여유 20GB
+- Docker Desktop: https://www.docker.com/products/docker-desktop 설치 후 실행. 설정 > Resources 에서 메모리 6GB 이상. 재부팅을 요구할 수 있다.
+- Git: https://git-scm.com
+- 인터넷: 브라우저에서 `https://<BMT 서빙 주소>/vllm/health` 가 열려야 한다.
+
+### A-2. 코드 받기 (PowerShell)
+```
+git clone https://github.com/ssinalol-lab/wisen-aicc-assistant C:\wisen
+```
+저장소가 비공개면 GitHub 로그인 창이 뜬다. 로그인이 어렵다면 이미 설치된 PC의 폴더를 통째로 복사해도 된다.
+
+### A-3. 키 넣기
+이미 설치된 PC가 있으면 그 PC의 `deploy\bmt\.env` 를 새 PC의 `C:\wisen\deploy\bmt\` 에 복사한다. 처음이면:
+```
+cd C:\wisen\deploy\bmt
+copy .env.example .env
+notepad .env
+```
+| 항목 | 값 |
+|---|---|
+| DB_PASSWORD | 아무 긴 문자열 |
+| ENGINE_API_KEY | 아무 긴 문자열 |
+| LLM_BASE_URL / LLM_API_KEY | 서빙 문서의 vLLM 주소(`…/vllm/v1`)와 키 |
+| EMB_BASE_URL / EMB_API_KEY | 서빙 문서의 임베딩 주소(`…/v1`)와 서버용 키 |
+| POC_API_KEY (선택) | POC 상담 분석 서버 키 |
+
+저장 후 파일 이름이 `.env.txt` 로 바뀌지 않았는지 확인한다(탐색기 > 보기 > 파일 확장명 표시).
+
+### A-4. 실행
+```
+cd C:\wisen\deploy\bmt
+docker compose up -d --build
+docker compose logs -f ai-engine
+```
+- 처음 빌드는 10~15분.
+- 로그에 "KMS 동기화" 가 끝나면 준비 완료(처음 약 2분, 지식 139건 임베딩). `Ctrl+C` 로 로그 보기만 끝낸다.
+- 접속: http://localhost:8080 → 상담사 김하늘(A1021) 로그인.
+
+### A-5. 접속 후 설정
+- 관리자(S0001)로 로그인 > 통합 어드민 > 시스템 > 엔진 연동 설정.
+- POC 서버를 쓸 기능(STT·분류·요약)을 켜고 저장한 뒤 '연결 시험'.
+- 켜지 않으면 분류·요약은 WiseN AI 엔진(Gemma 4)이 처리하고, 녹취 파일 STT 는 실제 인식이 아닌 시연용 결과가 나온다.
+
+### A-6. 확인
+| 확인 | 방법 | 정상 |
+|---|---|---|
+| 엔진 상태 | 화면 상단 알약 | 'AI 엔진 · gemma-4-26b' |
+| 실시간 TA·추천 | 상담 지원 > 새 통화 > 고객 문장 입력 | 1초 안에 유형·키워드·지식 추천 |
+| 요약·AI QA | 통화 종료 | 요약 2초 안팎, QA 배지가 'WiseN AutoQA (LLM)' 로 바뀜 |
+
+### A-7. 끄기·업데이트
+```
+docker compose down            # 끄기 (데이터 유지)
+docker compose up -d           # 다시 켜기
+docker compose down -v         # DB·벡터까지 지우고 처음부터
+git pull                        # 새 버전 받기 (C:\wisen 에서)
+docker compose up -d --build   # 새 버전 반영 (deploy\bmt 에서)
+```
+시연 중 바꾼 지식·상담유형은 지식 관리 화면의 'BMT 원본으로 복구' 로 되돌린다.
+
+## B. 서버에 설치하고 원격 접속
+
+브라우저 주소만으로 어디서나 접속하는 방법이다. 예: `https://wisen-bmt.<도메인>`
+
+### B-1. 서버 담당자에게 먼저 받을 것
+- [ ] SSH 접속 계정과 관리자(sudo) 권한
+- [ ] 운영체제(Ubuntu 22.04/24.04 기준으로 씀), Docker 설치 여부
+- [ ] 여유 메모리 6GB, 디스크 20GB 이상 (GPU 는 쓰지 않으므로 vLLM 과 겹치지 않음)
+- [ ] 앞단 웹 서버가 nginx 인지, 새 주소와 인증서를 추가해도 되는지
+- [ ] 이 서버에 WiseN 을 함께 올려도 되는지 (LLM·STT 와 CPU·메모리를 나눠 씀)
+- [ ] 새 주소(예: `wisen-bmt.<도메인>`)를 이 서버 IP 로 연결해 줄 DNS 담당자
+- [ ] 접속 제한 방식: 아이디·비밀번호(기본 인증) 또는 허용 IP 목록
+
+### B-2. 주소 방식 고르기
+
+| 방식 | 예 | 판단 |
+|---|---|---|
+| **별도 주소 (권장)** | `https://wisen-bmt.<도메인>` | 기존 STT·LLM API 설정을 건드리지 않는다. DNS 한 줄과 인증서 발급이 필요 |
+| 기존 주소의 다른 포트 | `https://<BMT 서빙 주소>:8443` | DNS 가 필요 없다. 방화벽에서 8443 을 열어야 함(12/22 확인: 지금 막혀 있음) |
+
+기존 주소의 443 설정에 끼워 넣는 방식은 쓰지 않는다. STT·LLM API 가 같은 설정을 쓰므로, 잘못 고치면 그 서비스까지 멈춘다.
+
+### B-3. Docker 설치 (Ubuntu, 이미 있으면 건너뜀)
+```
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER     # 다시 로그인하면 sudo 없이 docker 사용
+docker compose version            # v2 이상
+```
+
+### B-4. 코드 받기와 키 넣기
+```
+sudo mkdir -p /opt/wisen && sudo chown $USER /opt/wisen
+git clone https://github.com/ssinalol-lab/wisen-aicc-assistant /opt/wisen
+cd /opt/wisen/deploy/bmt
+cp .env.example .env && chmod 600 .env
+nano .env                          # A-3 표와 같은 값
+```
+PC의 `.env` 를 옮기려면 PC에서: `scp deploy\bmt\.env <계정>@<서버>:/opt/wisen/deploy/bmt/.env`
+
+### B-5. 실행
+```
+cd /opt/wisen/deploy/bmt
+docker compose up -d --build
+docker compose logs -f ai-engine   # "KMS 동기화" 끝까지
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8080/   # 200
+```
+`restart: unless-stopped` 이므로 서버를 재부팅해도 다시 뜬다.
+
+### B-6. nginx 에 주소 추가 (별도 주소 방식)
+1. DNS 담당자가 `wisen-bmt.<도메인>` A 레코드를 서버 IP 로 연결. 확인: `nslookup wisen-bmt.<도메인>`
+2. 설정 파일 추가 (기존 파일은 건드리지 않는다):
+```
+sudo cp /opt/wisen/deploy/bmt/nginx-wisen-subdomain.conf /etc/nginx/conf.d/wisen-bmt.conf
+sudo sed -i 's/wisen-bmt.example.com/wisen-bmt.<도메인>/g' /etc/nginx/conf.d/wisen-bmt.conf
+```
+3. 인증서 발급(Let's Encrypt). 인증서가 아직 없어 nginx 시험이 실패하면, 먼저 파일의 443 블록을 잠시 주석 처리하고 발급한다:
+```
+sudo apt install -y certbot python3-certbot-nginx apache2-utils
+sudo certbot certonly --nginx -d wisen-bmt.<도메인>
+```
+4. 접속 제한 계정 만들기 (기본 인증):
+```
+sudo htpasswd -c /etc/nginx/wisen.htpasswd bmt     # 비밀번호 입력
+```
+IP 로 막으려면 설정 파일의 `auth_basic` 두 줄 대신 `allow <IP>; deny all;`.
+5. 적용:
+```
+sudo nginx -t && sudo systemctl reload nginx
+```
+포트 방식(8443)이면 `deploy/bmt/nginx-wisen.conf` 를 같은 방법으로 넣고, 방화벽에서 8443 을 연다(`sudo ufw allow 8443/tcp`, 클라우드면 보안 그룹도).
+
+### B-7. 접속과 확인
+- 어디서나 `https://wisen-bmt.<도메인>` → 기본 인증 아이디·비밀번호 → 계정 선택 화면.
+- A-5(엔진 연동 설정), A-6(확인)을 그대로 한다.
+- 통화 화면의 실시간 갱신은 WebSocket(`/ws`)을 쓴다. 화면이 멈춰 있으면 nginx 의 `/ws` 블록이 들어갔는지 본다.
+
+### B-8. 운영 메모
+- **접속 제한은 필수.** 시연 로그인은 비밀번호 없이 계정만 고르는 방식이라, 제한이 없으면 주소를 아는 누구나 관리자로 들어온다.
+- 업데이트: `cd /opt/wisen && git pull && cd deploy/bmt && docker compose up -d --build`
+- 로그: `docker compose logs --tail 200 app` / `ai-engine`
+- (선택) 같은 서버라면 LLM·임베딩을 서버 안쪽 주소로 부를 수도 있다. 서버 담당자에게 vLLM·임베딩 내부 포트를 받고, compose 의 ai-engine 에 `extra_hosts: ["host.docker.internal:host-gateway"]` 를 넣은 뒤 `.env` 주소를 `http://host.docker.internal:<포트>/…` 로 바꾼다. 바꾸지 않고 지금 https 주소를 그대로 써도 동작한다.
+
+## C. 서버 권한 없이 원격 접속이 급할 때 (사설 VPN)
+
+설치된 PC에 Tailscale(https://tailscale.com) 같은 사설 VPN 을 깔면, 같은 VPN 에 등록한 기기에서만 그 PC 의 WiseN 에 접속할 수 있다.
+
+1. 설치된 PC와 접속할 기기에 Tailscale 설치, 같은 계정으로 로그인.
+2. app 포트가 127.0.0.1 에만 열려 있으므로, PC 에서 VPN 쪽으로 넘겨준다: `tailscale serve --bg 8080`
+3. 다른 기기에서 Tailscale 이 알려준 `https://<PC 이름>.<tailnet>.ts.net` 으로 접속.
+
+PC 가 계속 켜져 있어야 하고, 회사 보안 정책상 써도 되는지 먼저 확인한다.
+
+## 문제 해결
+
+| 증상 | 원인·조치 |
+|---|---|
+| `DB_PASSWORD 를 .env 에 넣으세요` | `.env` 가 없거나 이름이 `.env.txt`. A-3 확인 |
+| 상단 알약이 'AI 엔진' 이 아니고 규칙 엔진 | `docker compose logs ai-engine` 에서 401(키 틀림)·연결 실패(서빙 주소 접속 불가) 확인 |
+| 처음 몇 분 지식 추천이 비어 있음 | KMS 동기화 중. 로그에서 끝날 때까지 기다림 |
+| AI QA 가 '규칙 채점 · 상담사 발화가 없어 AI 채점 불가' | 모노 녹취이거나 상담사 발화가 없음. 고객·상담사가 좌우로 나뉜 스테레오 녹취 사용 |
+| 녹취 STT 결과가 대본과 똑같음 | POC STT 를 켜지 않음. A-5 |
+| 동시 시연 시 결과가 규칙으로 바뀜 | 동시 통화가 많아 TA 1.5초 제한 초과. 1~2건씩 시연 |
+| Docker Hub 429 (이미지 받기 제한) | 잠시 뒤 다시, 또는 `docker login` |
