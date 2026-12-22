@@ -314,7 +314,7 @@ class Engine:
         """통화 전체 발화별 감정 (고객·상담사 한 번에 임베딩). 실패하면 빈 흐름."""
         idx = [(x, t[:300]) for x, t in L if emo_ok(t)][-60:]  # 긴 발화(STT 반복 오인식 등)는 앞부분만
         try:
-            vs = self.kb.emb.embed([t for _, t in idx], timeout=3.0) if idx else []  # 요약을 붙잡지 않게 짧게
+            vs = self.kb.emb.embed([t for _, t in idx], timeout=1.0, soft=True) if idx else []  # 요약(3초 목표)을 붙잡지 않게 1초만
             cs = [self.emo.classify("c", t, v) for (x, t), v in zip(idx, vs) if x == "c"]
             ag = [self.emo.classify("a", t, v) for (x, t), v in zip(idx, vs) if x == "a"]
         except Exception:  # noqa: BLE001

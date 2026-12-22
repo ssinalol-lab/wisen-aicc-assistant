@@ -118,13 +118,14 @@ public class AiEngines {
     public RecommendResponse recommend(RecommendRequest r) { return call("recommend", e -> e.recommend(r), () -> { var x = local.recommend(r); return new RecommendResponse(x.conversation_id(), x.sources(), x.steps(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public AnswerResponse answer(AnswerRequest r) { return call("answer", e -> e.answer(r), () -> { var x = local.answer(r); return new AnswerResponse(x.conversation_id(), x.rcmd_cntnt(), x.sources(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public SummaryResponse summary(SummaryRequest r) {
-        if (pocSummary()) {
-            // POC 요약은 감정 흐름이 없으므로 AI 엔진 요약을 함께 불러 emotion 만 쓴다 (Gemma 4 호출 1회 추가)
-            var em = remote == null || !breaker.allow() ? null : java.util.concurrent.CompletableFuture.supplyAsync(() -> remote.summary(r).emotion());
-            var x = pocCall("summarize", p -> p.summary(r), () -> { var y = local.summary(r); return new SummaryResponse(y.conversation_id(), y.inquiry(), y.action(), y.result(), AiApi.FALLBACK, y.elapsed_ms(), y.timing()); });
-            return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), x.status(), x.elapsed_ms(), x.timing(), x.follow_ups(), sideEmotion(em, 1500)); // POC 요약이 오면 감정은 1.5초만 더 기다린다. 못 받으면 통화 중 감정으로 대신
-        }
+        if (pocSummary()) // 감정 흐름은 요약 뒤에 emotionOnly 로 따로 받는다 (요약을 기다리게 하지 않음)
+            return pocCall("summarize", p -> p.summary(r), () -> { var y = local.summary(r); return new SummaryResponse(y.conversation_id(), y.inquiry(), y.action(), y.result(), AiApi.FALLBACK, y.elapsed_ms(), y.timing()); });
         return call("summary", e -> e.summary(r), () -> { var x = local.summary(r); return new SummaryResponse(x.conversation_id(), x.inquiry(), x.action(), x.result(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
+    /** 요약을 띄운 뒤 감정 흐름(발화별 감정 + Gemma 4 한 문장)만 AI 엔진에서 받는다. 실패하면 null. */
+    public java.util.Map<String, Object> emotionOnly(SummaryRequest r) {
+        if (remote == null || !breaker.allow()) return null;
+        try { return remote.summary(r).emotion(); } catch (RuntimeException e) { return null; }
+    }
     public QaScoreResponse qaScore(QaScoreRequest r) { return call("qa", qaEngine(), qaBreakerNow(), e -> e.qaScore(r), () -> { var x = local.qaScore(r); return new QaScoreResponse(x.conversation_id(), x.items(), x.total(), x.confidence(), x.comment(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public SearchResponse search(SearchRequest r) { return call("search", e -> e.search(r), () -> { var x = local.search(r); return new SearchResponse(x.items(), AiApi.FALLBACK, x.elapsed_ms(), x.timing()); }); }
     public KmsDoc kms(int n) { return call("kms", e -> e.kms(n), () -> local.kms(n)); }

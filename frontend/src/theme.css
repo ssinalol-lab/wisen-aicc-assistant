@@ -361,3 +361,6 @@ header.top .cobrand{display:flex;align-items:center;gap:6px;padding-left:16px;ma
 header.top .cobrand img{height:17px;width:auto;display:block}
 header.top .cobrand b{font-size:13px;font-weight:700;letter-spacing:-.01em;color:#fff}
 @media(max-width:1280px){header.top .cobrand{display:none}}
+
+.m.sus .bub { opacity: .55; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+.m.sus .meta .badge { margin-left: 6px; }

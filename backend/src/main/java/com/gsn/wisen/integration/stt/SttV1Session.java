@@ -130,7 +130,26 @@ final class SttV1Session implements WebSocket.Listener {
         extra.put("sttMs", lat); extra.put("audioMs", Map.of("start", Math.round(t.path("start").asDouble(-1) * 1000), "end", Math.round(endSec * 1000)));
         int no; synchronized (this) { no = ++finals; }
         calls.timing(s, "STT 확정 #" + no + " (" + ("a".equals(role) ? "상담사" : "고객") + ")", lat, 1500);
+        String why = suspect(role, t.path("start").asDouble(-1), endSec, text);
+        if (why != null) { extra.put("sttSuspect", why); log.info("STT 인식 의심 {} #{}: {} ({}자)", s.id, no, why, text.length()); }
         calls.segment(s, new Line(role, text), "WiseN STT (POC)", extra);
+    }
+
+    /**
+     * 말이 없는 구간에서 STT 가 만들어 낸 문장(할루시네이션)을 녹취 음량으로 거른다.
+     * 그 구간 화자 채널이 거의 무음(-50 dBFS 미만)이거나, 소리 길이에 비해 글자가 너무 많으면(초당 15자 초과) 의심.
+     */
+    String suspect(String role, double st, double en, String text) {
+        if (st < 0 || en <= st) return null;
+        int src = "a".equals(role) && agSrc >= 0 ? agSrc : custSrc; short[] p = audio.pcm()[src];
+        int rate = audio.sampleRate(), a = (int) Math.max(0, Math.floor(st * rate)), b = (int) Math.min(p.length, Math.ceil(en * rate));
+        if (b - a < rate / 20) return null;
+        double sum = 0; for (int i = a; i < b; i++) sum += (double) p[i] * p[i];
+        double db = 20 * Math.log10(Math.sqrt(sum / (b - a)) / 32768 + 1e-9);
+        double cps = text.replaceAll("\\s", "").length() / (en - st);
+        if (db < -50) return String.format("무음 구간 인식 (%.0f dBFS)", db);
+        if (cps > 15 && text.length() > 30) return String.format("소리 길이에 비해 글자가 많음 (초당 %.0f자)", cps);
+        return null;
     }
 
     /** 100ms 패킷: PCM16 LE, L·R 인터리브. 마지막 패킷은 0으로 채운다. */

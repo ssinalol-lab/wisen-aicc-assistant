@@ -151,10 +151,11 @@ public class CallService {
     public void segment(Session s, Line l, String src) { segment(s, l, src, null); }
 
     private static final Pattern REP1 = Pattern.compile("(\\S+)(?:\\s+\\1){4,}");
+    private static final Pattern REPH = Pattern.compile("([가-힣]{1,3}?)\\1{4,}"); // 띄어쓰기 없는 반복 (예예예예예)
     private static final Pattern REPN = Pattern.compile("((?:\\S+\\s+){1,3}\\S+)(?:\\s+\\1){3,}");
     /** 같은 단어 5번 이상, 또는 같은 2~4단어 묶음 4번 이상 연속이면 한 번만 남긴다. */
     static String collapseRepeats(String t) {
-        String x = REPN.matcher(REP1.matcher(t).replaceAll("$1")).replaceAll("$1");
+        String x = REPN.matcher(REP1.matcher(REPH.matcher(t).replaceAll("$1")).replaceAll("$1")).replaceAll("$1");
         return REP1.matcher(x).replaceAll("$1").trim();
     }
 
@@ -162,10 +163,19 @@ public class CallService {
     public synchronized void segment(Session s, Line l, String src, Map<String, Object> extra) {
         if (extra != null && extra.get("sttSentiment") instanceof String st && "c".equals(l.r())) sttSent.put(l.t(), st.toLowerCase(Locale.ROOT).startsWith("neg") ? "neg" : st.toLowerCase(Locale.ROOT).startsWith("pos") ? "pos" : "neu");
         if (s.ended) return;
-        if (src != null && src.contains("STT")) { // STT 반복 오인식(같은 말이 수십 번 이어짐)은 한 번으로 줄인다
+        { // 반복 오인식(같은 말이 수십 번 이어짐)은 한 번으로 줄인다 (STT·붙여넣기 모두)
             String t0 = l.t(), t1 = collapseRepeats(t0);
             if (t1.length() < t0.length()) { log.info("STT 반복 오인식 정리 {}: {}자 → {}자", s.id, t0.length(), t1.length()); l = new Line(l.r(), t1);
-                extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra); extra.put("repeatCut", t0.length() - t1.length()); }
+                extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra); extra.put("repeatCut", t0.length() - t1.length());
+                if (t0.length() - t1.length() >= 50 && !extra.containsKey("sttSuspect")) extra.put("sttSuspect", "같은 말이 비정상적으로 반복됨"); }
+            if (extra != null && extra.get("sttSuspect") != null) { // 화면에는 '인식 의심' 으로 보이고, 분류·요약·감정·QA 에는 넣지 않는다
+                long el = (System.currentTimeMillis() - (s.startedAt == 0 ? System.currentTimeMillis() : s.startedAt)) / 1000;
+                Map<String, Object> seg = new LinkedHashMap<>();
+                seg.put("idx", -1 - (int) s.segments.stream().filter(x -> x.get("suspect") != null).count()); seg.put("r", l.r()); seg.put("t", Text.mask(l.t()).text()); seg.put("maskCount", Text.mask(l.t()).count());
+                seg.put("terms", List.of()); seg.put("at", String.format("%02d:%02d", el / 60, el % 60)); seg.put("src", src); seg.put("suspect", extra.get("sttSuspect"));
+                extra.forEach((k, v) -> { if (!"sttSentiment".equals(k) && !"sttSuspect".equals(k)) seg.put(k, v); });
+                s.segments.add(seg); send(s, "segment", seg); return;
+            }
         }
         if (s.startedAt == 0) { s.startedAt = System.currentTimeMillis(); status(s, "통화 중"); }
         var mk = Text.mask(l.t());
@@ -399,6 +409,7 @@ public class CallService {
             Map<String, Object> a = applyTa(s, ta, eng, true);
             timing(s, "엔진 TA #" + n, ta.elapsed_ms(), 1000);
 
+            if (s.ended) return; // 통화가 끝났으면 추천·답변은 쓸 곳이 없다 (요약을 먼저)
             var rec = ai.recommend(new com.gsn.wisen.integration.ai.AiApi.RecommendRequest(s.id, cntnt, h.subList(0, h.size() - 1), s.chosenType != null ? (String) s.chosenType.get("code") : ta.category() == null ? null : ta.category().code(), engine.settings().topk(), null));
             List<Map<String, Object>> recs = new ArrayList<>(); int i = 0;
             for (var src : rec.sources()) { Doc d = engine.doc(src.kms_no()); if (d == null) continue; recs.add(kc.hit(new Hit(d, 1 - .1 * i++, 0, 0, ""), q, 1)); s.kmsRefs.add(d.n()); }
@@ -408,6 +419,7 @@ public class CallService {
             timing(s, "엔진 지식 추천 #" + n, rec.elapsed_ms(), 1500);
             timing(s, "발화 확정 → 출처·절차 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
 
+            if (s.ended) return;
             if (!rec.sources().isEmpty()) {
                 var ans = ai.answer(new com.gsn.wisen.integration.ai.AiApi.AnswerRequest(s.id, cntnt, h.subList(0, h.size() - 1), rec.sources().stream().limit(5).map(x -> x.kms_no()).toList(), null));
                 a = new LinkedHashMap<>(a);
@@ -450,7 +462,7 @@ public class CallService {
             var e = pair.getValue().orElse(null); if (e == null) continue;
             for (int i = s.segments.size() - 1; i >= 0; i--) {
                 var g = s.segments.get(i);
-                if (!pair.getKey().equals(g.get("r"))) continue;
+                if (!pair.getKey().equals(g.get("r")) || g.get("suspect") != null) continue;
                 if ("c".equals(pair.getKey()) && !"stt".equals(g.get("sentSrc"))) { g.put("sent", e.polarity()); g.put("sentSrc", "engine"); }
                 g.put("emo", e.name()); g.put("emoLabel", e.label()); g.put("emoLv", e.intensity()); g.put("emoConf", e.confidence()); ch = true;
                 break;
@@ -461,6 +473,14 @@ public class CallService {
     private static Map<String, Object> withBy(Map<String, Object> m, String by) { Map<String, Object> x = new LinkedHashMap<>(m); x.put("by", by); return x; }
     /** 엔진이 없을 때 통화 감정 요약 (발화별 극성 규칙 결과). */
     /** 종료 때 엔진 감정 요약을 못 받으면, 통화 중 발화마다 받아 둔 엔진 세부 감정으로 흐름을 만든다 (없으면 단어 규칙). */
+    /** 엔진 감정 흐름이 비었으면(시간 제한으로 발화별 감정을 못 구함) 통화 중 감정으로 채우고, Gemma 4 한 문장은 살린다. */
+    private Map<String, Object> mergeEmo(Session s, Map<String, Object> eng) {
+        if (eng == null) return liveEmotion(s);
+        Object tr = eng.get("trend");
+        if (tr instanceof List<?> l && !l.isEmpty()) return withBy(eng, "engine");
+        Map<String, Object> m = new LinkedHashMap<>(liveEmotion(s)); if (eng.get("summary") != null) m.put("summary", eng.get("summary")); if (eng.get("agent") != null) m.put("agent", eng.get("agent"));
+        return m;
+    }
     private Map<String, Object> liveEmotion(Session s) {
         var c = s.segments.stream().filter(x -> "c".equals(x.get("r")) && x.get("emo") != null && x.get("sent") != null).toList();
         if (c.isEmpty()) return ruleEmotion(s);
@@ -557,54 +577,121 @@ public class CallService {
     }
 
     // ---------- 통화 종료 (요약 + AI QA) ----------
+    /** 통화 종료 → 요약 표시 상한 (RFP 목표보다 엄격한 내부 기준). AI 요약이 이 안에 안 오면 내장 요약을 먼저 보이고, 나중에 오면 교체. */
+    static final long SUMMARY_DEADLINE_MS = 2500;
+
     public void end(Session s) {
-        // 진행 중인 원격 추천(remoteAssist)은 send·timing 에서 이 객체 잠금을 쓰므로, 잠금을 잡기 전에 끝나기를 기다린다 (잠금 안에서 기다리면 3초 대기 시간을 다 채움)
-        synchronized (this) { if (s.ended) return; s.playing = false; if (s.task != null) s.task.cancel(false); }
-        if (ai.remote() || ai.pocSummary()) try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {}
-        endLocked(s);
+        // 우선순위: 요약(3초 이내) > 감정·AI QA. 추천이 진행 중이어도 기다리지 않고 그때까지 모인 근거 지식만 쓴다.
+        long t0 = System.nanoTime();
+        List<Line> lines; List<Integer> refs;
+        synchronized (this) {
+            if (s.ended) return;
+            s.playing = false; if (s.task != null) s.task.cancel(false);
+            if (s.lines.isEmpty()) { status(s, "대기"); return; }
+            s.ended = true; status(s, "통화 종료");
+            lines = new ArrayList<>(s.lines); refs = s.kmsRefs.stream().limit(10).toList();
+        }
+        // 외부 호출은 서비스 잠금 밖에서 (다른 통화의 발화 처리를 막지 않게)
+        java.util.concurrent.CompletableFuture<com.gsn.wisen.integration.ai.AiApi.SummaryResponse> fut = null;
+        if (ai.remote() || ai.pocSummary()) {
+            var req = new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(lines), refs, null);
+            fut = java.util.concurrent.CompletableFuture.supplyAsync(() -> ai.summary(req), aiPool);
+        }
+        com.gsn.wisen.integration.ai.AiApi.SummaryResponse r0 = null; boolean late = false;
+        if (fut != null) {
+            long left = SUMMARY_DEADLINE_MS - (System.nanoTime() - t0) / 1_000_000;
+            try { r0 = fut.get(Math.max(100, left), TimeUnit.MILLISECONDS); }
+            catch (java.util.concurrent.TimeoutException te) { late = true; }
+            catch (Exception ex) { engineNotice(s, "AI 요약 실패, 내장 요약으로 대체: " + ex.getMessage()); }
+        }
+        endLocked(s, lines, r0, t0);
+        if (late) { // 늦게 온 AI 요약: 상담사가 고치거나 확정하지 않았으면 교체
+            var f = fut;
+            aiPool.submit(() -> { try { var x = f.get(25, TimeUnit.SECONDS); lateSummary(s, lines, x, t0); } catch (Exception ignored) {} });
+        }
+        // 종료 직전 발화의 감정이 아직 오는 중이었으면, 3초 뒤 통화 중 감정으로 다시 채운다
+        aiPool.submit(() -> {
+            try {
+                Thread.sleep(1500);
+                var lastC = s.segments.stream().filter(x -> "c".equals(x.get("r")) && x.get("suspect") == null && x.get("sent") != null).reduce((x, y) -> y).orElse(null);
+                if (ai.remote() && lastC != null && lastC.get("emo") == null) { // 종료로 건너뛴 마지막 고객 발화 감정
+                    var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, history(lines), false, null));
+                    synchronized (this) { applyEmotion(s, ta.emotion()); }
+                }
+                refreshLiveEmotion(s);
+            } catch (Exception ignored) {}
+        });
+        // 낮은 우선순위: POC 요약을 쓰면 감정 흐름 문장은 AI 엔진에서 따로 받아 나중에 붙인다
+        if (ai.pocSummary() && ai.remote()) aiPool.submit(() -> {
+            try { var em = ai.emotionOnly(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(lines), refs, null)); if (em != null) lateEmotion(s, em); } catch (Exception ignored) {}
+        });
     }
 
-    private synchronized void endLocked(Session s) {
-        if (s.ended) return;
-        s.playing = false; if (s.task != null) s.task.cancel(false);
-        if (s.lines.isEmpty()) { status(s, "대기"); return; }
-        s.ended = true; status(s, "통화 종료");
-        long t0 = System.nanoTime();
-        var q = engine.qOf(s.lines); List<Hit> rs = engine.search(q, engine.qTx(s.lines)); List<Intent> it = engine.intent(rs, s.lines);
-        if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
-        Summarizer.Summary sm = null; List<String> engFu = null; Map<String, Object> engEmo = null;
-        if (ai.remote() || ai.pocSummary()) {
-            // 진행 중인 추천은 end() 가 잠금 밖에서 이미 기다렸다 (잠금 안에서 또 기다리면 추천이 잠금을 못 얻어 3초를 그냥 버림)
-            try {
-                var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
-                engEmo = r0.emotion();
-                if (!"fallback".equals(r0.status())) {
-                    engFu = r0.follow_ups();
-                    var b = summarizer.summarize(s.lines, rs, it, false);
-                    sm = new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), ai.pocSummary() ? "poc" : "engine");
-                } else if (ai.pocSummary()) { Object le = ai.pocBreaker.view().get("lastError"); engineNotice(s, "POC 요약 서버 호출 실패, 내장 요약으로 대체합니다" + (le == null || le.toString().isBlank() ? "" : ": " + le)); }
-            } catch (Exception ex) { engineNotice(s, "AI 엔진 요약 실패, 내장 요약으로 대체: " + ex.getMessage()); }
+    private Summarizer.Summary fromAi(Session s, List<Line> lines, com.gsn.wisen.integration.ai.AiApi.SummaryResponse r0, List<Hit> rs, List<Intent> it) {
+        if (r0 == null) return null;
+        if ("fallback".equals(r0.status())) {
+            if (ai.pocSummary()) { Object le = ai.pocBreaker.view().get("lastError"); engineNotice(s, "POC 요약 서버 호출 실패, 내장 요약으로 대체합니다" + (le == null || le.toString().isBlank() ? "" : ": " + le)); }
+            return null;
         }
-        if (sm == null) sm = summarizer.summarize(s.lines, rs, it);
+        var b = summarizer.summarize(lines, rs, it, false);
+        return new Summarizer.Summary(r0.inquiry(), r0.action(), r0.result(), b.consultType(), b.keywords(), s.kmsRefs.isEmpty() ? b.recommendedKms() : s.kmsRefs.stream().limit(3).toList(), ai.pocSummary() ? "poc" : "engine");
+    }
+
+    private synchronized void lateSummary(Session s, List<Line> lines, com.gsn.wisen.integration.ai.AiApi.SummaryResponse r0, long t0) {
+        if (s.summary == null || Boolean.TRUE.equals(s.summary.get("edited")) || Boolean.TRUE.equals(s.summary.get("confirmed"))) return;
+        var q = engine.qOf(lines); List<Hit> rs = engine.search(q, engine.qTx(lines)); List<Intent> it = engine.intent(rs, lines);
+        var sm = fromAi(s, lines, r0, rs, it); if (sm == null) return;
+        double ms = (System.nanoTime() - t0) / 1e6;
+        Map<String, Object> x = new LinkedHashMap<>(s.summary);
+        x.put("inquiry", sm.inquiry()); x.put("action", sm.action()); x.put("result", sm.result()); x.put("by", sm.by()); x.put("lateMs", ms);
+        x.put("followUps", followUps(lines, r0.follow_ups()));
+        if (r0.emotion() != null) x.put("emotion", mergeEmo(s, r0.emotion()));
+        s.summary = x; s.timings.add(Map.of("k", "AI 요약 늦게 도착 → 교체", "v", ms, "g", 5000));
+        send(s, "summary_draft", s.summary); saveSummary(s);
+    }
+
+    private synchronized void refreshLiveEmotion(Session s) {
+        if (s.summary == null || !(s.summary.get("emotion") instanceof Map<?, ?> em) || !"live".equals(em.get("src"))) return;
+        Map<String, Object> n = new LinkedHashMap<>(liveEmotion(s)); if (em.get("summary") != null) n.put("summary", em.get("summary")); if (em.get("agent") != null) n.put("agent", em.get("agent"));
+        if (Objects.equals(n.get("trend"), em.get("trend"))) return;
+        Map<String, Object> x = new LinkedHashMap<>(s.summary); x.put("emotion", n); s.summary = x; send(s, "summary_draft", s.summary); saveSummary(s);
+    }
+    private synchronized void lateEmotion(Session s, Map<String, Object> em) {
+        if (s.summary == null) return;
+        Map<String, Object> x = new LinkedHashMap<>(s.summary); x.put("emotion", mergeEmo(s, em)); s.summary = x;
+        send(s, "summary_draft", s.summary); saveSummary(s);
+    }
+
+    private void saveSummary(Session s) {
+        try { CallEntity ce = repo.findById(s.id).orElse(null); if (ce != null) { ce.summaryJson = json.writeValueAsString(s.summary); repo.save(ce); } } catch (Exception e) { log.warn("요약 저장 실패 {}: {}", s.id, e.getMessage()); }
+    }
+
+    private synchronized void endLocked(Session s, List<Line> lines, com.gsn.wisen.integration.ai.AiApi.SummaryResponse r0, long t0) {
+        var q = engine.qOf(lines); List<Hit> rs = engine.search(q, engine.qTx(lines)); List<Intent> it = engine.intent(rs, lines);
+        if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
+        Summarizer.Summary sm = fromAi(s, lines, r0, rs, it);
+        List<String> engFu = sm == null || r0 == null ? null : r0.follow_ups();
+        Map<String, Object> engEmo = r0 == null ? null : r0.emotion();
+        if (sm == null) sm = summarizer.summarize(lines, rs, it);
         double tS = (System.nanoTime() - t0) / 1e6;
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
-        s.summary.put("followUps", followUps(s.lines, engFu));
-        s.summary.put("emotion", engEmo != null ? withBy(engEmo, "engine") : liveEmotion(s));
+        s.summary.put("followUps", followUps(lines, engFu));
+        s.summary.put("emotion", mergeEmo(s, engEmo));
         s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);
         s.summary.put("kmsDocs", sm.recommendedKms().stream().map(engine::doc).filter(Objects::nonNull).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
-        s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 5000));
+        s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 3000));
         send(s, "summary_draft", s.summary);
 
-        t0 = System.nanoTime();
-        QaScorer.Result r = scorer.score(s.lines, qa.rubricFor(s.agentId), rs, it);
-        double tQ = (System.nanoTime() - t0) / 1e6;
+        long tq0 = System.nanoTime();
+        QaScorer.Result r = scorer.score(lines, qa.rubricFor(s.agentId), rs, it);
+        double tQ = (System.nanoTime() - tq0) / 1e6;
         s.timings.add(Map.of("k", "통화 종료 → AI QA 채점", "v", tQ, "g", 3000));
         CallEntity e = new CallEntity();
         e.id = s.id; e.agentId = s.agentId; var now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         e.callDate = now.toLocalDate().toString(); e.callTime = String.format("%02d:%02d", now.getHour(), now.getMinute());
         e.scenarioId = s.scenarioId; e.title = s.title; e.ops = String.join(",", s.ops); e.seed = false; e.createdAt = Instant.now();
-        e.linesJson = json.writeValueAsString(s.lines); e.summaryJson = json.writeValueAsString(s.summary);
+        e.linesJson = json.writeValueAsString(lines); e.summaryJson = json.writeValueAsString(s.summary);
         qa.apply(e, r); repo.save(e);
         s.qa = qaMap(r, tQ, s.agentId); send(s, "qa_result", s.qa);
         long dur = (System.currentTimeMillis() - s.startedAt) / 1000;
@@ -614,9 +701,9 @@ public class CallService {
         llmPool.submit(() -> {
             long t1 = System.nanoTime();
             if (!qa.aiScoring()) return;
-            QaScorer.Result L = qa.llmScore(s.id, s.lines, r, qa.rubricFor(s.agentId));
+            QaScorer.Result L = qa.llmScore(s.id, lines, r, qa.rubricFor(s.agentId));
             if (L == null) { // AI 채점 실패: '채점 중' 으로 남지 않게 규칙 점수 확정을 알린다
-                Map<String, Object> q2 = new LinkedHashMap<>(s.qa); q2.put("llm", false); q2.put("aiFailed", s.lines.stream().noneMatch(l -> "a".equals(l.r())) ? "상담사 발화가 없어 AI 채점 불가 (모노 녹취는 화자를 나눌 수 없음)" : "AI 엔진 채점 실패"); s.qa = q2;
+                Map<String, Object> q2 = new LinkedHashMap<>(s.qa); q2.put("llm", false); q2.put("aiFailed", lines.stream().noneMatch(l -> "a".equals(l.r())) ? "상담사 발화가 없어 AI 채점 불가 (모노 녹취는 화자를 나눌 수 없음)" : "AI 엔진 채점 실패"); s.qa = q2;
                 s.timings.add(Map.of("k", "AI QA 엔진 채점 실패 → 규칙 점수 유지", "v", (System.nanoTime() - t1) / 1e6, "g", 30000)); send(s, "qa_result", s.qa); return;
             }
             double tl = (System.nanoTime() - t1) / 1e6;

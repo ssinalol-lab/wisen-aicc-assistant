@@ -169,7 +169,8 @@ class Embedder:
         self.dim, self.model = s.emb_dim, s.emb_model
         self.breaker = Breaker("embedding")
 
-    def embed(self, texts: list[str], timeout: float | None = None) -> list[list[float]]:
+    def embed(self, texts: list[str], timeout: float | None = None, soft: bool = False) -> list[list[float]]:
+        """soft=True: 부가 기능(감정 흐름)용. 짧은 제한 시간 초과가 차단기를 열지 않게 한다."""
         out: list[list[float]] = []
         for i in range(0, len(texts), self.s.emb_batch):
             part = [t[: self.s.emb_max_chars] or " " for t in texts[i:i + self.s.emb_batch]]
@@ -177,7 +178,8 @@ class Embedder:
                 r = self.http.post("/embeddings", json={"model": self.model, "input": part}, timeout=timeout or max(self.s.emb_timeout, 2 + len(part) * 0.3))
                 r.raise_for_status()
             except httpx.HTTPError:
-                self.breaker.fail()
+                if not soft:
+                    self.breaker.fail()
                 raise
             self.breaker.ok()
             data = sorted(r.json()["data"], key=lambda x: x["index"])
@@ -192,7 +194,7 @@ class HashEmbedder:
         self.dim, self.model = dim, "hash-ngram"
         self.breaker = Breaker("embedding")
 
-    def embed(self, texts: list[str], timeout: float | None = None) -> list[list[float]]:
+    def embed(self, texts: list[str], timeout: float | None = None, soft: bool = False) -> list[list[float]]:
         out = []
         for t in texts:
             v = [0.0] * self.dim

@@ -43,7 +43,7 @@ wisen:
       ta-ms: 1500
       recommend-ms: 1500
       answer-ms: 3000
-      summary-ms: 5000
+      summary-ms: 12000   # 화면 표시는 CallService.SUMMARY_DEADLINE_MS(2.5초)에 내장 요약으로 먼저, AI 요약은 이 시간 안에 오면 교체
       qa-ms: 30000
       # AI QA 채점 서버(AutoQA, POST /qa/score·GET /health)를 AI 엔진과 따로 둘 때 주소. 비우면 remote 모드의 base-url 을 쓴다.
       qa-base-url: ${WISEN_AI_QA_BASE_URL:}
