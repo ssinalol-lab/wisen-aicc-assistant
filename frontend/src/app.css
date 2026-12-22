@@ -471,3 +471,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .kwtest{margin-top:8px;padding:10px 12px;border-radius:10px;background:#f8f9fc;border:1px solid var(--line,#e4e7ec);line-height:1.7;font-size:13.5px}
 .kwtest u{text-decoration-color:#7a5af8;text-decoration-thickness:2px;text-underline-offset:3px}
 .mono,textarea.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+/* 다음 할 일·추천 답변: 각각 3줄 자리를 늘 잡아 두어, 내용이 바뀌거나 잠시 비어도 카드 높이가 그대로 (4줄 이상은 블록 안에서 스크롤) */
+#wC>.card.nxt{min-height:219px;flex-shrink:0}
+#wC>.card.nxt .nbal,#wC>.card.nxt>p.empty{height:98px;margin:0 0 5px;overflow-y:auto;scrollbar-width:thin;scrollbar-gutter:stable}
+#wC>.card.nxt .nbal li{flex:0 0 auto}
+#wC>.card.nxt .nba{height:73px;box-sizing:border-box}
+#wC>.card.nxt .nba p{max-height:calc(3 * 1.45em);overflow-y:auto;scrollbar-width:thin}
