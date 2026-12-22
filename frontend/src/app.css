@@ -471,14 +471,3 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .kwtest{margin-top:8px;padding:10px 12px;border-radius:10px;background:#f8f9fc;border:1px solid var(--line,#e4e7ec);line-height:1.7;font-size:13.5px}
 .kwtest u{text-decoration-color:#7a5af8;text-decoration-thickness:2px;text-underline-offset:3px}
 .mono,textarea.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
-/* 다음 할 일·추천 답변: 카드 높이 172px 고정(할 일 3개 + 추천 답변 3줄). 할 일은 있는 만큼만, 남는 자리는 추천 답변 칸이 쓴다.
-   넘치면 각 칸 안에서 스크롤. 위쪽 Agent Assist(추천 지식) 영역을 줄이지 않도록 줄 간격·여백을 줄였다. */
-#wC>.card.nxt{display:flex;flex-direction:column;min-height:172px;flex-shrink:0;padding:6px 14px}
-#wC>.card.nxt>*{flex:0 0 auto}
-#wC>.card.nxt>h2{margin-bottom:2px}
-#wC>.card.nxt .nbal,#wC>.card.nxt>p.empty{max-height:66px;margin:0 0 4px;gap:0;overflow-y:auto;scrollbar-width:thin}
-#wC>.card.nxt .nbal li{flex:0 0 auto;height:22px;padding:0 4px;line-height:20px;box-sizing:border-box;overflow:hidden;align-items:center}
-#wC>.card.nxt .nbal li>*{min-height:0;padding-top:0;padding-bottom:0}
-#wC>.card.nxt .nbal li .chk{width:18px;height:18px;font-size:10.5px;margin:0;align-self:center}
-#wC>.card.nxt .nba{flex:1 0 62px;min-height:62px;box-sizing:border-box;padding:3px 10px;margin-top:0;overflow-y:auto;align-items:safe center;scrollbar-width:thin}
-#wC>.card.nxt .nba p{font-size:13px;line-height:18px}
