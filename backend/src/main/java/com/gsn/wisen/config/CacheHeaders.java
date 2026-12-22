@@ -18,7 +18,8 @@ public class CacheHeaders extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain) throws ServletException, IOException {
         String p = req.getRequestURI();
-        if (p.startsWith("/assets/")) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        if (p.startsWith("/assets/")) // 없는 파일(404)은 저장하지 않게: 되돌리기로 같은 이름 파일이 다시 생길 수 있다
+            res.setHeader("Cache-Control", !p.contains("..") && new org.springframework.core.io.ClassPathResource("static" + p).exists() ? "public, max-age=31536000, immutable" : "no-store");
         else if (!p.startsWith("/api/") && !p.startsWith("/ws") && !p.startsWith("/engine-api") && !p.startsWith("/v3/") && !p.startsWith("/swagger")) res.setHeader("Cache-Control", "no-cache");
         chain.doFilter(req, res);
     }
