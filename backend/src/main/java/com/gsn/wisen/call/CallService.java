@@ -150,10 +150,23 @@ public class CallService {
     // ---------- 세그먼트 입력 (모든 STT 소스 공통) ----------
     public void segment(Session s, Line l, String src) { segment(s, l, src, null); }
 
+    private static final Pattern REP1 = Pattern.compile("(\\S+)(?:\\s+\\1){4,}");
+    private static final Pattern REPN = Pattern.compile("((?:\\S+\\s+){1,3}\\S+)(?:\\s+\\1){3,}");
+    /** 같은 단어 5번 이상, 또는 같은 2~4단어 묶음 4번 이상 연속이면 한 번만 남긴다. */
+    static String collapseRepeats(String t) {
+        String x = REPN.matcher(REP1.matcher(t).replaceAll("$1")).replaceAll("$1");
+        return REP1.matcher(x).replaceAll("$1").trim();
+    }
+
     /** STT 등 외부 엔진이 넣는 발화. extra(sttMs, audioMs, confidence, sttSentiment)는 segment 이벤트에 그대로 실린다. */
     public synchronized void segment(Session s, Line l, String src, Map<String, Object> extra) {
         if (extra != null && extra.get("sttSentiment") instanceof String st && "c".equals(l.r())) sttSent.put(l.t(), st.toLowerCase(Locale.ROOT).startsWith("neg") ? "neg" : st.toLowerCase(Locale.ROOT).startsWith("pos") ? "pos" : "neu");
         if (s.ended) return;
+        if (src != null && src.contains("STT")) { // STT 반복 오인식(같은 말이 수십 번 이어짐)은 한 번으로 줄인다
+            String t0 = l.t(), t1 = collapseRepeats(t0);
+            if (t1.length() < t0.length()) { log.info("STT 반복 오인식 정리 {}: {}자 → {}자", s.id, t0.length(), t1.length()); l = new Line(l.r(), t1);
+                extra = extra == null ? new LinkedHashMap<>() : new LinkedHashMap<>(extra); extra.put("repeatCut", t0.length() - t1.length()); }
+        }
         if (s.startedAt == 0) { s.startedAt = System.currentTimeMillis(); status(s, "통화 중"); }
         var mk = Text.mask(l.t());
         s.lines.add(l);
@@ -447,6 +460,21 @@ public class CallService {
     }
     private static Map<String, Object> withBy(Map<String, Object> m, String by) { Map<String, Object> x = new LinkedHashMap<>(m); x.put("by", by); return x; }
     /** 엔진이 없을 때 통화 감정 요약 (발화별 극성 규칙 결과). */
+    /** 종료 때 엔진 감정 요약을 못 받으면, 통화 중 발화마다 받아 둔 엔진 세부 감정으로 흐름을 만든다 (없으면 단어 규칙). */
+    private Map<String, Object> liveEmotion(Session s) {
+        var c = s.segments.stream().filter(x -> "c".equals(x.get("r")) && x.get("emo") != null && x.get("sent") != null).toList();
+        if (c.isEmpty()) return ruleEmotion(s);
+        List<Map<String, Object>> tr = c.stream().map(x -> { Map<String, Object> t = new LinkedHashMap<>(); t.put("label", x.get("emoLabel")); t.put("name", x.get("emo")); t.put("polarity", x.get("sent"));
+            t.put("intensity", x.get("emoLv") == null ? 0 : x.get("emoLv")); t.put("confidence", x.get("emoConf") == null ? 0 : x.get("emoConf")); return t; }).toList();
+        var neg = tr.stream().filter(t -> "neg".equals(t.get("polarity"))).toList();
+        var peak = neg.stream().max(java.util.Comparator.comparingInt((Map<String, Object> t) -> ((Number) t.get("intensity")).intValue()).thenComparingInt(t -> ((Number) t.get("confidence")).intValue())).orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("trend", tr); m.put("start", tr.get(0).get("name")); m.put("end", tr.get(tr.size() - 1).get("name"));
+        m.put("peak", peak == null ? null : peak.get("name")); m.put("peak_intensity", peak == null ? 0 : peak.get("intensity"));
+        m.put("neg_ratio", Math.round(100.0 * neg.size() / tr.size()) / 100.0); m.put("neg", !neg.isEmpty()); m.put("summary", null);
+        m.put("by", "engine"); m.put("src", "live");
+        return m;
+    }
     private Map<String, Object> ruleEmotion(Session s) {
         List<String> e = s.segments.stream().filter(x -> "c".equals(x.get("r"))).map(x -> (String) x.get("sent")).filter(Objects::nonNull).toList();
         Map<String, String> nm = Map.of("neg", "부정", "neu", "중립", "pos", "긍정");
@@ -546,7 +574,7 @@ public class CallService {
         if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
         Summarizer.Summary sm = null; List<String> engFu = null; Map<String, Object> engEmo = null;
         if (ai.remote() || ai.pocSummary()) {
-            try { s.aiChain.get(3, TimeUnit.SECONDS); } catch (Exception ignored) {} // 진행 중인 추천이 끝나야 kms_refs 가 모인다
+            // 진행 중인 추천은 end() 가 잠금 밖에서 이미 기다렸다 (잠금 안에서 또 기다리면 추천이 잠금을 못 얻어 3초를 그냥 버림)
             try {
                 var r0 = ai.summary(new com.gsn.wisen.integration.ai.AiApi.SummaryRequest(s.id, history(s.lines), s.kmsRefs.stream().limit(10).toList(), null));
                 engEmo = r0.emotion();
@@ -562,7 +590,7 @@ public class CallService {
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
         s.summary.put("followUps", followUps(s.lines, engFu));
-        s.summary.put("emotion", engEmo != null ? withBy(engEmo, "engine") : ruleEmotion(s));
+        s.summary.put("emotion", engEmo != null ? withBy(engEmo, "engine") : liveEmotion(s));
         s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);
         s.summary.put("kmsDocs", sm.recommendedKms().stream().map(engine::doc).filter(Objects::nonNull).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
         s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 5000));
