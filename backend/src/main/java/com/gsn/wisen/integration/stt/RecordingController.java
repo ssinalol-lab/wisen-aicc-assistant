@@ -45,7 +45,7 @@ public class RecordingController {
         try { u = java.net.URI.create(url); } catch (Exception e) { throw ApiException.bad("녹취 주소가 올바르지 않습니다"); }
         if (!"http".equalsIgnoreCase(u.getScheme()) && !"https".equalsIgnoreCase(u.getScheme())) throw ApiException.bad("녹취 주소는 http 또는 https 여야 합니다");
         try {
-            var c = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.NORMAL).connectTimeout(java.time.Duration.ofSeconds(5)).build();
+            var c = java.net.http.HttpClient.newBuilder().version(java.net.http.HttpClient.Version.HTTP_1_1).followRedirects(java.net.http.HttpClient.Redirect.NORMAL).connectTimeout(java.time.Duration.ofSeconds(5)).build();
             var r = c.send(java.net.http.HttpRequest.newBuilder(u).timeout(java.time.Duration.ofSeconds(60)).GET().build(), java.net.http.HttpResponse.BodyHandlers.ofInputStream());
             if (r.statusCode() / 100 != 2) throw ApiException.bad("녹취를 받지 못했습니다 (HTTP " + r.statusCode() + ")");
             try (var in = r.body()) { byte[] b = in.readNBytes((int) MAX + 1); if (b.length > MAX) throw ApiException.bad("녹취 파일이 100MB 를 넘습니다"); return b; }

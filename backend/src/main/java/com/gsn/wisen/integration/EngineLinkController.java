@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 @Tag(name = "엔진 연동 설정")
 public class EngineLinkController {
     private final LinkSettings link; private final Accounts acc; private final Audit audit; private final ObjectMapper json; private final LocalAiEngine local; private final SearchEngine engine;
-    private final HttpClient http = HttpClient.newBuilder().proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(5)).build();
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(5)).build();
 
     public EngineLinkController(LinkSettings link, Accounts acc, Audit audit, ObjectMapper json, LocalAiEngine local, SearchEngine engine) {
         this.link = link; this.acc = acc; this.audit = audit; this.json = json; this.local = local; this.engine = engine;

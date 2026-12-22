@@ -42,7 +42,7 @@ import java.util.concurrent.*;
 public class SttStreamer {
     private static final Logger log = LoggerFactory.getLogger(SttStreamer.class);
     private final EngineProps.Stt cfg; private final CallService calls; private final ObjectMapper json;
-    private final HttpClient http = HttpClient.newBuilder().proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(3)).build();
+    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(java.net.ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(3)).build();
     private final ScheduledExecutorService pacer = Executors.newScheduledThreadPool(4, r -> { Thread t = new Thread(r, "stt-pacer"); t.setDaemon(true); return t; });
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
     public final Breaker breaker = new Breaker("stt", 3, 30_000);
