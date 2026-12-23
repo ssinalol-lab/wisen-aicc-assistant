@@ -75,6 +75,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
   const openFiles = (fs: File[]) => {
     const m = fs.map((f) => ({ f, x: PAIR.exec(f.name) })).filter((v) => v.x)
     if (m.length || fs.some((f) => /\.(pcm|raw)$/i.test(f.name))) {
+      if (clip?.url) URL.revokeObjectURL(clip.url); setClip(null) // 짝이 안 맞거나 이름이 틀려도 이전 녹취가 남아 송출되지 않게
       const all = pending.current ? [...m, { f: pending.current, x: PAIR.exec(pending.current.name) }] : m
       const isTx = (v: { x: RegExpExecArray | null }) => v.x![2].toLowerCase() === 'tx'
       // 여러 통화 파일을 한꺼번에 골라도 일시·내선번호가 같은 짝부터 찾는다
@@ -86,7 +87,6 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       }
       const one = tx || rx
       if (!one) { say('PCM 파일 이름은 …_tx.pcm(상담사)·…_rx.pcm(고객) 형식이어야 합니다'); return }
-      if (clip?.url) URL.revokeObjectURL(clip.url); setClip(null) // 짝을 기다리는 동안 이전 녹취가 송출되지 않게
       pending.current = one.f; say(`${one.f.name} 를 열었습니다. 짝이 되는 ${one.x![2].toLowerCase() === 'tx' ? 'rx(고객)' : 'tx(상담사)'} 파일도 열어 주세요`); return
     }
     pending.current = null; if (fs[0]) open(fs[0])
