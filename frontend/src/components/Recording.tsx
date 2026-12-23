@@ -76,18 +76,35 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     const m = fs.map((f) => ({ f, x: PAIR.exec(f.name) })).filter((v) => v.x)
     if (m.length || fs.some((f) => /\.(pcm|raw)$/i.test(f.name))) {
       const all = pending.current ? [...m, { f: pending.current, x: PAIR.exec(pending.current.name) }] : m
-      const tx = all.find((v) => v.x![2].toLowerCase() === 'tx'), rx = all.find((v) => v.x![2].toLowerCase() === 'rx')
+      const isTx = (v: { x: RegExpExecArray | null }) => v.x![2].toLowerCase() === 'tx'
+      // 여러 통화 파일을 한꺼번에 골라도 일시·내선번호가 같은 짝부터 찾는다
+      const tx0 = all.find((v) => isTx(v) && all.some((w) => !isTx(w) && w.x![1] === v.x![1]))
+      const tx = tx0 || all.find(isTx), rx = (tx0 && all.find((w) => !isTx(w) && w.x![1] === tx0.x![1])) || all.find((v) => !isTx(v))
       if (tx && rx) {
         if (tx.x![1] !== rx.x![1]) { say(`tx·rx 파일의 일시·내선번호가 다릅니다: ${tx.f.name} / ${rx.f.name}`); pending.current = null; return }
         pending.current = null; openPair(tx.f, rx.f, tx.x![1]); return
       }
       const one = tx || rx
       if (!one) { say('PCM 파일 이름은 …_tx.pcm(상담사)·…_rx.pcm(고객) 형식이어야 합니다'); return }
+      if (clip?.url) URL.revokeObjectURL(clip.url); setClip(null) // 짝을 기다리는 동안 이전 녹취가 송출되지 않게
       pending.current = one.f; say(`${one.f.name} 를 열었습니다. 짝이 되는 ${one.x![2].toLowerCase() === 'tx' ? 'rx(고객)' : 'tx(상담사)'} 파일도 열어 주세요`); return
     }
     pending.current = null; if (fs[0]) open(fs[0])
   }
-  const swapPair = () => { if (clip?.pair) openPair(clip.pair.rx, clip.pair.tx, clip.name.replace(/ \(tx·rx\)$/, '')) }
+  const swapPair = async () => {
+    if (!clip) return
+    if (clip.pair) { openPair(clip.pair.rx, clip.pair.tx, clip.name.replace(/ \(tx·rx\)$/, '')); return }
+    if (!clip.blob || clip.ch < 2) return
+    setBusy('채널 바꾸는 중…') // 스테레오 WAV: 왼쪽·오른쪽 채널을 맞바꿔 보낸다 (설정은 그대로)
+    try {
+      const a = await decode(await clip.blob.arrayBuffer()), b = new AudioBuffer({ length: a.length, numberOfChannels: 2, sampleRate: a.sampleRate })
+      b.copyToChannel(a.getChannelData(1), 0); b.copyToChannel(a.getChannelData(0), 1)
+      const w = await toWav(b); if (clip.url) URL.revokeObjectURL(clip.url)
+      const sw = !/ \(바꿈\)$/.test(clip.name)
+      setClip({ ...clip, name: sw ? clip.name + ' (바꿈)' : clip.name.replace(/ \(바꿈\)$/, ''), blob: w, url: URL.createObjectURL(w), peaks: peaksOf(b), rate: 16000 })
+      say('상담사·고객 채널을 맞바꿨습니다')
+    } catch { say('채널을 바꾸지 못했습니다') } finally { setBusy('') }
+  }
   const open = async (f: File) => {
     setBusy('파형 읽는 중…')
     try {
@@ -196,7 +213,8 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       </div>
       {clip && <>
         <span className="nm" title={`${clip.name} · ${clip.dur ? fmt(clip.dur) : '길이 미확인'}${clip.ch ? ` · ${clip.ch === 1 ? '모노' : '스테레오'}${clip.rate ? ` ${Math.round(clip.rate / 100) / 10}kHz` : ''}` : ''}`}>{clip.name}</span>
-        {clip.pair && <><span className="badge g" title={`tx = 상담사 (${clip.pair.tx.name}), rx = 고객 (${clip.pair.rx.name}) · 8kHz 16-bit raw PCM`}>화자별 tx·rx</span><button className="lnk" onClick={swapPair} disabled={live} title="상담사·고객이 반대로 나오면 tx·rx 를 맞바꿉니다">상담사↔고객</button></>}
+        {clip.pair && <span className="badge g" title={`tx = 상담사 (${clip.pair.tx.name}), rx = 고객 (${clip.pair.rx.name}) · 8kHz 16-bit raw PCM`}>화자별 tx·rx</span>}
+        {(clip.pair || (clip.blob && clip.ch >= 2)) && <button className="lnk" onClick={swapPair} disabled={live || !!busy} title="상담사·고객이 반대로 나오면 두 채널을 맞바꿉니다">상담사↔고객</button>}
         {clip.ch === 1 && <span className="badge w" title="모노 녹취는 고객·상담사를 나눌 수 없어 모두 고객 발화로 처리합니다. 상담사 발화가 없으면 AI QA 채점을 할 수 없습니다. 좌우 채널이 나뉜 스테레오 녹취를 쓰세요.">모노 · 화자 구분 불가</span>}
         <canvas ref={cv} className="mw" onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; audio.current.currentTime = x; setT(x); audio.current.play() }}
           title={clip.peaks.length > 1 ? `위: ${agentCh === 0 ? '상담사' : '고객'} · 아래: ${agentCh === 0 ? '고객' : '상담사'}${seekable ? ' · 눌러서 미리 듣기' : ''}` : seekable ? '눌러서 미리 듣기' : undefined} />
