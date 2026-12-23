@@ -18,7 +18,7 @@ async def post(c, kind, body, n):
     try:
         r=await c.post('/'+kind, json=body, timeout=60); st=r.status_code
         if st==200:
-            j=r.json(); st=200 if j.get('status','ok')=='ok' else 'S:'+str(j.get('status'))
+            j=r.json(); st=200 if j.get('status','ok') in ('ok','partial') else 'S:'+str(j.get('status'))  # partial = 고른 지식에 답이 없음(정상 응답)
     except Exception as e: st=type(e).__name__
     R.append((kind,t,(time.time()-t)*1000,st,n))
 async def call(c, n, stop, phase):
