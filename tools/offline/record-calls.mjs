@@ -10,11 +10,12 @@ const c = new Client({ brokerURL: base.replace('http', 'ws') + '/ws', reconnectD
 await new Promise((ok) => { c.onConnect = ok; c.activate() })
 async function one(sc, vr) {
   const snap0 = await req('POST', '/calls', { scenarioId: sc, variants: vr ? vr.split(',') : [] }), id = snap0.callId, ev = []
-  let t0 = 0, done = false
-  const sub = c.subscribe('/topic/call/' + id, (m) => { const e = JSON.parse(m.body); ev.push([Date.now() - t0, e]); if (e.type === 'qa_result') done = true })
+  let t0 = 0, done = false, q1 = 0 // 규칙 QA 다음에 AI QA·감정 보완이 오므로 AI QA(또는 실패 표시)까지, 길어도 규칙 QA 뒤 8초까지 녹화
+  const sub = c.subscribe('/topic/call/' + id, (m) => { const e = JSON.parse(m.body); ev.push([Date.now() - t0, e]); if (e.type === 'qa_result') { q1 = q1 || Date.now(); if (e.data?.engine === 'llm' || e.data?.aiFailed) done = true } })
   await new Promise((r) => setTimeout(r, 300)); t0 = Date.now()
   await req('POST', `/calls/${id}:play`, { speed: SPEED })
-  for (let i = 0; i < 400 && !done; i++) await new Promise((r) => setTimeout(r, 250))
+  for (let i = 0; i < 480 && !done && !(q1 && Date.now() - q1 > 8000); i++) await new Promise((r) => setTimeout(r, 250))
+  await new Promise((r) => setTimeout(r, 1500)) // 종료 뒤 감정 흐름 보완(summary_draft) 까지
   await new Promise((r) => setTimeout(r, 800)); sub.unsubscribe()
   const ccap = await req('GET', `/calls/${id}/ccap-preview`)
   return { scenarioId: sc, variant: vr, speed: SPEED, snap0, events: ev, ccap }

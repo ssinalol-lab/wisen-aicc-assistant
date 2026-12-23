@@ -153,15 +153,20 @@ export class LiveCall {
   private seg(r: 'a' | 'c', t: string, src: string, extra: any = {}) {
     const s = this.h.snap; if (s.ended) return
     if (!s.startedAt) s.startedAt = Date.now()
+    // STT 할루시네이션 거르기 (백엔드 CallService.collapseRepeats·SttV1Session.suspect 와 같은 규칙)
+    const t0 = t; t = collapseRepeats(t); if (!t) return
+    const am = extra.audioMs, sec = am ? (am.end - am.start) / 1000 : 0
+    const suspect = t0.length - t.length >= 50 ? '같은 말이 비정상적으로 반복됨' : sec > 0 && t.length > 30 && t.length / sec > 15 ? '말 길이에 비해 글자가 너무 많음' : null
+    if (suspect) { const mk = maskText(t); this.h.push('segment', { idx: -1 - s.segments.filter((x: any) => x.suspect).length, r, t: mk.text, maskCount: mk.count, terms: [], at: mmss(Date.now() - s.startedAt), src, suspect, ...extra }); return }
     const mk = maskText(t), n = t.toLowerCase(), ks = [...new Set(this.h.terms().filter((w) => n.includes(w.toLowerCase())))]
     const terms = ks.filter((w) => !ks.some((o) => o !== w && o.toLowerCase().includes(w.toLowerCase()))).slice(0, 8)
-    const d = { idx: s.segments.length, r, t: mk.text, maskCount: mk.count, terms, at: mmss(Date.now() - s.startedAt), src, sent: r === 'c' ? (NEG.test(t) ? 'neg' : POS.test(t) ? 'pos' : 'neu') : null, ...extra }
+    const d = { idx: s.segments.filter((x: any) => !x.suspect).length, r, t: mk.text, maskCount: mk.count, terms, at: mmss(Date.now() - s.startedAt), src, sent: r === 'c' ? (NEG.test(t) ? 'neg' : POS.test(t) ? 'pos' : 'neu') : null, ...extra }
     this.h.push('segment', d)
     this.analyze()
   }
   /** 발화가 들어올 때마다: 고객 발화면 POC 분류(켜져 있으면), 지식 추천은 KMS 목록 검색. */
   async analyze() {
-    const s = this.h.snap, L: any[] = s.segments, cust = L.filter((x) => x.r === 'c').map((x) => x.t as string)
+    const s = this.h.snap, L: any[] = s.segments.filter((x: any) => !x.suspect), cust = L.filter((x) => x.r === 'c').map((x) => x.t as string)
     const last = L[L.length - 1]
     if (last?.r === 'c' && on.classify()) {
       const p = poc(), t0 = performance.now()
@@ -272,17 +277,19 @@ export class LiveCall {
   /** 통화 종료: POC 요약(켜져 있으면) → summary_draft, call_ended. */
   async endCall() {
     if (this.ws && !this.done) this.stop()
-    const s = this.h.snap, L: any[] = s.segments
+    const s = this.h.snap, L: any[] = s.segments.filter((x: any) => !x.suspect)
     if (!L.length || s.ended || this.ending) return
     this.ending = true
     const t0 = performance.now(), cls = s.analysis?.classification, sel = cls?.selected
     const recs: any[] = s.analysis?.recommendations || []
-    let sm: any = null
+    let sm: any = null, late: Promise<any> | null = null
     if (on.summarize()) {
-      try {
-        const r = await call(poc(), '/v1/summarize', { utterances: L.map((x) => ({ speaker: x.r === 'c' ? 'customer' : 'agent', text: String(x.t).slice(0, 5000) })) }, poc().summarizeMs)
-        sm = { inquiry: r.customer_summary, action: r.agent_summary, result: r.overall_summary, by: 'poc' }
-      } catch (e: any) { this.h.push('notice', { level: 'warn', message: 'POC 요약 서버 호출 실패, 간단 요약으로 대체: ' + e.message }) }
+      // 요약은 종료 후 3초 안에 보여야 하므로 2.5초까지만 기다리고, 늦으면 간단 요약을 먼저 보이고 도착하면 바꾼다 (백엔드 SUMMARY_DEADLINE_MS 와 같음)
+      const req = call(poc(), '/v1/summarize', { utterances: L.map((x) => ({ speaker: x.r === 'c' ? 'customer' : 'agent', text: String(x.t).slice(0, 5000) })) }, poc().summarizeMs)
+        .then((r: any) => ({ inquiry: r.customer_summary, action: r.agent_summary, result: r.overall_summary, by: 'poc' }))
+      req.catch((e: any) => this.h.push('notice', { level: 'warn', message: 'POC 요약 서버 호출 실패, 간단 요약으로 대체: ' + e.message }))
+      sm = await Promise.race([req.catch(() => null), new Promise((r) => setTimeout(() => r(null), 2500))])
+      if (!sm) late = req.catch(() => null)
     }
     if (!sm) { const c = L.find((x) => x.r === 'c'), a = L.filter((x) => x.r === 'a').slice(-1)[0]; sm = { inquiry: c ? '고객: "' + c.t + '"' : '해당 발언 없음', action: a ? a.t : '해당 발언 없음', result: '(단독 HTML 간단 요약)', by: 'rule' } }
     const ct = sel ? { ...sel, by: 'agent' } : cls ? { code: cls.code, large: cls.large, middle: cls.middle, small: cls.small, by: 'ai' } : undefined
@@ -291,6 +298,7 @@ export class LiveCall {
     s.ended = true
     this.h.push('status', { status: '통화 종료', playing: false, position: L.length, customer: s.customer, source: s.source })
     this.h.push('summary_draft', summary)
+    late?.then((x) => { const cur = this.h.snap.summary; if (x && cur && !cur.edited && !cur.confirmed) this.h.push('summary_draft', { ...summary, ...x, ms: Math.round(performance.now() - t0), late: true }) })
     // AI QA: 상담사 팀의 평가기준으로 규칙 채점 → AutoQA 가 켜져 있으면 브라우저가 /qa/score 를 불러 그 결과로 바꾼다
     const rub = this.h.rubric()
     if (rub) {
@@ -315,3 +323,7 @@ export class LiveCall {
     this.h.push('call_ended', { durationSec: summary.durationSec })
   }
 }
+
+const REP1 = /(\S+)(?:\s+\1){4,}/g, REPH = /([가-힣]{1,3}?)\1{4,}/g, REPN = /((?:\S+\s+){1,3}\S+)(?:\s+\1){3,}/g
+/** 같은 말 5번 이상 / 2~4어절 묶음 4번 이상 / 붙여 쓴 반복을 한 번으로 줄인다. */
+export function collapseRepeats(t: string) { return t.replace(REPH, '$1').replace(REP1, '$1').replace(REPN, '$1').replace(REP1, '$1').trim() }

@@ -222,7 +222,10 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     if (rest === '/recommend-logs') return ok(clone(recLogs.filter((r) => r.callId === s.id)))
     if (rest === '/recording' && method === 'POST') {
       if (!live.on.stt()) return err(400, '녹취 STT 는 통합 어드민 > 시스템 > 엔진 연동 설정에서 POC 서버 주소·웹 전용 API Key 를 넣고 실시간 STT 를 켜면 쓸 수 있습니다')
-      const f = body instanceof FormData ? body.get('file') : null
+      const fd = body instanceof FormData ? body : null, tx = fd?.get('tx'), rx = fd?.get('rx')
+      if ((tx instanceof Blob) !== (rx instanceof Blob)) return err(400, 'tx(상담사)와 rx(고객) 파일을 둘 다 주세요')
+      let f: any = fd?.get('file')
+      if (tx instanceof Blob && rx instanceof Blob) { try { f = await pairWav(tx, rx, live.poc().customerChannel !== 'right') } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) } }
       if (!(f instanceof Blob)) return err(400, '단독 HTML 데모에서는 녹취 파일만 쓸 수 있습니다 (URL 은 서버 필요)')
       try { return ok(await s.liveCall().start(f, Number((body as FormData).get('speed') || 1))) } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) }
     }
@@ -400,4 +403,23 @@ export async function bootOffline() {
     await new Promise((r) => setTimeout(r, 20))
     return handle(method, url, body)
   }
+}
+
+/** BMT 화자별 녹취(tx=상담사, rx=고객, raw s16le 8kHz 또는 WAV) 두 개를 고객 채널에 맞춘 스테레오 WAV 로 합친다 (서버 WavAudio.pair 와 같은 규칙). */
+async function pairWav(tx: Blob, rx: Blob, custLeft: boolean): Promise<Blob> {
+  const RATE = 8000
+  const mono = async (b: Blob): Promise<Float32Array> => {
+    const buf = await b.arrayBuffer(), h = new Uint8Array(buf, 0, Math.min(4, buf.byteLength))
+    if (String.fromCharCode(...h) === 'RIFF') { const a = await new OfflineAudioContext({ numberOfChannels: 1, length: 1, sampleRate: RATE }).decodeAudioData(buf); return a.getChannelData(0) }
+    const v = new Int16Array(buf, 0, buf.byteLength >> 1), o = new Float32Array(v.length); for (let i = 0; i < v.length; i++) o[i] = v[i] / 32768; return o
+  }
+  const [a, c] = await Promise.all([mono(tx), mono(rx)]), n = Math.max(a.length, c.length)
+  if (!n) throw new Error('빈 파일')
+  const L = custLeft ? c : a, R = custLeft ? a : c, out = new DataView(new ArrayBuffer(44 + n * 4))
+  const w = (o: number, t: string) => { for (let i = 0; i < 4; i++) out.setUint8(o + i, t.charCodeAt(i)) }
+  w(0, 'RIFF'); out.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true)
+  out.setUint32(24, RATE, true); out.setUint32(28, RATE * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); w(36, 'data'); out.setUint32(40, n * 4, true)
+  const q = (x: number | undefined) => Math.max(-32768, Math.min(32767, Math.round((x || 0) * 32767)))
+  for (let i = 0; i < n; i++) { out.setInt16(44 + i * 4, q(L[i]), true); out.setInt16(46 + i * 4, q(R[i]), true) }
+  return new Blob([out.buffer], { type: 'audio/wav' })
 }
