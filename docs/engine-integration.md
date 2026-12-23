@@ -153,6 +153,17 @@ BMT 원본 복구: 지식 관리·상담유형 화면의 "BMT 원본으로 복�
 - 통화 종료: `/summary/consult` 응답에 `emotion` `{trend, start, end, peak, peak_intensity, neg_ratio, neg, summary, agent}`. 발화별 결과를 Gemma 4 요약 프롬프트에 넣어 `summary`(감정 흐름 한 문장)를 받는다. LLM 실패 시 summary 만 null.
 - 백엔드: STT(Contact Lens) 극성이 있으면 극성은 그대로 두고 세부 감정만 붙인다. 엔진이 없으면 단어 규칙(neg·neu·pos). 끝인사처럼 분류·추천이 필요 없는 고객 발화는 감정만 받는다. 대시보드 '불만 감정 통화'·VOC 는 저장된 요약의 `emotion.neg` 를 먼저 쓴다.
 
+### 녹취 파일 형식 (BMT, 2026-12-23)
+
+녹취 열기 버튼 하나로 두 형식을 자동 구분한다.
+
+| 형식 | 고르는 방법 | 처리 |
+|---|---|---|
+| 스테레오 WAV (고객·상담사 채널 분리) | WAV 1개 | 그대로 송출 |
+| 화자별 분리 녹취 `년월일시분초_내선번호_tx.pcm` · `_rx.pcm` (raw PCM, signed 16-bit LE, 8kHz, 모노 × 2) | 두 파일을 함께 선택하거나 끌어다 놓기. 하나만 고르면 짝을 요청 | 일시·내선번호가 같아야 짝. tx = 상담사, rx = 고객. 서버가 지금 STT 경로가 고객으로 읽는 채널(POC `customer_channel`, 그 밖은 `agentChannel` 반대쪽)에 rx 를 넣어 스테레오로 합침. 길이가 다르면 짧은 쪽 끝을 무음으로 채움. `_tx.wav`·`_rx.wav` 모노 WAV 도 받음 |
+
+API: `POST /api/v1/calls/{id}/recording` multipart `tx`·`rx` (또는 기존 `file`·`url`). 화면의 '상담사↔고객' 버튼은 tx·rx 를 맞바꿔 다시 연다.
+
 ## E. POC 연동 서버 (상담 분석 API v1, 명세서 0.0.1)
 
 이번 POC 서버는 B 계약(`/ta/analyze` 등)이 아니라 **상담 분석 API v1** 을 제공합니다. 백엔드에 어댑터를 두어 같은 화면·같은 흐름으로 붙입니다. 명세서 8장의 지식 추천·추천 답변·AI QA·KMS 검색은 아직 서버에 없으므로 내장 엔진을 그대로 씁니다.

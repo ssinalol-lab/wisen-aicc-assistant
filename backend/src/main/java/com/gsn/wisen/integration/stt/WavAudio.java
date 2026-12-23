@@ -35,6 +35,27 @@ public record WavAudio(int sampleRate, int channels, int format, short[][] pcm) 
         return new WavAudio(rate, ch, fmt, out);
     }
 
+    /** 한 화자 파일: WAV(RIFF)면 첫 채널, 아니면 머리글 없는 raw PCM(signed 16-bit LE, rawRate Hz, 모노). */
+    public static WavAudio mono(byte[] b, int rawRate) {
+        if (b.length >= 12 && ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).getInt(0) == 0x46464952) {
+            WavAudio w = parse(b); return w.channels() == 1 ? w : new WavAudio(w.sampleRate(), 1, w.format(), new short[][]{w.pcm()[0]});
+        }
+        int n = b.length / 2; if (n == 0) throw new IllegalArgumentException("PCM 파일이 비었습니다");
+        short[] d = new short[n]; ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(d);
+        return new WavAudio(rawRate, 1, 1, new short[][]{d});
+    }
+
+    /**
+     * tx(상담사)·rx(고객) 따로 녹음된 두 파일을 스테레오 한 개로 합친다. custCh = 고객이 들어갈 채널(0=L, 1=R).
+     * 샘플레이트가 다르면 rx 에 맞추고, 길이가 다르면 짧은 쪽 끝을 무음으로 채운다.
+     */
+    public static WavAudio pair(WavAudio tx, WavAudio rx, int custCh) {
+        WavAudio t = tx.resample(rx.sampleRate());
+        int n = Math.max(t.pcm()[0].length, rx.pcm()[0].length);
+        short[] a = java.util.Arrays.copyOf(t.pcm()[0], n), c = java.util.Arrays.copyOf(rx.pcm()[0], n);
+        return new WavAudio(rx.sampleRate(), 2, 1, custCh == 0 ? new short[][]{c, a} : new short[][]{a, c});
+    }
+
     /** 목표 샘플레이트로 선형 보간. */
     public WavAudio resample(int target) {
         if (target == sampleRate) return this;

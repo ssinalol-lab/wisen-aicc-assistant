@@ -4,7 +4,7 @@ import { api, currentUserId } from '../lib/api'
 import type { Snapshot } from '../lib/types'
 
 /** 녹취 파일 넣기: 파일 열기·끌어다 놓기·URL → 파형·재생 → 백엔드가 STT WebSocket 으로 실시간 송출 (IF-06). */
-type Clip = { name: string; dur: number; ch: number; rate: number; peaks: number[][]; blob?: Blob; url?: string; src?: string }
+type Clip = { name: string; dur: number; ch: number; rate: number; peaks: number[][]; blob?: Blob; url?: string; src?: string; pair?: { tx: File; rx: File } }
 
 const BARS = 80
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -36,6 +36,16 @@ async function toWav(a: AudioBuffer): Promise<Blob> {
   return new Blob([dv], { type: 'audio/wav' })
 }
 
+/** 화자별 분리 녹취 파일 이름: 년월일시분초_내선번호_tx.pcm / _rx.pcm (wav 도 허용). tx = 상담사, rx = 고객. */
+const PAIR = /^(.*)[_-](tx|rx)\.(pcm|wav|raw)$/i
+/** 한 화자 파일 → 8kHz 모노 Float32. raw PCM 은 signed 16-bit LE 8kHz 로 읽는다. */
+async function monoOf(f: File): Promise<Float32Array> {
+  if (/\.wav$/i.test(f.name)) { const a = await decode(await f.arrayBuffer()); const off = new OfflineAudioContext(1, Math.ceil(a.duration * 8000), 8000); const s = off.createBufferSource(); s.buffer = a; s.connect(off.destination); s.start(); return (await off.startRendering()).getChannelData(0) }
+  const b = await f.arrayBuffer(); if (b.byteLength < 2) throw new Error('빈 파일'); const v = new DataView(b), n = b.byteLength >> 1, out = new Float32Array(n)
+  for (let i = 0; i < n; i++) out[i] = v.getInt16(i * 2, true) / 32768
+  return out
+}
+
 export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () => Promise<Snapshot>; say: (m: string) => void }) {
   const { data: eng } = useQuery({ queryKey: ['engines'], queryFn: () => api<any>('/system/engines'), staleTime: 60_000 })
   const [clip, setClip] = useState<Clip | null>(null), [busy, setBusy] = useState(''), [speed, setSpeed] = useState(1)
@@ -47,6 +57,37 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
   const sim = eng?.stt?.mode === 'sim', agentCh = eng?.stt?.agentChannel ?? 1
   const streaming = rec?.state === 'streaming'
 
+  const pending = useRef<File | null>(null)
+  /** tx·rx 두 파일(화자별 분리 녹취) 열기: 미리 듣기용 스테레오를 만들고, 송출할 때는 두 파일을 그대로 보내 서버가 합친다. */
+  const openPair = async (tx: File, rx: File, key: string) => {
+    setBusy('파형 읽는 중…')
+    try {
+      const [t, r] = await Promise.all([monoOf(tx), monoOf(rx)]), n = Math.max(t.length, r.length)
+      const a = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: 8000 })
+      a.copyToChannel(t, agentCh === 0 ? 0 : 1); a.copyToChannel(r, agentCh === 0 ? 1 : 0) // 파형 위·아래 표시를 스테레오와 같은 규칙으로
+      if (clip?.url) URL.revokeObjectURL(clip.url)
+      const prev = await toWav(a)
+      setClip({ name: key + ' (tx·rx)', dur: n / 8000, ch: 2, rate: 8000, peaks: peaksOf(a), url: URL.createObjectURL(prev), pair: { tx, rx } }); setT(0)
+      say(`화자별 녹취: ${tx.name} = 상담사, ${rx.name} = 고객`)
+    } catch { say('tx·rx 파일을 읽지 못했습니다. signed 16-bit LE 8kHz raw PCM 또는 WAV 인지 확인해 주세요') } finally { setBusy('') }
+  }
+  /** 파일 고르기·끌어다 놓기: WAV·MP3 1개 = 스테레오(또는 모노) 녹취, _tx·_rx 2개 = 화자별 분리 녹취 (자동 구분). */
+  const openFiles = (fs: File[]) => {
+    const m = fs.map((f) => ({ f, x: PAIR.exec(f.name) })).filter((v) => v.x)
+    if (m.length || fs.some((f) => /\.(pcm|raw)$/i.test(f.name))) {
+      const all = pending.current ? [...m, { f: pending.current, x: PAIR.exec(pending.current.name) }] : m
+      const tx = all.find((v) => v.x![2].toLowerCase() === 'tx'), rx = all.find((v) => v.x![2].toLowerCase() === 'rx')
+      if (tx && rx) {
+        if (tx.x![1] !== rx.x![1]) { say(`tx·rx 파일의 일시·내선번호가 다릅니다: ${tx.f.name} / ${rx.f.name}`); pending.current = null; return }
+        pending.current = null; openPair(tx.f, rx.f, tx.x![1]); return
+      }
+      const one = tx || rx
+      if (!one) { say('PCM 파일 이름은 …_tx.pcm(상담사)·…_rx.pcm(고객) 형식이어야 합니다'); return }
+      pending.current = one.f; say(`${one.f.name} 를 열었습니다. 짝이 되는 ${one.x![2].toLowerCase() === 'tx' ? 'rx(고객)' : 'tx(상담사)'} 파일도 열어 주세요`); return
+    }
+    pending.current = null; if (fs[0]) open(fs[0])
+  }
+  const swapPair = () => { if (clip?.pair) openPair(clip.pair.rx, clip.pair.tx, clip.name.replace(/ \(tx·rx\)$/, '')) }
   const open = async (f: File) => {
     setBusy('파형 읽는 중…')
     try {
@@ -77,7 +118,8 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       stopping.current = false; setT(0)
       const s = await fresh()
       const fd = new FormData(); fd.append('speed', String(speed))
-      if (clip.blob) fd.append('file', clip.blob, clip.name.replace(/\.[^.]+$/, '') + '.wav'); else fd.append('url', clip.src!)
+      if (clip.pair) { fd.append('tx', clip.pair.tx, clip.pair.tx.name); fd.append('rx', clip.pair.rx, clip.pair.rx.name) }
+      else if (clip.blob) fd.append('file', clip.blob, clip.name.replace(/\.[^.]+$/, '') + '.wav'); else fd.append('url', clip.src!)
       const r = await fetch(`/api/v1/calls/${s.callId}/recording`, { method: 'POST', body: fd, headers: { 'X-User-Id': currentUserId() } })
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.statusText)
       const info = await r.json()
@@ -138,13 +180,13 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave); window.addEventListener('drop', end); window.addEventListener('dragover', over_)
     return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', end); window.removeEventListener('dragover', over_) }
   }, [playing])
-  const drop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) open(f) }
+  const drop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); openFiles(Array.from(e.dataTransfer.files || [])) }
   const live = playing || streaming
 
   return (
     <div className="rec" aria-label="녹취 파일">
-      <input ref={fileIn} type="file" accept="audio/*,.wav,.mp3,.m4a" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) open(f); e.target.value = '' }} />
-      <button className="ib" onClick={() => fileIn.current?.click()} disabled={live} title="녹취 파일 열기 (WAV·MP3·M4A, 끌어다 놓아도 됩니다)" aria-label="녹취 파일 열기">
+      <input ref={fileIn} type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.pcm,.raw" hidden onChange={(e) => { openFiles(Array.from(e.target.files || [])); e.target.value = '' }} />
+      <button className="ib" onClick={() => fileIn.current?.click()} disabled={live} title="녹취 파일 열기: 스테레오 WAV 1개, 또는 화자별 분리 녹취 …_tx.pcm(상담사)·…_rx.pcm(고객) 2개를 함께 선택 (끌어다 놓아도 됩니다)" aria-label="녹취 파일 열기">
         <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 2.5a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0V5A2.5 2.5 0 0 0 10 2.5Zm-5 7.3a.75.75 0 0 1 1.5 0 3.5 3.5 0 0 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.94v1.76h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-1.76A5 5 0 0 1 5 9.8Z" fill="currentColor" /></svg>
         {!clip && <span>녹취</span>}
       </button>
@@ -154,6 +196,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       </div>
       {clip && <>
         <span className="nm" title={`${clip.name} · ${clip.dur ? fmt(clip.dur) : '길이 미확인'}${clip.ch ? ` · ${clip.ch === 1 ? '모노' : '스테레오'}${clip.rate ? ` ${Math.round(clip.rate / 100) / 10}kHz` : ''}` : ''}`}>{clip.name}</span>
+        {clip.pair && <><span className="badge g" title={`tx = 상담사 (${clip.pair.tx.name}), rx = 고객 (${clip.pair.rx.name}) · 8kHz 16-bit raw PCM`}>화자별 tx·rx</span><button className="lnk" onClick={swapPair} disabled={live} title="상담사·고객이 반대로 나오면 tx·rx 를 맞바꿉니다">상담사↔고객</button></>}
         {clip.ch === 1 && <span className="badge w" title="모노 녹취는 고객·상담사를 나눌 수 없어 모두 고객 발화로 처리합니다. 상담사 발화가 없으면 AI QA 채점을 할 수 없습니다. 좌우 채널이 나뉜 스테레오 녹취를 쓰세요.">모노 · 화자 구분 불가</span>}
         <canvas ref={cv} className="mw" onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; audio.current.currentTime = x; setT(x); audio.current.play() }}
           title={clip.peaks.length > 1 ? `위: ${agentCh === 0 ? '상담사' : '고객'} · 아래: ${agentCh === 0 ? '고객' : '상담사'}${seekable ? ' · 눌러서 미리 듣기' : ''}` : seekable ? '눌러서 미리 듣기' : undefined} />

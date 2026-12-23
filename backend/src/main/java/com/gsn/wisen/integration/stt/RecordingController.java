@@ -25,12 +25,18 @@ public class RecordingController {
     private final SttStreamer stt; private final CallService calls; private final Accounts acc; private final EngineProps props;
     public RecordingController(SttStreamer stt, CallService calls, Accounts acc, EngineProps props) { this.stt = stt; this.calls = calls; this.acc = acc; this.props = props; }
 
-    @Operation(summary = "녹취 파일을 STT 로 실시간 송출 시작", description = "권한: console. file(multipart, WAV: PCM 16-bit·μ-law·A-law) 또는 url(http·https 로 받을 WAV) 중 하나. "
+    @Operation(summary = "녹취 파일을 STT 로 실시간 송출 시작", description = "권한: console. file(multipart, WAV: PCM 16-bit·μ-law·A-law) 또는 url(http·https 로 받을 WAV) 또는 tx·rx(화자별 분리 녹취: raw PCM s16le 8kHz 모노 또는 모노 WAV, tx = 상담사, rx = 고객) 중 하나. "
             + "스테레오는 채널별(상담사·고객) WebSocket 2개, 모노는 1개. speed 는 0.5~4배. STT 서버가 설정되지 않으면 내장 STT 시뮬레이터로 보낸다.")
     @PostMapping(value = "/api/v1/calls/{id}/recording", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> upload(@PathVariable String id, @RequestParam(value = "file", required = false) MultipartFile file, @RequestParam(value = "url", required = false) String url,
+                                      @RequestParam(value = "tx", required = false) MultipartFile tx, @RequestParam(value = "rx", required = false) MultipartFile rx,
                                       @RequestParam(defaultValue = "1") double speed) throws Exception {
         acc.require("console");
+        if (tx != null || rx != null) { // 화자별 분리 녹취: tx = 상담사, rx = 고객 (raw PCM s16le 8kHz 모노 또는 모노 WAV)
+            if (tx == null || tx.isEmpty() || rx == null || rx.isEmpty()) throw ApiException.bad("tx(상담사)와 rx(고객) 파일을 둘 다 주세요");
+            try { return stt.startPair(calls.get(id), tx.getBytes(), rx.getBytes(), speed); }
+            catch (IllegalArgumentException | IllegalStateException e) { throw ApiException.bad(e.getMessage()); }
+        }
         byte[] wav;
         if (file != null && !file.isEmpty()) wav = file.getBytes();
         else if (url != null && !url.isBlank()) wav = download(url.trim());

@@ -143,12 +143,20 @@ public class SttStreamer {
     }
 
     /** 녹취를 실시간 속도(speed 배)로 STT 에 보낸다. 같은 통화가 송출 중이면 멈추고 새로 시작한다. */
-    public Map<String, Object> start(CallService.Session s, byte[] wav, double speed) {
+    public Map<String, Object> start(CallService.Session s, byte[] wav, double speed) { return start(s, WavAudio.parse(wav), speed); }
+
+    /** 화자별 두 파일(tx = 상담사, rx = 고객). 지금 쓰는 STT 경로가 고객으로 읽는 채널에 rx 를 넣어 합친다. */
+    public Map<String, Object> startPair(CallService.Session s, byte[] tx, byte[] rx, double speed) {
+        int custCh = poc() ? ("right".equals(link.poc().customerChannel()) ? 1 : 0) : (cfg.agentChannel() == 0 ? 1 : 0);
+        return start(s, WavAudio.pair(WavAudio.mono(tx, 8000), WavAudio.mono(rx, 8000), custCh), speed);
+    }
+
+    public Map<String, Object> start(CallService.Session s, WavAudio src, double speed) {
         if (!breaker.allow()) throw new IllegalStateException("STT 연결이 연속으로 실패해 30초 동안 막아 두었습니다");
         stop(s.id);
         double sp = Math.max(0.5, Math.min(4, speed <= 0 ? 1 : speed));
-        if (poc()) return startV1(s, WavAudio.parse(wav), sp);
-        WavAudio src = WavAudio.parse(wav), a = src.resample(cfg.sampleRate());
+        if (poc()) return startV1(s, src, sp);
+        WavAudio a = src.resample(cfg.sampleRate());
         Run run = new Run(s, a, sp); runs.put(s.id, run);
         if (a.channels() >= 2) {
             int ag = Math.max(0, Math.min(a.channels() - 1, cfg.agentChannel()));
