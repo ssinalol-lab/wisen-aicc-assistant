@@ -471,3 +471,6 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .kwtest{margin-top:8px;padding:10px 12px;border-radius:10px;background:#f8f9fc;border:1px solid var(--line,#e4e7ec);line-height:1.7;font-size:13.5px}
 .kwtest u{text-decoration-color:#7a5af8;text-decoration-thickness:2px;text-underline-offset:3px}
 .mono,textarea.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+:is(.wtick,.wbar) .rec .pop.pick{left:0;right:auto;flex-direction:column;align-items:stretch;min-width:250px}
+:is(.wtick,.wbar) .rec .pop.pick button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;white-space:nowrap}
+:is(.wtick,.wbar) .rec .pop.pick small{font-size:11px;color:var(--mute);font-weight:500}

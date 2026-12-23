@@ -52,7 +52,9 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
   const [t, setT] = useState(0), [playing, setPlaying] = useState(false), [muted, setMuted] = useState(false), [urlOpen, setUrlOpen] = useState(false), [url, setUrl] = useState('')
   const [over, setOver] = useState(false)
   const stopping = useRef(false)
-  const audio = useRef<HTMLAudioElement>(null), cv = useRef<HTMLCanvasElement>(null), fileIn = useRef<HTMLInputElement>(null)
+  const audio = useRef<HTMLAudioElement>(null), cv = useRef<HTMLCanvasElement>(null), fileIn = useRef<HTMLInputElement>(null), pairIn = useRef<HTMLInputElement>(null)
+  const [pickOpen, setPickOpen] = useState(false)
+  useEffect(() => { if (!pickOpen) return; const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.pop.pick, .rec .ib')) setPickOpen(false) }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [pickOpen])
   const rec = (snap as any).recording as undefined | { state: string; seconds: number; position: number; finals?: number; stopped?: boolean }
   const sim = eng?.stt?.mode === 'sim', agentCh = eng?.stt?.agentChannel ?? 1
   const streaming = rec?.state === 'streaming'
@@ -202,11 +204,18 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
 
   return (
     <div className="rec" aria-label="녹취 파일">
-      <input ref={fileIn} type="file" multiple accept="audio/*,.wav,.mp3,.m4a,.pcm,.raw" hidden onChange={(e) => { openFiles(Array.from(e.target.files || [])); e.target.value = '' }} />
-      <button className="ib" onClick={() => fileIn.current?.click()} disabled={live} title="녹취 파일 열기: 스테레오 WAV 1개, 또는 화자별 분리 녹취 …_tx.pcm(상담사)·…_rx.pcm(고객) 2개를 함께 선택 (끌어다 놓아도 됩니다)" aria-label="녹취 파일 열기">
+      <input ref={fileIn} type="file" accept="audio/*,.wav,.mp3,.m4a" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { pending.current = null; open(f) } e.target.value = '' }} />
+      <input ref={pairIn} type="file" multiple accept=".pcm,.raw,.wav" hidden onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) openFiles(fs); e.target.value = '' }} />
+      <div className="urlw">
+      {pickOpen && <div className="pop pick" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') setPickOpen(false) }}>
+        <button role="menuitem" className="soft sm" autoFocus onClick={() => { setPickOpen(false); fileIn.current?.click() }}>스테레오 · 파일 1개<small>WAV·MP3·M4A</small></button>
+        <button role="menuitem" className="soft sm" onClick={() => { setPickOpen(false); pairIn.current?.click() }}>모노 2개 · 상담사 tx + 고객 rx<small>Ctrl을 누른 채 …_tx·…_rx 두 파일을 함께 선택</small></button>
+      </div>}
+      <button className="ib" onClick={() => setPickOpen(!pickOpen)} aria-haspopup="menu" aria-expanded={pickOpen} disabled={live} title="녹취 파일 열기: 스테레오 1개 또는 모노 2개(상담사 tx·고객 rx)를 골라 엽니다. 끌어다 놓으면 자동으로 구분합니다" aria-label="녹취 파일 열기">
         <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M10 2.5a2.5 2.5 0 0 0-2.5 2.5v5a2.5 2.5 0 0 0 5 0V5A2.5 2.5 0 0 0 10 2.5Zm-5 7.3a.75.75 0 0 1 1.5 0 3.5 3.5 0 0 0 7 0 .75.75 0 0 1 1.5 0 5 5 0 0 1-4.25 4.94v1.76h2a.75.75 0 0 1 0 1.5h-5.5a.75.75 0 0 1 0-1.5h2v-1.76A5 5 0 0 1 5 9.8Z" fill="currentColor" /></svg>
         {!clip && <span>녹취</span>}
       </button>
+      </div>
       <div className="urlw">
         <button className="ib" onClick={() => setUrlOpen(!urlOpen)} disabled={live} title="녹취 주소(URL)로 받기" aria-label="녹취 URL" aria-expanded={urlOpen}>URL</button>
         {urlOpen && <form className="pop" onSubmit={(e) => { e.preventDefault(); openUrl() }}><input type="url" placeholder="https://… 녹취 주소" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus /><button className="soft sm">받기</button></form>}
