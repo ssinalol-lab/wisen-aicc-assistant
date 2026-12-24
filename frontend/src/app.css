@@ -572,3 +572,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wR>.card.logC:not(.shut){position:absolute;left:0;right:0;bottom:0;height:auto;max-height:62%;z-index:6;box-shadow:0 -8px 24px -6px rgba(13,20,51,.28)}
 :root[data-theme=dark] #wR>.card.logC:not(.shut){box-shadow:0 -8px 24px -6px rgba(0,0,0,.6)}
 #wR>.card.logC:not(.shut) .scroll{max-height:none}
+/* 대화록 키워드 강조 끄기 (마스킹 표시는 유지) */
+.chat.nokw .bub u{text-decoration:none;color:inherit;font-weight:inherit}
+.kwT{min-height:0;height:24px;padding:0 8px;font-size:11.5px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--sub);color:var(--mute);margin-right:6px}
+.kwT i{font-style:normal;font-weight:800;margin-left:2px}.kwT.on{background:var(--soft);color:var(--accD);border-color:var(--acc)}

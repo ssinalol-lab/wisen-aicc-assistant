@@ -131,9 +131,9 @@ export default function Console({ me }: { me: Me }) {
         {/* 1단: STT 대화록 (인식률 확인용으로 항상 보임) */}
         <section className="wcol" id="wL" ref={lRef}>
           <div className="card grow tx">
-            <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">{snap.segments.length}줄</span></h2>
+            <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
             <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
-            <p className="note txn">업무용어 밑줄 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
+            <p className="note txn">고객 말을 누르면 KMS 검색 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
           </div>
           {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
           {scn === 'NEW' && !snap.summary && <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
@@ -256,6 +256,18 @@ function teleSum(t: { k: string; v: number; g: number }[]) {
 
 const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))
 
+/** 대화록 업무용어 강조(색·밑줄) 켜기/끄기. 기본은 끔(읽기 불편하다는 의견). 상담 화면·AI Assist 창이 같은 설정을 쓴다 */
+const KW_KEY = 'wisen-stt-kw'
+export function useSttKw(): [boolean, (v: boolean) => void] {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem(KW_KEY) === '1' } catch { return false } })
+  useEffect(() => { const h = () => { try { setOn(localStorage.getItem(KW_KEY) === '1') } catch { /* 무시 */ } }; window.addEventListener('storage', h); window.addEventListener('wisen-stt-kw', h); return () => { window.removeEventListener('storage', h); window.removeEventListener('wisen-stt-kw', h) } }, [])
+  return [on, (v: boolean) => { try { localStorage.setItem(KW_KEY, v ? '1' : '0') } catch { /* 무시 */ } window.dispatchEvent(new Event('wisen-stt-kw')) }]
+}
+export function KwToggle() {
+  const [on, set] = useSttKw()
+  return <button className={'kwT' + (on ? ' on' : '')} role="switch" aria-checked={on} onClick={() => set(!on)} title="대화록에서 업무용어를 색·밑줄로 강조할지 정합니다. 개인정보 마스킹 표시는 항상 보입니다">키워드 강조 <i>{on ? '켬' : '끔'}</i></button>
+}
+
 /** 고객 말을 눌러 KMS 검색할 때 함께 넣는 바로 앞 발화 수(상담사 말 포함) */
 const CTX_PREV = 2
 export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapshot; partial: { r: string; t: string }[]; onPick?: (q: string, label: string, idx: number) => void; picked?: number }) {
@@ -269,11 +281,12 @@ export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapsh
     while (q.length > 480 && ctx.length) { ctx.shift(); q = [...ctx, cur].join(' ') } // 서버가 500자에서 자르므로 앞 맥락부터 줄인다
     onPick(q.slice(-480), cur, snap.segments[i].idx)
   }
+  const [kwOn] = useSttKw()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
   return (
-    <div className="scroll chat" ref={ref}>
+    <div className={'scroll chat' + (kwOn ? '' : ' nokw')} ref={ref}>
       {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
       {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
       {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
