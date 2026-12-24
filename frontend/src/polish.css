@@ -158,3 +158,19 @@ input[type=password]{border:1px solid var(--line);background:var(--card);color:v
   button:active:not(:disabled){transform:scale(.97)}
 }
 @media print{.card{box-shadow:none}}
+
+/* 1366~1440 노트북 폭: 상단 막대가 모자라면 상태 칸만 줄이고(말줄임) 사용자·버튼은 줄이지 않는다 */
+header.top>*{flex-shrink:0}
+header.top .sp{flex-shrink:1}
+header.top .sys{flex-shrink:1;min-width:60px;display:block;overflow:hidden;text-overflow:ellipsis}
+header.top .sys::before{display:inline-block;margin-right:8px;vertical-align:1px}
+header.top .whoB>span:not(.av){white-space:nowrap}
+@media(max-width:1440px){
+  header.top{gap:10px}
+  header.top .cobrand b{display:none}
+  header.top .nav button{padding:0 10px}
+}
+/* 추천 통계 보완 대상 지식: 긴 문서명이 카드 밖으로 나가지 않게 줄바꿈 */
+.rstat .lt td a.doclink{white-space:normal;display:inline;overflow-wrap:anywhere}
+/* 상충 메모 배지: 좁은 상태 칸에서 잘리지 않게 줄바꿈 */
+.badge.cf{border-radius:8px;white-space:normal;max-width:100%;display:inline-block;line-height:1.4;padding-top:3px;padding-bottom:3px;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
