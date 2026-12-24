@@ -680,3 +680,21 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .lt.tKms th:nth-child(4){width:150px}.lt.tKms th:nth-child(5){width:120px}.lt.tKms th:nth-child(6){width:130px}
 @media (max-width:1600px){.lt.tKms th:nth-child(4){width:120px}.lt.tKms th:nth-child(6){width:96px}}
 .lt.tKms td{overflow:hidden;overflow-wrap:anywhere}
+/* 상단바 [?] 사용 가이드 */
+.helpB{background:transparent;border:1px solid #fff6;color:#fff;min-height:34px;width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;font-weight:800}
+.helpB:hover:not(:disabled),.helpB[aria-expanded=true]{background:#fff2;border-color:#fff8}
+.helpD{position:fixed;top:0;right:0;bottom:0;width:min(560px,94vw);z-index:60;background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:-12px 0 32px -8px rgba(13,20,51,.35);display:flex;flex-direction:column;padding:12px 14px;gap:8px}
+:root[data-theme=dark] .helpD{box-shadow:-12px 0 32px -8px rgba(0,0,0,.7)}
+.helpD .hdh{display:flex;align-items:center;gap:8px}
+.helpD .hdh>b{font-size:16px;margin-right:auto}
+.helpD .hdh select{max-width:200px;min-height:32px;font-size:13px}
+.helpD .hq,#gNav .hq{width:100%;box-sizing:border-box}
+.helpD .hdb{flex:1;min-height:0;overflow-y:auto;padding-right:6px;font-size:14px;line-height:1.65}
+.helpD .gsec{padding-bottom:10px;border-bottom:1px solid var(--line2);margin-bottom:12px}
+.helpD .gsec>h2{font-size:16.5px;margin:6px 0 8px;color:var(--accD)}
+.helpD h3{font-size:14.5px;margin:12px 0 6px}
+.helpD ul,.helpD ol{padding-left:20px;margin:4px 0 8px}
+.helpD li{margin:2px 0}
+.helpD .lt td,.helpD .lt th{font-size:13px;vertical-align:top}
+.helpD .gnote{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:6px 0 10px}
+.helpD .hdb{position:relative}

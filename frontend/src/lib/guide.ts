@@ -8,7 +8,7 @@ export const GUIDE: { id: string; t: string; b: GBlock[] }[] = [
 ['콜 인프라','통화 연결·콜 이벤트·녹취','Amazon Connect'],
 ['STT','화자별 실시간 전사','WiseN STT 서버'],
 ['TA · 상담유형 분류','키워드·감정·의도 분석, 발주사 상담유형 코드 분류','WiseN TA 엔진'],
-['Agent Assist · KMS 검색','근거 문단이 붙은 지식 추천, 상담사 직접 검색','한국어 임베딩 + MariaDB 벡터 인덱스'],
+['Agent Assist · KMS 검색','근거 문단이 붙은 지식 추천, 상담사 직접 검색','BGE-M3 임베딩 + Qdrant 벡터 DB'],
 ['AI Summary','문의·처리·결과 정형 요약, CCAP 저장','WiseN sLLM'],
 ['AI QA · 데일리 코칭','평가기준(루브릭) 기반 자동 채점, 상담사별 코칭','자체 sLLM: Qwen3 · Gemma 4 · gpt-oss 중 선정 (시연: 범용 LLM)'],
 ['Amazon Connect Contact Lens','선택 입력원 (실시간 전사·감정)','연동 개발 시 적용 여부 결정']]],

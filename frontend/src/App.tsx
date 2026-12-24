@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react'
 import { ThemeButton } from './lib/theme'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import ManualPage, { HelpButton } from './components/Help'
 import { api, currentUserId, loggedIn, userKey } from './lib/api'
 import type { Me } from './lib/types'
 import Console from './pages/Console'
@@ -77,6 +78,7 @@ export default function App() {
   const routes = me ? (
         <Routes>
           <Route path="/" element={<Navigate to="/dash" replace />} />
+          <Route path="/help" element={<ManualPage />} />
           <Route path="/dash" element={<Dashboard me={me} />} />
           <Route path="/console" element={<Console me={me} />} />
           <Route path="/qa" element={<QaResults me={me} />} />
@@ -123,6 +125,7 @@ export default function App() {
         {me?.role === 'agent' && !isAdmin && <CoachButton me={me} />}
         <span className="sys" title={sys?.poc && Object.values(sys.poc).some(Boolean) ? 'POC 연동 서버 사용: ' + [sys.poc.stt && 'STT', sys.poc.classify && '분류', sys.poc.summarize && '요약'].filter(Boolean).join('·') : sys?.stt}>STT{sys?.poc?.stt ? ' POC' : ''} · {sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : sys?.ai?.remote ? (sys.ai.llm === 'ok' ? 'AI 엔진 · ' + (sys.ai.model || 'sLLM') : 'AI 엔진 (LLM 응답 없음)') : llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
         {authed && me && <AssistButton />}
+        <HelpButton />
         <ThemeButton />
         <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
         <button className="who whoB" onClick={() => setLogin(true)} aria-label="계정 전환"><span className="av">{authed ? me?.name?.[0] || '·' : '?'}</span>{authed && me ? <span><b>{me.name}</b> · {me.roleName}<small> · {me.team}</small></span> : <b>로그인</b>}</button>
