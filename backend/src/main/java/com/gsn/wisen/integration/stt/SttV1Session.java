@@ -25,7 +25,7 @@ import java.util.concurrent.*;
  * 2 start (Text) → {type:"start", sample_rate, channels:2, lang:"ko", customer_channel:left|right, key:통화 ID}
  * 3 ready (Text) ←
  * 4 오디오 (Binary) → PCM16 LE 2채널 인터리브(L,R,…), 100ms 단위, 실시간 속도(배속)
- * 5 final (Text) ← {start, end, speaker:customer|agent, text}   발화가 끝날 때마다 (완료 순서). 부분(partial) 결과는 없음
+ * 5 final (Text) ← {start, end, speaker:customer|agent, text}   발화가 끝날 때마다 (완료 순서). partial {speaker, text} 는 명세에 없지만 오면 중간 자막으로 표시
  * 6 end   (Text) → {type:"end"}
  * 7 done  (Text) ← {duration, segments[], failed_segments, skipped_segments} 뒤 서버가 닫음 (1000)
  *   error (Text) ← {message} 뒤 닫힘. 종료 코드 1008 인증·파라미터, 1013 동시 세션 한도(키당 4), 1001 30초 무입력, 1009 60분 초과
@@ -108,6 +108,8 @@ final class SttV1Session implements WebSocket.Listener {
         switch (m.path("type").asText()) {
             case "ready" -> ready.complete(true);
             case "final" -> fin(m);
+            // 명세 0.0.1 에는 없음. 서버가 {type:"partial", speaker, text} 를 보내면 화면 중간 자막으로만 쓴다 (분석은 final 만)
+            case "partial" -> { String x = m.path("text").asText("").trim(); if (!x.isEmpty()) calls.partial(s, "agent".equals(m.path("speaker").asText()) ? "a" : "c", x); }
             case "done" -> {
                 int f = m.path("failed_segments").asInt(0), k = m.path("skipped_segments").asInt(0);
                 if (f > 0) calls.engineNotice(s, "STT 인식 실패 구간 " + f + "개 (결과에서 빠짐)");

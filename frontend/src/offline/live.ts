@@ -247,6 +247,8 @@ export class LiveCall {
           ws.send(pk(i)); this.sent[i] = performance.now(); this.idx = i + 1
           if (i % 10 === 0) this.h.push('recording', { state: 'streaming', seconds: this.seconds, position: (i + 1) / 10 })
         }, period)
+      } else if (m.type === 'partial') { // 명세 0.0.1 에는 없음. 오면 중간 자막으로만
+        const t = String(m.text || '').trim(); if (t) this.h.push('partial', { r: m.speaker === 'agent' ? 'a' : 'c', t: maskText(t).text })
       } else if (m.type === 'final') {
         const k = Math.min(packets - 1, Math.max(0, Math.ceil((m.end ?? 0) * 10) - 1)), at = this.sent[k] || performance.now()
         this.finals++
