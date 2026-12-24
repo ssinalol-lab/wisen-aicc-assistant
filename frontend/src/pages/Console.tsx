@@ -144,8 +144,7 @@ export default function Console({ me }: { me: Me }) {
             <div className="card grow recc" hidden={main !== 'assist'}>
               <AssistTabs a={a} callId={id} say={say} docs={<div className="scroll recs">
                 <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} />
-                {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
-                  <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
+                <SameType code={cls?.selected?.code || cls?.code} skip={recs[0]?.n} callId={id} words={qWords} />
               </div>} />
             </div>
             <div className="card kmsC" hidden={main !== 'assist'}>
@@ -221,6 +220,22 @@ function ShortText({ text }: { text: string }) {
   const cut = short.trim().length < text.trim().length
   const exc = cut && /단[,，]|제외|불가|안 됩니다|되지 않|할 수 없/.test(text.slice(short.trim().length)) // 숨긴 부분에 예외 조건이 있으면 알린다
   return <p>{all || !cut ? text : short.trim()}{cut && <button className={'lnk more' + (exc && !all ? ' exc' : '')} onClick={() => setAll(!all)}>{all ? ' 접기' : exc ? ' 전체 보기 · 예외 있음' : ' 전체 보기'}</button>}</p>
+}
+
+/** 화면에 보이는 상담유형에 등록된 다른 지식. 제목을 누르면 그 자리에서 답변(원문)을 펼친다 */
+function SameType({ code, skip, callId, words }: { code?: string; skip?: number; callId: string; words: string[] }) {
+  const { data } = useQuery({ queryKey: ['kms-by-code', code], queryFn: () => api<Rec[]>(`/kms?code=${code}`), enabled: !!code })
+  const [open, setOpen] = useState<number | null>(null)
+  const list = (data || []).filter((d) => d.n !== skip).slice(0, 5)
+  if (!list.length) return null
+  return (
+    <details className="more same"><summary>이 상담유형의 다른 지식 {list.length}건 <small>대화와 무관하게 같은 유형으로 등록된 문서</small></summary>
+      <ul className="sameL">{list.map((d) => <li key={d.n}>
+        <button className="prevI" aria-expanded={open === d.n} onClick={() => { const o = open === d.n; setOpen(o ? null : d.n); if (!o) recEvent(callId, 'doc', d.n, 'open') }}><span className="no">#{d.n}</span><span className="tt">{d.title}</span><span className="ch">{open === d.n ? '▴' : '▾'}</span></button>
+        {open === d.n && <div className="sameB"><div className="sameT"><Mark s={d.answer.replace(/\n{2,}/g, '\n').slice(0, 1200)} words={words} /></div><DocLink n={d.n} title={d.title} callId={callId} kind="doc" label={`#${d.n} 근거 문서`} /></div>}
+      </li>)}</ul>
+    </details>
+  )
 }
 
 export const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }

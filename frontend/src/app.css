@@ -550,3 +550,6 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wR>.card.logC .ptabs{align-items:center}#wR>.card.logC .logT{margin-left:auto;font-size:12px}
 #wR>.card.nxt.hot .nba p .lnk.more{font-size:12.5px;font-weight:700;margin-left:4px;white-space:nowrap}
 #wR>.card.nxt.hot .nba p .lnk.more.exc{color:var(--bad)}
+.same .sameL{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+.same summary small{font-weight:500;color:var(--faint);margin-left:4px}
+.sameB{white-space:pre-line;font-size:13px;line-height:1.55;padding:8px 12px;margin:3px 0 4px;border:1px solid var(--line2);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
