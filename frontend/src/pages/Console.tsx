@@ -1,4 +1,4 @@
-import { AssistTabs, DocLink, NbaList, PrevRecs, recEvent } from '../components/Assist'
+import { AssistTabs, DocLink, NbaList, PrevRecs, QuickRows, recEvent } from '../components/Assist'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -150,8 +150,8 @@ export default function Console({ me }: { me: Me }) {
           </div>
           {<>
             <div className="card grow recc" hidden={main !== 'assist'}>
-              <AssistTabs a={a} callId={id} say={say} docs={<div className="scroll recs">
-                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} />
+              <AssistTabs a={a} callId={id} say={say} docs={<div className="recs">
+                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} mid={<QuickRows a={a} callId={id} say={say} />} />
                 <SameType code={cls?.selected?.code || cls?.code} skip={recs[0]?.n} callId={id} words={qWords} />
               </div>} />
             </div>
@@ -352,7 +352,7 @@ export function KmsSearch({ code, seed, onClear, callId }: { code?: string; seed
  * - 고정(📌)하거나 [상담에 활용]한 문서는 맨 위에 남는다.
  * - 새로 들어온 문서는 NEW, 밀려난 문서는 아래 "이전 추천"에 모인다(최대 5건).
  */
-export function RecList({ recs, callId, words, say, typeCode }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void; typeCode?: string }) {
+export function RecList({ recs, callId, words, say, typeCode, mid }: { recs: Rec[]; callId: string; words: string[]; say: (m: string) => void; typeCode?: string; mid?: React.ReactNode }) {
   const [shown, setShown] = useState<Rec[]>([]), [pending, setPending] = useState<Rec[] | null>(null)
   const [pins, setPins] = useState<Rec[]>([]), [prev, setPrev] = useState<Rec[]>([]), [fresh, setFresh] = useState<Set<number>>(new Set())
   const [hover, setHover] = useState(false), [open, setOpen] = useState<Set<number>>(new Set())
@@ -382,6 +382,7 @@ export function RecList({ recs, callId, words, say, typeCode }: { recs: Rec[]; c
     <div className="reclist" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       {pending && <button className="recNew" onClick={() => apply(pending)}>{pendNew ? '새 추천 지식' : '추천이 바뀌었습니다'} · 보기 <small>읽는 동안 목록을 멈춰 두었습니다</small></button>}
       {list.length ? list.map((r, i) => card(r, i)) : <p className="empty">대화 흐름에 맞춰 KMS 지식과 근거 문단을 추천합니다.</p>}
+      {mid}
       <PrevRecs items={prev.filter((r) => !pins.some((p) => p.n === r.n))} render={(r) => card(r, 0, true)} />
     </div>
   )

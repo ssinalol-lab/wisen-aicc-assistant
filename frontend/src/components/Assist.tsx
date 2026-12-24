@@ -115,14 +115,13 @@ export function PrevRecs<T extends { n: number; title: string }>({ items, render
 /** 업무지식 · FAQ · 스크립트 탭. 업무지식 목록은 Console 의 RecList 를 받아 그린다 */
 export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: string; say: (m: string) => void; docs: React.ReactNode }) {
   const recs = a.recommendations || [], faq = a.faq || [], scripts = a.scripts || []
-  const [tab, setTab] = useState<'doc' | 'faq' | 'script'>('doc')
   const seen = useRef<Record<string, string>>({}), [fresh, setFresh] = useState<Record<string, boolean>>({})
-  useEffect(() => { setTab('doc'); seen.current = {}; setFresh({}) }, [callId])
+  useEffect(() => { seen.current = {}; setFresh({}) }, [callId])
   // 다른 탭에 새 추천이 들어오면 점으로 알린다
   useEffect(() => {
     const now = { faq: faq.map((x) => x.n).join(), script: scripts.map((x) => x.id).join() } as Record<string, string>
     const on: string[] = []
-    for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k] && tab !== k) on.push(k); seen.current[k] = now[k] }
+    for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k]) on.push(k); seen.current[k] = now[k] }
     // 함수형으로 갱신해야 새 통화에서 비운 상태 위에 쌓인다 (앞 통화의 점이 남지 않게)
     if (on.length) setFresh((p) => ({ ...p, ...Object.fromEntries(on.map((k) => [k, true])) }))
   }, [faq.map((x) => x.n).join(), scripts.map((x) => x.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -134,22 +133,31 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
     if (o && (!t || t.n !== o.n)) setFaqPrev((p) => [o, ...p.filter((x) => x.n !== o.n)].filter((x) => !t || x.n !== t.n).slice(0, 10))
     faqTop.current = t
   }, [faq[0]?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (k: 'doc' | 'faq' | 'script') => { setTab(k); setFresh((f) => ({ ...f, [k]: false })) }
+  // 탭 없이 한 화면에: 업무지식 1위 카드 → 스크립트·FAQ 한 줄씩 → 지난 추천 (RecList 가 mid 자리에 QuickRows 를 끼운다)
+  return <div className="atabs stack"><div className="apane scroll">{docs}</div></div>
+}
+
+/** 스크립트·FAQ 를 한 줄씩. 누르면 전문이 펼쳐지고, [복사]는 바로. 없으면 숨김 */
+export function QuickRows({ a, callId, say }: { a: Analysis; callId: string; say: (m: string) => void }) {
+  const faq = (a.faq || []).slice(0, 2), scripts = (a.scripts || []).slice(0, 3)
+  const [open, setOpen] = useState<string | null>(null)
+  useEffect(() => setOpen(null), [callId])
+  if (!faq.length && !scripts.length) return null
+  const copy = async (t: string, kind: 'script' | 'faq', id: number) => { recEvent(callId, kind, id, 'adopt'); try { await navigator.clipboard.writeText(t); say('복사했습니다') } catch { say('복사하지 못했습니다') } }
   return (
-    <div className="atabs">
-      <div className="seg2" role="tablist" aria-label="추천 대상">
-        <button role="tab" aria-selected={tab === 'doc'} onClick={() => go('doc')}>업무지식</button>
-        <button role="tab" aria-selected={tab === 'faq'} onClick={() => go('faq')} className={fresh.faq ? 'nw' : ''}>FAQ</button>
-        <button role="tab" aria-selected={tab === 'script'} onClick={() => go('script')} className={fresh.script ? 'nw' : ''}>스크립트<b>{scripts.length}</b></button>
-      </div>
-      <div className="apane">
-        <div className="apd" hidden={tab !== 'doc'}>{docs}</div>
-        {tab === 'faq' && <div className="scroll recs">{faq.length ? <FaqCard key={faq[0].n} r={faq[0]} callId={callId} say={say} top />
-          : <p className="empty">질문·답변이 등록된 FAQ 중 지금 대화와 맞는 것이 나오면 보여 줍니다.</p>}
-          <PrevRecs items={faqPrev} label="지난 FAQ" render={(r) => <FaqCard r={r} callId={callId} say={say} />} /></div>}
-        {tab === 'script' && (scripts.length ? <div className="recs">{scripts.map((s) => <ScriptCard key={s.id} s={s} callId={callId} say={say} />)}</div>
-          : <p className="empty">상담유형·대화 단계에 맞는 등록 스크립트를 추천합니다.</p>)}
-      </div>
+    <div className="qrows">
+      {scripts.map((x) => { const k = 's' + x.id; return <div key={k} className={'qr scr' + (open === k ? ' on' : '')}>
+        <button className="qh" aria-expanded={open === k} onClick={() => { setOpen(open === k ? null : k); if (open !== k) recEvent(callId, 'script', x.id, 'open') }}>
+          <span className={'stg ' + (STG[x.stage] || '')}>{x.stageName}</span><span className="qt">{x.body}</span></button>
+        <button className="soft sm" onClick={() => copy(x.body, 'script', x.id)}>복사</button>
+        {open === k && <p className="qb">{x.body}{x.kmsNo ? <> <DocLink n={x.kmsNo} title={x.kmsTitle} callId={callId} kind="script" refId={x.id} label={`근거 #${x.kmsNo}`} /></> : null}</p>}
+      </div> })}
+      {faq.map((r) => { const k = 'f' + r.n; return <div key={k} className={'qr faq' + (open === k ? ' on' : '')}>
+        <button className="qh" aria-expanded={open === k} onClick={() => { setOpen(open === k ? null : k); if (open !== k) recEvent(callId, 'faq', r.n, 'open') }}>
+          <span className="badge faqb">FAQ</span><span className="qt">Q. {r.title.replace(/^\[[^\]]+\]\s*/, '')}</span></button>
+        <button className="soft sm" onClick={() => copy(r.lead || r.evidence, 'faq', r.n)}>복사</button>
+        {open === k && <p className="qb"><b>A.</b> {r.lead || r.evidence} <DocLink n={r.n} title={r.title} hl={r.evidence} callId={callId} kind="faq" label={`#${r.n} 원문`} /></p>}
+      </div> })}
     </div>
   )
 }

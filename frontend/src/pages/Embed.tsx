@@ -1,4 +1,4 @@
-import { AssistTabs, NbaList } from '../components/Assist'
+import { AssistTabs, NbaList, QuickRows } from '../components/Assist'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAiBusy } from '../lib/busy'
@@ -134,7 +134,7 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
           {a.nextAction && <div className="nba1"><span className="tag">지금 안내</span>{a.nextAction.text}</div>}
         </div>
         {(a.nba?.length || 0) > 0 && <div className="enba"><h4>다음 할 일 <small className="mute">유형별 룰</small></h4><NbaList nba={a.nba || []} callId={snap.callId} compact /></div>}
-        <div className="erecs"><AssistTabs a={a} callId={snap.callId} say={say} docs={<div className="recs"><RecList recs={recs} callId={snap.callId} words={words} say={say} typeCode={cls?.selected?.code || cls?.code} /></div>} /></div>
+        <div className="erecs"><AssistTabs a={a} callId={snap.callId} say={say} docs={<div className="recs"><RecList recs={recs} callId={snap.callId} words={words} say={say} typeCode={cls?.selected?.code || cls?.code} mid={<QuickRows a={a} callId={snap.callId} say={say} />} /></div>} /></div>
         <details className="esrch" open={find} onToggle={(e) => setFind((e.currentTarget as HTMLDetailsElement).open)}><summary>지식 검색</summary>{find && <KmsSearch code={cls?.code} />}</details>
       </section>}
 
