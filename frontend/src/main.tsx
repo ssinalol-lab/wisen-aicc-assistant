@@ -12,6 +12,10 @@ import Embed from './pages/Embed'
 import EmbedDemo from './pages/EmbedDemo'
 import { DocPage } from './components/Assist'
 import { OFFLINE, routePath } from './offline/env'
+import { applyTheme } from './lib/theme'
+
+applyTheme() // 첫 화면부터 저장된 화이트/다크 모드로 (깜빡임 방지)
+window.addEventListener('storage', (e) => { if (e.key === 'wisen-theme') applyTheme() }) // AI Assist 별도 창도 함께 바뀜
 
 // /embed: CCAP 옆 별도 창(SSO)으로 여는 AI Assist (머리글·메뉴 없음), /embed/demo: CCAP 모형과 연동 확인 화면, /doc/:n: 추천 근거 문서
 const path = routePath()

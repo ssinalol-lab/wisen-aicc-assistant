@@ -196,14 +196,14 @@ function DayChart({ days, pass }: { days: any[]; pass: number }) {
     <div className="chart" onMouseLeave={() => setHov(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="일자별 평균 점수">
         <defs><linearGradient id="dayA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#08806d" stopOpacity=".2" /><stop offset="1" stopColor="#08806d" stopOpacity="0" /></linearGradient></defs>
-        {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#eef1f6" /><text x={L - 10} y={Y(v) + 4} fontSize="11" textAnchor="end" fill="#98a2b3">{v}</text></g>)}
+        {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} style={{ stroke: 'var(--line2)' }} /><text x={L - 10} y={Y(v) + 4} fontSize="11" textAnchor="end" style={{ fill: 'var(--faint)' }}>{v}</text></g>)}
         {days.map((x, i) => { const bh = x.count / maxC * (H - T - B) * .42; return <rect key={'b' + i} x={X(i) - bw * .21} y={H - B - bh} width={bw * .42} height={bh} rx="4" fill="#08806d" opacity={i === h ? .16 : .08} /> })}
         <line x1={L} x2={W - R} y1={Y(pass)} y2={Y(pass)} stroke="#f79009" strokeWidth="1.5" strokeDasharray="6 5" />
         <path d={`${line} L${pts[pts.length - 1][0]} ${H - B} L${pts[0][0]} ${H - B} Z`} fill="url(#dayA)" />
         <path d={line} fill="none" stroke="#08806d" strokeWidth="2.5" strokeLinejoin="round" />
-        {hov != null && <line x1={hx} x2={hx} y1={T} y2={H - B} stroke="#bfe2d0" />}
-        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} fill="#fff" stroke={days[i].avg < pass ? '#f79009' : '#08806d'} strokeWidth={i === h ? 3 : 2} />)}
-        {days.map((x, i) => <text key={'d' + i} x={X(i)} y={H - B + 18} fontSize="11" textAnchor="middle" fill={i === h ? '#0b1324' : '#98a2b3'} fontWeight={i === h ? 700 : 400}>{x.date.slice(5).replace('-', '/')}</text>)}
+        {hov != null && <line x1={hx} x2={hx} y1={T} y2={H - B} style={{ stroke: 'var(--line3)' }} />}
+        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} style={{ fill: 'var(--card)' }} stroke={days[i].avg < pass ? '#f79009' : '#08806d'} strokeWidth={i === h ? 3 : 2} />)}
+        {days.map((x, i) => <text key={'d' + i} x={X(i)} y={H - B + 18} fontSize="11" textAnchor="middle" style={{ fill: i === h ? 'var(--ink)' : 'var(--faint)' }} fontWeight={i === h ? 700 : 400}>{x.date.slice(5).replace('-', '/')}</text>)}
         {days.map((_, i) => <rect key={'h' + i} x={L + bw * i} y={0} width={bw} height={H} fill="transparent" onMouseEnter={() => setHov(i)} />)}
       </svg>
       <div className="tip" style={{ left: `${hx / W * 100}%`, top: `${hy / H * 100}%`, transform: `translate(${hx > W * .7 ? 'calc(-100% - 14px)' : '14px'},-50%)` }}>
@@ -223,8 +223,8 @@ function Donut({ types }: { types: { type: string; count: number }[] }) {
     <div className="donut">
       <svg viewBox="0 0 176 176" width="176" height="176" role="img" aria-label="상담유형 비중">
         {rows.map((t, i) => { const len = c * t.count / total, el = <circle key={t.type} cx="88" cy="88" r={r} fill="none" stroke={PAL[i]} strokeWidth="24" strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-acc} transform="rotate(-90 88 88)" />; acc += len; return el })}
-        <text x="88" y="86" textAnchor="middle" fontSize="24" fontWeight="800" fill="#0b1324">{total.toLocaleString()}</text>
-        <text x="88" y="106" textAnchor="middle" fontSize="12" fill="#667085">평가 통화</text>
+        <text x="88" y="86" textAnchor="middle" fontSize="24" fontWeight="800" style={{ fill: 'var(--ink)' }}>{total.toLocaleString()}</text>
+        <text x="88" y="106" textAnchor="middle" fontSize="12" style={{ fill: 'var(--mute)' }}>평가 통화</text>
       </svg>
       <ul>{rows.map((t, i) => <li key={t.type}><i style={{ background: PAL[i] }} /><span>{t.type}</span><em>{t.count}건</em><b>{Math.round(100 * t.count / total)}%</b></li>)}</ul>
     </div>)
