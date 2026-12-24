@@ -46,9 +46,10 @@ export default function Console({ me }: { me: Me }) {
   // 통화가 끝나면 AI Summary 탭을 열고, 새 통화를 시작하면 Agent Assist 로 돌아간다
   const ended = !!snap?.ended, cid = snap?.callId
   // 통화가 끝나도 탭을 강제로 바꾸지 않는다. 요약·채점 결과가 실제로 나오면 그 탭이 열리고 '완료' 표시가 붙는다.
+  const [kmsDoc, setKmsDoc] = useState<Rec | null>(null) // KMS 검색 결과를 가운데 칸에 크게
   const [kmsSeed, setKmsSeed] = useState<{ q: string; label: string; idx: number; k: number } | null>(null)
   const [seen, setSeen] = useState<{ sum: boolean; qa: boolean }>({ sum: false, qa: false }), [qaWaitOver, setQaWaitOver] = useState(false)
-  useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false); setKmsSeed(null); setLogOpen(false) }, [cid])
+  useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false); setKmsSeed(null); setKmsDoc(null); setLogOpen(false) }, [cid])
   const qaPending = !!snap?.qa && snap.qa.engine !== "llm" && !!snap.qa.llm
   useEffect(() => { if (!qaPending) return; const t = setTimeout(() => setQaWaitOver(true), 40000); return () => clearTimeout(t) }, [qaPending, cid]) // AutoQA 가 응답하지 않으면 규칙 채점 결과로 연다
   // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
@@ -135,6 +136,12 @@ export default function Console({ me }: { me: Me }) {
             <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
             <p className="note txn">고객 말을 누르면 KMS 검색 · 점선 말풍선은 인식 중</p>
           </div>
+          <div className="card nxt hot">
+            <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
+            <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
+            {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+          </div>
           {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
           {scn === 'NEW' && !snap.summary && <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
         </section>
@@ -149,15 +156,21 @@ export default function Console({ me }: { me: Me }) {
             {!isAgent && <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : snap.qaOff && !snap.qa ? snap.qaOff : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : snap.qaOff && !snap.qa ? <small className="w">채점 안 함</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>}
           </div>
           {<>
-            <div className="card grow recc" hidden={main !== 'assist'}>
+            {main === 'assist' && kmsDoc && <div className="card grow kread">
+              <h2>KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
+              <div className="scroll">
+                <h3 className="kt">{kmsDoc.title}</h3>
+                <p className="mute kp">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
+                {kmsDoc.evidence && <p className="kev"><Mark s={kmsDoc.evidence} words={qWords} /></p>}
+                <div className="kans">{kmsDoc.answer}</div>
+                <p><DocLink n={kmsDoc.n} title={kmsDoc.title} callId={id} kind="doc" label={`#${kmsDoc.n} 원문 열기`} /></p>
+              </div>
+            </div>}
+            <div className="card grow recc" hidden={main !== 'assist' || !!kmsDoc}>
               <AssistTabs a={a} callId={id} say={say} docs={<div className="recs">
                 <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} mid={<QuickRows a={a} callId={id} say={say} />} />
                 <SameType code={cls?.selected?.code || cls?.code} skip={recs[0]?.n} callId={id} words={qWords} />
               </div>} />
-            </div>
-            <div className="card kmsC" hidden={main !== 'assist'}>
-              <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
-              <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} />
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
@@ -174,11 +187,9 @@ export default function Console({ me }: { me: Me }) {
 
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR" ref={rRef}>
-          <div className="card nxt hot">
-            <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-            {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
-            <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
-            {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+          <div className="card kmsC">
+            <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
+            <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} onOpen={setKmsDoc} />
           </div>
           <div className="card">
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
@@ -313,7 +324,7 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
   )
 }
 
-export function KmsSearch({ code, seed, onClear, callId }: { code?: string; seed?: { q: string; label: string; k: number } | null; onClear?: () => void; callId?: string }) {
+export function KmsSearch({ code, seed, onClear, callId, onOpen }: { code?: string; seed?: { q: string; label: string; k: number } | null; onClear?: () => void; callId?: string; onOpen?: (d: Rec) => void }) {
   const [q, setQ] = useState(''), box = useRef<HTMLDivElement>(null)
   useEffect(() => { if (callId) setQ('') }, [callId]) // 새 통화에서는 검색어를 비운다
   const fromTalk = !!seed, query = seed?.q || q
@@ -335,11 +346,11 @@ export function KmsSearch({ code, seed, onClear, callId }: { code?: string; seed
           <li className="mute" style={{ border: 0 }}>{res.items.length}건 · {ms(res.ms)}</li>
           {res.items.map((d) => <li key={d.n}><div className="t">#{d.n} {d.title} <span className="mute">적합도 {d.score}</span></div><div className="mute" style={{ fontSize: 12 }}>{d.path} · {d.channel}</div>
             <div style={{ fontSize: 13 }}><Mark s={d.evidence} words={res.tokens} /></div>
-            <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 800)}</div></details></li>)}
+            {onOpen ? <button className="lnk kopen" onClick={() => onOpen(d)}>크게 보기 ›</button> : <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 800)}</div></details>}</li>)}
         </> : same?.length ? <>
           <li className="mute" style={{ border: 0 }}>현재 상담유형 지식 {same.length}건 · 검색어를 넣으면 전체에서 찾습니다</li>
           {same.slice(0, 10).map((d) => <li key={d.n}><div className="t">#{d.n} {d.title}</div><div className="mute" style={{ fontSize: 12 }}>{d.channel}</div>
-            <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 600)}</div></details></li>)}
+            {onOpen ? <button className="lnk kopen" onClick={() => onOpen(d)}>크게 보기 ›</button> : <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 600)}</div></details>}</li>)}
         </> : <li className="mute" style={{ border: 0 }}>상담 중 직접 찾아볼 지식을 검색합니다. 추천 지식과 같은 색인(키워드+벡터)을 씁니다.</li>}
       </ul>
     </div>
