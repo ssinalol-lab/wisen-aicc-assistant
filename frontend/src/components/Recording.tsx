@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useThemeValue } from '../lib/theme'
 import { useQuery } from '@tanstack/react-query'
@@ -239,7 +240,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       </>}
       {busy && <span className="badge p">{busy}</span>}
       {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : 'WiseN STT 서버'}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : rec.stopped ? `정지 ${Math.floor(rec.position)}초 · 확정 ${rec.finals ?? 0}건` : `확정 ${rec.finals ?? 0}건`}</span>}
-      {over && <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={drop}>여기에 놓으면 녹취를 엽니다 · WAV·MP3·M4A{sim ? ' · 내장 STT 시뮬레이터로 전사' : ''}</div>}
+      {over && createPortal(<div className="recDrop" onDragOver={(e) => e.preventDefault()} onDrop={drop}><span>여기에 놓으면 녹취를 엽니다 · 스테레오 WAV·MP3·M4A 또는 tx·rx 두 파일{sim ? ' · 내장 STT 시뮬레이터로 전사' : ''}</span></div>, document.body)}
       {clip?.url && <audio ref={audio} src={clip.url} preload="auto" />}
     </div>
   )

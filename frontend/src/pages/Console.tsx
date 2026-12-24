@@ -53,7 +53,7 @@ export default function Console({ me }: { me: Me }) {
   useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (qaPending && !qaWaitOver) || (!snap.qa && !snap.qaOff)))
 
   const [demo, setDemo] = useState(false), demoRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [demo])
+  useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDemo(false) }; document.addEventListener('mousedown', h); document.addEventListener('keydown', k); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) } }, [demo])
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []
   const kw = a.keywords || []
@@ -91,7 +91,7 @@ export default function Console({ me }: { me: Me }) {
             ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
             : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z" /></svg>}</button>
           <button className="demoB" aria-haspopup="dialog" aria-expanded={demo} onClick={() => setDemo(!demo)}>시연 설정<span className="demoSum">{scn === 'NEW' ? '새 통화' : scn}{speed !== 1 ? ' · ' + (speed ? speed + 'x' : '즉시') : ''}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
-          <div className="demoPop" role="dialog" aria-label="시연 설정" hidden={!demo} onKeyDown={(e) => { if (e.key === 'Escape') setDemo(false) }}>
+          <div className="demoPop" role="dialog" aria-label="시연 설정" hidden={!demo}>
             <div className="dRow"><b>시나리오</b>
               <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
                 {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}

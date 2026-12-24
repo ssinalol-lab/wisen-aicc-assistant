@@ -440,10 +440,8 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wbar .rec{flex:0 1 auto}
 .wbar .rec .sp{flex:0 0 auto}
 .wbar .rec .ib{height:30px}
-.wbar:has(.rec .mw) .wave{display:none}
 .wbar .info .stsrc{max-width:110px;overflow:hidden;text-overflow:ellipsis;display:block}
 
-@media(max-width:1500px){.wbar:has(.rec .mw) .info{display:none}.wbar:has(.rec .mw) .wave{display:none}.wbar .rec .nm{max-width:90px}.wbar .rec .mw{width:110px}}
 /* 상담 지원 가운데 열: 탭 높이 줄이기 (Agent Assist·AI Summary·AI QA 탭, 업무지식·FAQ·스크립트 탭) */
 #wC .mtabs button{min-height:0;height:34px;padding-top:2px;padding-bottom:2px}
 #wC .seg2,.emb .seg2{padding:2px;border-radius:8px}
@@ -451,8 +449,6 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC .atabs{gap:6px}
 .wbar .info{gap:18px}
 .wbar .rec{flex:0 0 auto}.wbar .rec>*{flex-shrink:0}
-.wbar:has(.rec .mw) .scn{flex:0 1 auto;min-width:0}.wbar:has(.rec .mw) .scn select{min-width:0}
-.wbar:has(.rec .mw) .scn>span{display:none}
 .wbar .live{flex:0 0 auto}.wbar .info dd{overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1250px){.wbar .info>div:nth-child(2){display:none}}
 /* 통화 바 버튼: 좁아져도 글씨가 한쪽으로 몰리지 않게 (줄어들지 않고 가운데 정렬) */
@@ -474,3 +470,11 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 :is(.wtick,.wbar) .rec .pop.pick{left:0;right:auto;flex-direction:column;align-items:stretch;min-width:250px}
 :is(.wtick,.wbar) .rec .pop.pick button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;white-space:nowrap}
 :is(.wtick,.wbar) .rec .pop.pick small{font-size:11px;color:var(--mute);font-weight:500}
+
+/* 녹취 끌어다 놓기: [시연 설정] 창이 닫혀 있어도 화면 전체가 놓는 자리 */
+.recDrop{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.recDrop span{pointer-events:none;padding:22px 34px;border:2px dashed var(--acc);border-radius:14px;background:var(--card);color:var(--accD);font-weight:700;font-size:15px;box-shadow:var(--sh)}
+/* 추천 카드: 배지가 길어도 제목이 세로로 꺾이지 않게 */
+#wC .kc2 .hd{flex-wrap:wrap;align-items:flex-start;row-gap:3px}#wC .kc2 .hd .tt{flex:1 1 140px;min-width:140px}
+/* 머리글 계정: 좁은 화면에서 팀 이름 숨김 */
+@media(max-width:1440px){header.top .whoB small{display:none}}
