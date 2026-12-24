@@ -599,3 +599,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .qr>.soft.sm{min-height:26px;height:26px;padding:0 10px;font-size:12px}
 .qr .qb{grid-column:1/-1;margin:2px 8px 6px;font-size:13.5px;line-height:1.55;white-space:pre-line}
 .qr.on{background:var(--card);border-color:var(--acc)}
+/* 1위 카드 높이 고정(내용 길이에 따라 아래 줄이 밀리지 않게) */
+#wC .reclist>.kc2.top{min-height:150px}
+/* 추천 종류 이름표: 업무지식·스크립트·FAQ */
+.badge.kndb{background:var(--okS);color:var(--ok);font-weight:800;margin-right:6px}
+.badge.scrb{background:var(--purS);color:var(--pur);font-weight:800;flex:none}
+.qr .badge{flex:none;white-space:nowrap}

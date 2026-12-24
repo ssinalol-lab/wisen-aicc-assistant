@@ -394,7 +394,7 @@ function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen
   const vote = async (v: number) => { await api(`/calls/${callId}/feedback`, { method: 'POST', json: { kmsNo: r.n, vote: v } }); setFb(v); qc.invalidateQueries({ queryKey: ['feedback'] }); useCall.getState().addLog(`피드백: KMS #${r.n} ${v > 0 ? '적합' : '부적합'}`) }
   return (
     <div className={'kc2' + (top ? ' top' : '') + (pinned ? ' pin' : '') + (old ? ' old' : '')}>
-      <div className="hd"><span className="no">#{r.n}</span><span className="tt">{r.title}</span>{isNew && <span className="badge new">NEW</span>}{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}
+      <div className="hd">{top && <span className="badge kndb">업무지식</span>}<span className="no">#{r.n}</span><span className="tt">{r.title}</span>{isNew && <span className="badge new">NEW</span>}{(r.dup?.length || r.conflict || r.date) ? <span className="tags"><DocBadges d={r} /></span> : null}
         {onPin && <button className={'pinb' + (pinned ? ' on' : '')} aria-pressed={!!pinned} title={pinned ? '고정 해제' : '맨 위에 고정'} aria-label={pinned ? '고정 해제' : '맨 위에 고정'} onClick={() => onPin(!pinned)}>📌</button>}</div>
       <div className="ev"><Mark s={r.evidence} words={words} /></div>
       {raw && <pre className="raw">{r.answer.replace(/\n{2,}/g, '\n')}</pre>}

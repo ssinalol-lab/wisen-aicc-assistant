@@ -139,16 +139,21 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
 
 /** 스크립트·FAQ 를 한 줄씩. 누르면 전문이 펼쳐지고, [복사]는 바로. 없으면 숨김 */
 export function QuickRows({ a, callId, say }: { a: Analysis; callId: string; say: (m: string) => void }) {
-  const faq = (a.faq || []).slice(0, 2), scripts = (a.scripts || []).slice(0, 3)
+  // 마우스를 올린 동안·펼친 동안은 목록을 고정해 누르려는 순간 줄이 바뀌지 않게 한다
+  const [hold, setHold] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
-  useEffect(() => setOpen(null), [callId])
+  const last = useRef<{ faq: Rec[]; scripts: Script[] }>({ faq: [], scripts: [] })
+  const live = { faq: (a.faq || []).slice(0, 2), scripts: (a.scripts || []).slice(0, 3) }
+  if (!(hold || open) || !last.current.faq.length && !last.current.scripts.length) last.current = live
+  const { faq, scripts } = last.current
+  useEffect(() => { setOpen(null); setHold(false); last.current = { faq: [], scripts: [] } }, [callId])
   if (!faq.length && !scripts.length) return null
   const copy = async (t: string, kind: 'script' | 'faq', id: number) => { recEvent(callId, kind, id, 'adopt'); try { await navigator.clipboard.writeText(t); say('복사했습니다') } catch { say('복사하지 못했습니다') } }
   return (
-    <div className="qrows">
+    <div className="qrows" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
       {scripts.map((x) => { const k = 's' + x.id; return <div key={k} className={'qr scr' + (open === k ? ' on' : '')}>
         <button className="qh" aria-expanded={open === k} onClick={() => { setOpen(open === k ? null : k); if (open !== k) recEvent(callId, 'script', x.id, 'open') }}>
-          <span className={'stg ' + (STG[x.stage] || '')}>{x.stageName}</span><span className="qt">{x.body}</span></button>
+          <span className="badge scrb">스크립트</span><span className={'stg ' + (STG[x.stage] || '')}>{x.stageName}</span><span className="qt">{open === k && x.title ? x.title : x.body}</span></button>
         <button className="soft sm" onClick={() => copy(x.body, 'script', x.id)}>복사</button>
         {open === k && <p className="qb">{x.body}{x.kmsNo ? <> <DocLink n={x.kmsNo} title={x.kmsTitle} callId={callId} kind="script" refId={x.id} label={`근거 #${x.kmsNo}`} /></> : null}</p>}
       </div> })}
