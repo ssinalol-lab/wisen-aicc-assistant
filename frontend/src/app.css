@@ -491,7 +491,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC>.card.recc{flex:1 1 60%;min-height:0}
 #wC>.card.kmsC{flex:0 0 36%;min-height:180px;display:flex;flex-direction:column;padding:10px 12px}
 #wC>.card.kmsC>h2{margin-bottom:6px}
-#wC>.card.kmsC .scroll{flex:1;min-height:0}
+#wC>.card.kmsC .scroll{flex:1;min-height:0;overflow-y:auto}
 /* 지금 추천 1건: 색이 들어간 카드 */
 .recs .kc2.top{background:var(--soft);border:2px solid var(--acc);box-shadow:0 6px 18px -6px rgba(8,128,109,.35)}
 .recs .kc2.top .hd .tt{font-size:16px}
@@ -556,3 +556,5 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 /* 주 탭과 내용 창을 붙여 한 덩어리로 */
 #wC>.mtabs{margin-bottom:-12px;position:relative;z-index:1}
 #wC>.card.grow{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+.sameB .sameT{max-height:320px;overflow-y:auto;width:100%}
+#wC>.card.kmsC .scroll>input[type=text]{position:sticky;top:0;z-index:2;box-shadow:0 -10px 0 var(--card)}

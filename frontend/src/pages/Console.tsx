@@ -232,7 +232,7 @@ function SameType({ code, skip, callId, words }: { code?: string; skip?: number;
     <details className="more same"><summary>이 상담유형의 다른 지식 {list.length}건 <small>대화와 무관하게 같은 유형으로 등록된 문서</small></summary>
       <ul className="sameL">{list.map((d) => <li key={d.n}>
         <button className="prevI" aria-expanded={open === d.n} onClick={() => { const o = open === d.n; setOpen(o ? null : d.n); if (!o) recEvent(callId, 'doc', d.n, 'open') }}><span className="no">#{d.n}</span><span className="tt">{d.title}</span><span className="ch">{open === d.n ? '▴' : '▾'}</span></button>
-        {open === d.n && <div className="sameB"><div className="sameT"><Mark s={d.answer.replace(/\n{2,}/g, '\n').slice(0, 1200)} words={words} /></div><DocLink n={d.n} title={d.title} callId={callId} kind="doc" label={`#${d.n} 근거 문서`} /></div>}
+        {open === d.n && <div className="sameB"><div className="sameT"><Mark s={d.answer.replace(/\n{2,}/g, '\n')} words={words} /></div><DocLink n={d.n} title={d.title} callId={callId} kind="doc" label={`#${d.n} 근거 문서`} /></div>}
       </li>)}</ul>
     </details>
   )
