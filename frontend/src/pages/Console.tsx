@@ -169,7 +169,7 @@ export default function Console({ me }: { me: Me }) {
         <section className="wcol" id="wR" ref={rRef}>
           <div className="card nxt hot">
             <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-            {a.nextAction && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
+            {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
             <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
             {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
           </div>
@@ -216,10 +216,11 @@ function ShortText({ text }: { text: string }) {
   useEffect(() => setAll(false), [text])
   const ss = text.match(/[^.!?。]+(?:[.!?。]+|$)\s*/g) || [text]
   let short = ''
-  for (const x of ss) { if (short && (short.length + x.length > 110 || short.split(/[.!?。]/).filter((y) => y.trim()).length >= 3)) break; short += x }
-  if (short.length > 130) short = short.slice(0, 120).replace(/\s+\S*$/, '') + '…'
+  for (const x of ss) { if (short && (short.length + x.length > 160 || short.split(/[.!?。]/).filter((y) => y.trim()).length >= 2)) break; short += x }
+  if (short.length > 170) short = short.slice(0, 160).replace(/\s+\S*$/, '') + '…'
   const cut = short.trim().length < text.trim().length
-  return <p>{all || !cut ? text : short.trim()}{cut && <button className="lnk more" onClick={() => setAll(!all)}>{all ? ' 접기' : ' 전체 보기'}</button>}</p>
+  const exc = cut && /단[,，]|제외|불가|안 됩니다|되지 않|할 수 없/.test(text.slice(short.trim().length)) // 숨긴 부분에 예외 조건이 있으면 알린다
+  return <p>{all || !cut ? text : short.trim()}{cut && <button className={'lnk more' + (exc && !all ? ' exc' : '')} onClick={() => setAll(!all)}>{all ? ' 접기' : exc ? ' 전체 보기 · 예외 있음' : ' 전체 보기'}</button>}</p>
 }
 
 export const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }
