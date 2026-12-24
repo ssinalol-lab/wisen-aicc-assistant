@@ -48,7 +48,8 @@ async function monoOf(f: File): Promise<Float32Array> {
   return out
 }
 
-export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () => Promise<Snapshot>; say: (m: string) => void }) {
+export type RecState = { live: boolean; p: number; stop: () => void }
+export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Snapshot; fresh: () => Promise<Snapshot>; say: (m: string) => void; onRec?: (r: RecState) => void; onDropped?: () => void }) {
   const { data: eng } = useQuery({ queryKey: ['engines'], queryFn: () => api<any>('/system/engines'), staleTime: 60_000 })
   const [clip, setClip] = useState<Clip | null>(null), [busy, setBusy] = useState(''), [speed, setSpeed] = useState(1)
   const [t, setT] = useState(0), [playing, setPlaying] = useState(false), [muted, setMuted] = useState(false), [urlOpen, setUrlOpen] = useState(false), [url, setUrl] = useState('')
@@ -202,9 +203,14 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     window.addEventListener('dragenter', enter); window.addEventListener('dragleave', leave); window.addEventListener('drop', end); window.addEventListener('dragover', over_)
     return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', end); window.removeEventListener('dragover', over_) }
   }, [playing])
-  const drop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); openFiles(Array.from(e.dataTransfer.files || [])) }
+  const drop = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); setOver(false); openFiles(Array.from(e.dataTransfer.files || [])); onDropped?.() }
   const live = playing || streaming
+  // 통화 바(옆 재생 버튼·파형)가 녹취 송출 상태를 알 수 있게 알려 준다
+  const stopRef = useRef<() => void>(() => {})
+  const prog = streaming && rec?.seconds ? Math.min(1, rec.position / rec.seconds) : clip?.dur && playing ? Math.min(1, t / clip.dur) : 0
+  useEffect(() => { onRec?.({ live, p: prog, stop: () => stopRef.current() }) }, [live, prog]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  stopRef.current = stop
   return (
     <div className="rec" aria-label="녹취 파일">
       <input ref={fileIn} type="file" accept="audio/*,.wav,.mp3,.m4a" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { pending.current = null; open(f) } e.target.value = '' }} />
