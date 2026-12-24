@@ -662,3 +662,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 @keyframes candOnD{0%{background:#24584c;transform:scale(1.015)}100%{transform:none}}
 :root[data-theme=dark] .cands li.on{animation-name:candOnD;border-color:var(--acc)}
 :root[data-theme=dark] .mtabs button[aria-selected=true] .badge{background:rgba(0,0,0,.35);color:#fff}
+#wC .reclist>.kc2.top{min-height:162px}
+#wC .kc2 .ev{font-size:15.5px;line-height:1.55}
+#wC .qr .qt{font-size:15px}
+#wC .qr .qb{font-size:15px}
+#wC .kc2 .ft{font-size:13px}
+#wC .sameB,#wC>.card.kread .kans{font-size:15px}
