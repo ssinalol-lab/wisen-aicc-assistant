@@ -677,6 +677,6 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
   .lt.tScr th:nth-child(2){width:64px!important}
 }
 .lt.tKms{table-layout:fixed}
-.lt.tKms th:nth-child(4){width:150px}.lt.tKms th:nth-child(6){width:130px}
+.lt.tKms th:nth-child(4){width:150px}.lt.tKms th:nth-child(5){width:120px}.lt.tKms th:nth-child(6){width:130px}
 @media (max-width:1600px){.lt.tKms th:nth-child(4){width:120px}.lt.tKms th:nth-child(6){width:96px}}
 .lt.tKms td{overflow:hidden;overflow-wrap:anywhere}
