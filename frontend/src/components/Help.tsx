@@ -45,7 +45,7 @@ function HelpDrawer({ onClose }: { onClose: () => void }) {
     <div className="helpD" role="dialog" aria-label="WiseN 사용 가이드">
       <div className="hdh">
         <b>사용 가이드</b>
-        <select aria-label="목차" value="" onChange={(e) => { setQ(''); setTimeout(() => go(e.target.value)) }}>
+        <select aria-label="목차" value="" onChange={(e) => { const id = e.target.value; setQ(''); setTimeout(() => go(id), 30) }}>
           <option value="" disabled>목차로 이동</option>
           {MANUAL.map((s) => <option key={s.id} value={s.id}>{s.t}</option>)}
         </select>

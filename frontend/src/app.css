@@ -698,3 +698,4 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .helpD .lt td,.helpD .lt th{font-size:13px;vertical-align:top}
 .helpD .gnote{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:13.5px;margin:6px 0 10px}
 .helpD .hdb{position:relative}
+#gBody .gsec{scroll-margin-top:72px}
