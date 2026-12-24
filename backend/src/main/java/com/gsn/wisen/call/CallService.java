@@ -365,6 +365,7 @@ public class CallService {
                 if (!s.pocWarned) { s.pocWarned = true; Object le = ai.pocBreaker.view().get("lastError"); engineNotice(s, "POC 분류 서버 호출 실패, 내장 분류로 표시합니다" + (le == null || le.toString().isBlank() ? "" : ": " + le)); }
                 return;
             }
+            if (newerCustomer(s, n)) return; // 기다리는 사이 더 새 고객 발화가 들어왔으면 버린다
             Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "poc");
             String before = s.analysis == null ? null : effCode(s, s.analysis); boolean hadEngine = s.analysis != null && s.analysis.containsKey("engine");
             applyTa(s, ta, eng, ai.remote() && ta.keywords() != null && !ta.keywords().isEmpty()); // AI 엔진이 있으면 키워드는 엔진 것
@@ -404,6 +405,23 @@ public class CallService {
         return lines.stream().map(l -> Map.of("c".equals(l.r()) ? "customer" : "agent", Text.mask(l.t()).text())).toList();
     }
 
+    /** n번째 발화 이후에 고객 발화가 더 들어왔는지 (늦게 끝난 이전 발화의 엔진 결과는 버린다). */
+    static boolean newerCustomer(Session s, int n) {
+        for (int k = n; k < s.lines.size(); k++) if ("c".equals(s.lines.get(k).r())) return true;
+        return false;
+    }
+    private static final List<String> ENGINE_KEYS = List.of("classification", "keywords", "recommendations", "faq", "nextAction", "engine");
+    /** 엔진 단계 결과를 지금의 analysis 에 엔진 몫(분류·키워드·추천·답변)만 덮어 넣는다.
+     *  기다리는 동안 내장 분석이 갱신한 마스킹 건수·감정·체크리스트 등은 그대로 둔다. 더 새 고객 발화가 있으면 버리고 null. */
+    private synchronized Map<String, Object> mergeEngine(Session s, int n, Map<String, Object> stage, boolean assist) {
+        if (s.ended || newerCustomer(s, n)) return null;
+        Map<String, Object> a = new LinkedHashMap<>(s.analysis == null ? Map.of() : s.analysis);
+        for (String k : ENGINE_KEYS) if (stage.containsKey(k)) a.put(k, stage.get(k));
+        if (assist) assist(s, a);
+        s.analysis = a; send(s, "analysis", a);
+        return a;
+    }
+
     /** 내장 분석을 먼저 보낸 뒤, 엔진 결과가 오는 대로 같은 analysis 이벤트를 단계별로 덮어 보낸다 (분류 → 출처·절차 → 답변). */
     @SuppressWarnings("unchecked")
     private void remoteAssist(Session s, int n, long finalAt) {
@@ -413,7 +431,8 @@ public class CallService {
             List<Line> L = new ArrayList<>(s.lines.subList(0, n)); var h = history(L); String cntnt = h.get(h.size() - 1).get("customer");
             var q = engine.qOf(L); Map<String, Object> eng = new LinkedHashMap<>(); eng.put("mode", "remote");
             var ta = ai.ta(new com.gsn.wisen.integration.ai.AiApi.TaRequest(s.id, h, true, null));
-            Map<String, Object> a = applyTa(s, ta, eng, true);
+            if (newerCustomer(s, n)) return; // 기다리는 사이 더 새 고객 발화가 들어왔으면 이 결과는 버린다
+            Map<String, Object> a; synchronized (this) { a = applyTa(s, ta, eng, true); }
             timing(s, "엔진 TA #" + n, ta.elapsed_ms(), 1000);
 
             if (s.ended) return; // 통화가 끝났으면 추천·답변은 쓸 곳이 없다 (요약을 먼저)
@@ -422,7 +441,8 @@ public class CallService {
             for (var src : rec.sources()) { Doc d = engine.doc(src.kms_no()); if (d == null) continue; recs.add(kc.hit(new Hit(d, 1 - .1 * i++, 0, 0, ""), q, 1)); s.kmsRefs.add(d.n()); }
             a = new LinkedHashMap<>(a); a.put("recommendations", recs.stream().filter(m -> !"faq".equals(m.get("kind"))).toList()); a.put("faq", recs.stream().filter(m -> "faq".equals(m.get("kind"))).limit(3).toList());
             if (!rec.sources().isEmpty()) a.put("nextAction", new LinkedHashMap<>(Map.of("text", "", "steps", rec.steps() == null ? List.of() : rec.steps(), "sourceKmsNo", rec.sources().get(0).kms_no())));
-            eng = new LinkedHashMap<>(eng); eng.put("recommend", Map.of("status", rec.status(), "ms", rec.elapsed_ms())); a.put("engine", eng); assist(s, a); s.analysis = a; send(s, "analysis", a);
+            eng = new LinkedHashMap<>(eng); eng.put("recommend", Map.of("status", rec.status(), "ms", rec.elapsed_ms())); a.put("engine", eng);
+            a = mergeEngine(s, n, a, true); if (a == null) return;
             timing(s, "엔진 지식 추천 #" + n, rec.elapsed_ms(), 1500);
             timing(s, "발화 확정 → 출처·절차 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
 
@@ -434,7 +454,8 @@ public class CallService {
                 if (ans.rcmd_cntnt() != null && !ans.rcmd_cntnt().isBlank()) { na.put("text", ans.rcmd_cntnt()); na.put("answer", ans.rcmd_cntnt()); }
                 else na.put("text", engine.nba(engine.doc(rec.sources().get(0).kms_no()), L));
                 na.put("answerSources", ans.sources()); a.put("nextAction", na);
-                eng = new LinkedHashMap<>(eng); eng.put("answer", Map.of("status", ans.status(), "ms", ans.elapsed_ms())); a.put("engine", eng); s.analysis = a; send(s, "analysis", a);
+                eng = new LinkedHashMap<>(eng); eng.put("answer", Map.of("status", ans.status(), "ms", ans.elapsed_ms())); a.put("engine", eng);
+                if (mergeEngine(s, n, a, false) == null) return;
                 timing(s, "엔진 답변 생성 #" + n, ans.elapsed_ms(), 2500);
             }
             timing(s, "발화 확정 → 추천 답변 표시 #" + n, System.currentTimeMillis() - finalAt, 3000);
