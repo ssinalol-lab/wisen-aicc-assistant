@@ -74,7 +74,7 @@ function FaqCard({ r, callId, say, top }: { r: Rec; callId: string; say: (m: str
   const q = r.title.replace(/^\[[^\]]+\]\s*/, '')
   return (
     <div className={'kc2 faq' + (top ? ' top' : '')}>
-      <div className="hd"><span className="badge faqb">FAQ</span><span className="tt">Q. {q}</span><span className={'badge ' + (top ? 'g' : '')}>적합도 {r.score}</span></div>
+      <div className="hd"><span className="badge faqb">FAQ</span><span className="tt">Q. {q}</span></div>
       <div className="ev"><b className="qa">A.</b> {r.lead || r.evidence}</div>
       {open && <pre className="raw">{r.answer.replace(/\n{2,}/g, '\n')}</pre>}
       <div className="ft"><button className="rawb" aria-expanded={open} onClick={() => { setOpen(!open); if (!open) recEvent(callId, 'faq', r.n, 'open') }}>{open ? '답변 닫기 ▴' : '전체 답변 ▾'}</button>
@@ -98,6 +98,20 @@ function ScriptCard({ s, callId, say }: { s: Script; callId: string; say: (m: st
   )
 }
 
+/** 지난 추천: 한 줄씩 쌓이고 오래될수록 흐려진다. 누르면 그 자리에서 카드로 펼친다 */
+export function PrevRecs<T extends { n: number; title: string }>({ items, render, label = '지난 추천' }: { items: T[]; render: (r: T) => React.ReactNode; label?: string }) {
+  const [open, setOpen] = useState<number | null>(null)
+  if (!items.length) return null
+  return (
+    <div className="prevR">
+      <div className="prevH">{label} <b>{items.length}</b><small>대화가 바뀌며 밀려난 추천 · 눌러서 보기</small></div>
+      <ul>{items.map((r, i) => <li key={r.n} style={{ opacity: open === r.n ? 1 : Math.max(.45, 1 - i * .12) }}>
+        <button className="prevI" aria-expanded={open === r.n} onClick={() => setOpen(open === r.n ? null : r.n)}><span className="no">#{r.n}</span><span className="tt">{r.title.replace(/^\[[^\]]+\]\s*/, '')}</span><span className="ch">{open === r.n ? '▴' : '▾'}</span></button>
+        {open === r.n && render(r)}</li>)}</ul>
+    </div>
+  )
+}
+
 /** 업무지식 · FAQ · 스크립트 탭. 업무지식 목록은 Console 의 RecList 를 받아 그린다 */
 export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: string; say: (m: string) => void; docs: React.ReactNode }) {
   const recs = a.recommendations || [], faq = a.faq || [], scripts = a.scripts || []
@@ -111,18 +125,27 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
     for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k] && tab !== k) f[k] = true; seen.current[k] = now[k] }
     setFresh(f)
   }, [faq.map((x) => x.n).join(), scripts.map((x) => x.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  // FAQ 도 지금 맞는 1건만 크게, 앞서 나왔던 FAQ 는 아래에 한 줄씩 쌓는다
+  const [faqPrev, setFaqPrev] = useState<Rec[]>([]), faqTop = useRef<Rec | null>(null)
+  useEffect(() => { setFaqPrev([]); faqTop.current = null }, [callId])
+  useEffect(() => {
+    const t = faq[0] || null, o = faqTop.current
+    if (o && (!t || t.n !== o.n)) setFaqPrev((p) => [o, ...p.filter((x) => x.n !== o.n)].filter((x) => !t || x.n !== t.n).slice(0, 10))
+    faqTop.current = t
+  }, [faq[0]?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (k: 'doc' | 'faq' | 'script') => { setTab(k); setFresh((f) => ({ ...f, [k]: false })) }
   return (
     <div className="atabs">
       <div className="seg2" role="tablist" aria-label="추천 대상">
-        <button role="tab" aria-selected={tab === 'doc'} onClick={() => go('doc')}>업무지식<b>{recs.length}</b></button>
-        <button role="tab" aria-selected={tab === 'faq'} onClick={() => go('faq')} className={fresh.faq ? 'nw' : ''}>FAQ<b>{faq.length}</b></button>
+        <button role="tab" aria-selected={tab === 'doc'} onClick={() => go('doc')}>업무지식</button>
+        <button role="tab" aria-selected={tab === 'faq'} onClick={() => go('faq')} className={fresh.faq ? 'nw' : ''}>FAQ</button>
         <button role="tab" aria-selected={tab === 'script'} onClick={() => go('script')} className={fresh.script ? 'nw' : ''}>스크립트<b>{scripts.length}</b></button>
       </div>
       <div className="apane">
         {tab === 'doc' && docs}
-        {tab === 'faq' && (faq.length ? <div className="recs">{faq.map((r, i) => <FaqCard key={r.n} r={r} callId={callId} say={say} top={i === 0} />)}</div>
-          : <p className="empty">질문·답변이 등록된 FAQ 중 지금 대화와 맞는 것이 나오면 보여 줍니다.</p>)}
+        {tab === 'faq' && <div className="scroll recs">{faq.length ? <FaqCard key={faq[0].n} r={faq[0]} callId={callId} say={say} top />
+          : <p className="empty">질문·답변이 등록된 FAQ 중 지금 대화와 맞는 것이 나오면 보여 줍니다.</p>}
+          <PrevRecs items={faqPrev} label="지난 FAQ" render={(r) => <FaqCard r={r} callId={callId} say={say} />} /></div>}
         {tab === 'script' && (scripts.length ? <div className="recs">{scripts.map((s) => <ScriptCard key={s.id} s={s} callId={callId} say={say} />)}</div>
           : <p className="empty">상담유형·대화 단계에 맞는 등록 스크립트를 추천합니다.</p>)}
       </div>
