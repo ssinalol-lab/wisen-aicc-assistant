@@ -133,7 +133,7 @@ export default function Console({ me }: { me: Me }) {
           <div className="card grow tx">
             <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
             <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
-            <p className="note txn">고객 말을 누르면 KMS 검색 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
+            <p className="note txn">고객 말을 누르면 KMS 검색 · 점선 말풍선은 인식 중</p>
           </div>
           {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
           {scn === 'NEW' && !snap.summary && <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
@@ -265,7 +265,7 @@ export function useSttKw(): [boolean, (v: boolean) => void] {
 }
 export function KwToggle() {
   const [on, set] = useSttKw()
-  return <button className={'kwT' + (on ? ' on' : '')} role="switch" aria-checked={on} onClick={() => set(!on)} title="대화록에서 업무용어를 색·밑줄로 강조할지 정합니다. 개인정보 마스킹 표시는 항상 보입니다">키워드 강조 <i>{on ? '켬' : '끔'}</i></button>
+  return <button className={'kwT' + (on ? ' on' : '')} role="switch" aria-checked={on} onClick={() => set(!on)} title="대화록에서 업무용어를 색·밑줄로 강조할지 정합니다. 개인정보 마스킹 표시는 항상 보입니다">키워드 <i>{on ? '켬' : '끔'}</i></button>
 }
 
 /** 고객 말을 눌러 KMS 검색할 때 함께 넣는 바로 앞 발화 수(상담사 말 포함) */

@@ -577,3 +577,8 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .kwT{min-height:0;height:24px;padding:0 8px;font-size:11.5px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--sub);color:var(--mute);margin-right:6px}
 .kwT i{font-style:normal;font-weight:800;margin-left:2px}.kwT.on{background:var(--soft);color:var(--accD);border-color:var(--acc)}
 .chat:not(.nokw) .bub u{font-weight:600;text-decoration:underline 1px dotted;text-underline-offset:3px}
+/* STT 대화록 제목 줄은 항상 한 줄 (LIVE 배지가 붙어도 높이가 바뀌지 않게) */
+#wL .card.tx>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+#wL .card.tx>h2 .sub{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+@container wroot (max-width:1500px){#wL .card.tx>h2 .sub{display:none}}
+@media(max-width:1500px){#wL .card.tx>h2 .sub{display:none}}
