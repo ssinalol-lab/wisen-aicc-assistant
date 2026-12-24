@@ -34,6 +34,12 @@ services:
       WISEN_AI_BASE_URL: http://ai-engine:8000
       WISEN_AI_API_KEY: ${ENGINE_API_KEY:?ENGINE_API_KEY 를 .env 에 넣으세요}
       WISEN_POC_API_KEY: ${POC_API_KEY:-}
+      # WiseN STT 서버 직접 연결 (선택, CALLSTART·PVO 방식 · 부분 결과 지원). 엔진 연동 설정에서 POC 실시간 STT 를 끄면 이쪽을 씀
+      WISEN_STT_MODE: ${WISEN_STT_MODE:-script}
+      WISEN_STT_WS_URL: ${WISEN_STT_WS_URL:-}
+      WISEN_STT_HTTP_URL: ${WISEN_STT_HTTP_URL:-}
+      WISEN_STT_API_KEY: ${WISEN_STT_API_KEY:-}
+      WISEN_STT_DIVISION: ${WISEN_STT_DIVISION:-}
       # Amazon Transcribe (선택): 엔진 연동 설정에서 STT 엔진을 Amazon Transcribe 로 고를 때만 씀. 키는 .env 에만
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
