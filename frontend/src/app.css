@@ -558,3 +558,12 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC>.card.grow{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
 .sameB .sameT{max-height:320px;overflow-y:auto;width:100%}
 #wC>.card.kmsC .scroll>input[type=text]{position:sticky;top:0;z-index:2;box-shadow:0 -10px 0 var(--card)}
+/* 대화록 고객 말풍선 → KMS 검색 */
+.chat .m.c .bub.pick{cursor:pointer;transition:box-shadow .15s}
+.chat .m.c .bub.pick:hover{box-shadow:0 0 0 2px var(--acc)}
+#wC>.card.kmsC.flash{animation:kflash 1.2s ease-out}
+@keyframes kflash{0%{box-shadow:0 0 0 3px var(--acc)}100%{box-shadow:var(--sh)}}
+.chat .m.c .bub.pick.on{box-shadow:0 0 0 2px var(--acc);background:var(--soft)}
+.kctx{position:sticky;top:38px;z-index:2;display:flex;gap:6px;align-items:center;margin:4px 0;padding:5px 8px;border-radius:8px;background:var(--soft);font-size:12.5px;box-shadow:0 -6px 0 var(--card)}
+.kctx .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.kctx small{color:var(--faint);font-weight:500}
+#wC .kmsC .kr>li:nth-child(2){background:var(--soft);border-radius:8px;padding-left:8px;padding-right:8px}

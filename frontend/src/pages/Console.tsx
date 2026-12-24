@@ -53,6 +53,7 @@ export default function Console({ me }: { me: Me }) {
   // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
   useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (!isAgent && ((qaPending && !qaWaitOver) || (!snap.qa && !snap.qaOff)))))
 
+  const [kmsSeed, setKmsSeed] = useState<{ q: string; label: string; idx: number; k: number } | null>(null)
   const [demo, setDemo] = useState(false), demoRef = useRef<HTMLDivElement>(null)
   const [rec, setRec] = useState<RecState | null>(null), recLive = !!rec?.live
   useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDemo(false) }; document.addEventListener('mousedown', h); document.addEventListener('keydown', k); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) } }, [demo])
@@ -124,7 +125,7 @@ export default function Console({ me }: { me: Me }) {
         <section className="wcol" id="wL" ref={lRef}>
           <div className="card grow tx">
             <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r">{snap.segments.length}줄</span></h2>
-            <TranscriptView snap={snap} partial={partial} />
+            <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
             <p className="note txn">업무용어 밑줄 · 개인정보 마스킹 · 점선 말풍선은 인식 중(partial)</p>
           </div>
           {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
@@ -149,7 +150,7 @@ export default function Console({ me }: { me: Me }) {
             </div>
             <div className="card kmsC" hidden={main !== 'assist'}>
               <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
-              <KmsSearch code={cls?.code} />
+              <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} />
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
@@ -248,14 +249,26 @@ function teleSum(t: { k: string; v: number; g: number }[]) {
 
 const WAVE = Array.from({ length: 64 }, (_, i) => Math.round(5 + Math.abs(Math.sin(i * 0.71) * Math.cos(i * 0.23)) * 26))
 
-export function TranscriptView({ snap, partial }: { snap: Snapshot; partial: { r: string; t: string }[] }) {
+/** 고객 말을 눌러 KMS 검색할 때 함께 넣는 바로 앞 발화 수(상담사 말 포함) */
+const CTX_PREV = 2
+export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapshot; partial: { r: string; t: string }[]; onPick?: (q: string, label: string, idx: number) => void; picked?: number }) {
+  // 고객 말풍선을 누르면 그 말과 바로 앞 발화(CTX_PREV개)로 KMS 검색. 글자를 드래그해 복사할 때는 검색하지 않는다
+  const pick = (i: number) => {
+    if (!onPick || window.getSelection()?.toString().trim()) return
+    const segs = snap.segments.filter((x) => !(x as any).suspect), at = segs.indexOf(snap.segments[i])
+    const clean = (t: string) => t.replace(/\*+/g, ' ').replace(/\s+/g, ' ').trim()
+    const cur = clean(snap.segments[i].t), ctx = segs.slice(Math.max(0, at - CTX_PREV), Math.max(0, at)).map((x) => clean(x.t))
+    let q = [...ctx, cur].join(' ')
+    while (q.length > 480 && ctx.length) { ctx.shift(); q = [...ctx, cur].join(' ') } // 서버가 500자에서 자르므로 앞 맥락부터 줄인다
+    onPick(q.slice(-480), cur, snap.segments[i].idx)
+  }
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
   return (
     <div className="scroll chat" ref={ref}>
       {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
-      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className="bub"><Utter t={l.t} terms={l.terms} /></div></div></div>)}
+      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
       {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
     </div>
   )
@@ -280,18 +293,22 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
   )
 }
 
-export function KmsSearch({ code }: { code?: string }) {
-  const [q, setQ] = useState('')
+export function KmsSearch({ code, seed, onClear }: { code?: string; seed?: { q: string; label: string; k: number } | null; onClear?: () => void }) {
+  const [q, setQ] = useState(''), box = useRef<HTMLDivElement>(null)
+  const fromTalk = !!seed, query = seed?.q || q
+  useEffect(() => { if (!seed) return; setQ(''); box.current?.scrollTo({ top: 0 }); box.current?.closest('.card')?.classList.remove('flash'); void (box.current?.closest('.card') as HTMLElement | null)?.offsetWidth; box.current?.closest('.card')?.classList.add('flash') }, [seed?.k]) // eslint-disable-line react-hooks/exhaustive-deps
   const [res, setRes] = useState<{ items: Rec[]; tokens: string[]; ms: number } | null>(null)
   const { data: same } = useQuery({ queryKey: ['kms-by-code', code], queryFn: () => api<Rec[]>(`/kms?code=${code}`), enabled: !!code })
   useEffect(() => {
-    if (!q.trim()) { setRes(null); return }
-    const t = setTimeout(() => api(`/kms/search?q=${encodeURIComponent(q)}&topK=6`).then(setRes), 200)
-    return () => clearTimeout(t)
-  }, [q])
+    if (!query.trim()) { setRes(null); return }
+    let live = true // 빠르게 연달아 눌러도 마지막 결과만
+    const t = setTimeout(() => api<{ items: Rec[]; tokens: string[]; ms: number }>(`/kms/search?q=${encodeURIComponent(query)}&topK=6`).then((r) => { if (live) setRes(r) }), fromTalk ? 0 : 200)
+    return () => { live = false; clearTimeout(t) }
+  }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="scroll">
-      <input type="text" placeholder="키워드 또는 질문 (예: 출고지연 보상)" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+    <div className="scroll" ref={box}>
+      <input type="text" placeholder="키워드 또는 질문 (예: 출고지연 보상) · 대화록의 고객 말을 눌러도 검색됩니다" value={q} onChange={(e) => { setQ(e.target.value); if (seed) onClear?.() }} autoComplete="off" />
+      {seed && <div className="kctx"><span className="badge p">선택한 고객 발화</span><span className="t" title={'검색어: ' + seed.q}>“{seed.label}” <small>+ 앞 대화</small></span><button className="lnk" onClick={() => onClear?.()}>지우기</button></div>}
       <ul className="kr">
         {res ? <>
           <li className="mute" style={{ border: 0 }}>{res.items.length}건 · {ms(res.ms)}</li>
