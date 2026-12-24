@@ -7,6 +7,7 @@ import { DocBadges } from '../components/Badges'
 import ImportBox from '../components/ImportBox'
 import RestoreBaseline from '../components/RestoreBaseline'
 import { Chips, HeadActions, Stats } from '../components/Ui'
+import { HIc, Ic } from '../components/Ic'
 
 export default function Knowledge({ me }: { me: Me }) {
   const qc = useQueryClient()
@@ -32,14 +33,14 @@ export default function Knowledge({ me }: { me: Me }) {
   const stCls: Record<string, string> = { 신규: 'g', 수정: 'p' }
   return (
     <>
-      <HeadActions><span className="badge p">{all.length}건</span><button onClick={exp}>내보내기</button><button onClick={() => setEdit({ title: '', answer: '', code: '', channel: '복지몰', conflict: '', kind: 'doc' })}>새 지식</button><ImportBox kind="kms" />{me.features.includes('km') && <RestoreBaseline onMsg={setMsg} />}</HeadActions>
+      <HeadActions><span className="badge p">{all.length}건</span><button onClick={exp}><Ic n="download" />내보내기</button><button onClick={() => setEdit({ title: '', answer: '', code: '', channel: '복지몰', conflict: '', kind: 'doc' })}><Ic n="plus" />새 지식</button><ImportBox kind="kms" />{me.features.includes('km') && <RestoreBaseline onMsg={setMsg} />}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['지식 문서', all.length, '', '#08806d'], ['업무지식 · FAQ', `${all.filter((d) => d.kind !== 'faq').length} · ${all.filter((d) => d.kind === 'faq').length}`, '', '#0196ff'], ['유형 연결', linked, all.length ? ` ${Math.round(100 * linked / all.length)}%` : '', '#12b76a'], ['중복 의심', all.filter((d) => d.dup.length).length, '', '#f79009'], ['내용 상충', all.filter((d) => d.conflict).length, '', '#f04438'], ['유형 미연결', all.length - linked, '', '#98a2b3']]} />
         <div id="pv-slot" />
       </div>
       <Two id="kms2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">지식 목록 <span className="sub">{rows.length} / {all.length}건</span><span className="r"><Chips value={kd} onChange={setKd} options={[['', '전체'], ['doc', '업무지식'], ['faq', 'FAQ']]} /> <Chips value={f} onChange={setF} options={[['', '전체'], ['수정', '수정'], ['신규', '신규'], ['dup', '중복'], ['x', '상충'], ['nc', '유형 미연결']]} /></span></h2>
+          <h2 className="c-none"><HIc n="layers" />지식 목록 <span className="sub">{rows.length} / {all.length}건</span><span className="r"><Chips value={kd} onChange={setKd} options={[['', '전체'], ['doc', '업무지식'], ['faq', 'FAQ']]} /> <Chips value={f} onChange={setF} options={[['', '전체'], ['수정', '수정'], ['신규', '신규'], ['dup', '중복'], ['x', '상충'], ['nc', '유형 미연결']]} /></span></h2>
           <input type="search" className="full" placeholder="제목·내용·유형 검색" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="tw" style={{ marginTop: 10 }}><table className="lt tKms"><thead><tr><th style={{ width: 70 }}>No</th><th style={{ width: 80 }}>구분</th><th>제목</th><th>상담유형</th><th>채널</th><th>상태</th></tr></thead>
             <tbody>{rows.map((d) => { const t = tmap[d.code]
@@ -50,7 +51,7 @@ export default function Knowledge({ me }: { me: Me }) {
           <p className="note">FAQ 는 단순·반복 문의에 바로 답하는 질문·답변 쌍, 업무지식은 절차·규정 확인용 문서입니다(고객사 12/18 답변). 엑셀·CSV(No · 상담유형 · 채널 · 질문내용 · 답변내용)를 받습니다. No나 제목이 같으면 같은 문서로 보고 갱신합니다.</p>
         </div>
         <div className="card">
-          <h2 className="c-vio">지식 편집 {edit?.n ? <span className="r">#{edit.n}</span> : null}</h2>
+          <h2 className="c-vio"><HIc n="edit" />지식 편집 {edit?.n ? <span className="r">#{edit.n}</span> : null}</h2>
           {edit ? <div className="form">
             <label><span>제목 {edit.kind === 'faq' ? '(질문)' : ''}</span><input type="text" value={edit.title || ''} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
             <label><span>구분</span><select value={edit.kind || 'doc'} onChange={(e) => setEdit({ ...edit, kind: e.target.value as any })}><option value="doc">업무지식 (KMS·매뉴얼·공지 문서)</option><option value="faq">FAQ (질문·답변 쌍)</option></select>

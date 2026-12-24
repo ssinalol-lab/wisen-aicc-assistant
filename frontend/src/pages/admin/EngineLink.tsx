@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ms } from '../../lib/api'
+import { HIc } from '../../components/Ic'
 
 type Link = {
   baseUrl: string; wsUrl: string; keySet: boolean; keyHint: string
@@ -88,7 +89,7 @@ export default function EngineLink() {
   return (
     <div className="page iset elink">
       <section className="stack">
-        {tr && !(data as any)?.browser && <div className="card"><h2 className="ai">실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : <span className="badge g dot">WiseN STT</span>}</span></h2>
+        {tr && !(data as any)?.browser && <div className="card"><h2 className="ai"><HIc n="mic" />실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : <span className="badge g dot">WiseN STT</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>상담 지원 화면에서 녹취 파일을 스트리밍할 때 쓸 STT 를 고릅니다. 유형 분류 · 지식 추천 · 요약 · AI QA 와 개인정보 마스킹은 어느 쪽이든 그대로 WiseN 이 처리합니다.</p>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'wisen'} onChange={() => setTr({ ...tr, provider: 'wisen' })} /> <b>WiseN STT</b> <span className="mute">아래 ① POC 서버(실시간 STT 켬) 또는 WiseN STT 서버</span></label>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'transcribe'} onChange={() => setTr({ ...tr, provider: 'transcribe' })} /> <b>Amazon Transcribe</b> <span className="mute">실시간 스트리밍 · 한국어(ko-KR) · 2채널 화자 분리</span></label>
@@ -109,7 +110,7 @@ export default function EngineLink() {
             {tr.provider === 'transcribe' && <button disabled={busy !== '' || !data?.transcribe?.keySet} onClick={testTr}>{busy === 'ttest' ? '시험 중…' : 'Transcribe 연결 시험'}</button>}
           </div>
         </div>}
-        <div className="card"><h2 className="ai">① POC 상담 분석 서버 <small className="mute">선택</small> <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
+        <div className="card"><h2 className="ai"><HIc n="cpu" />① POC 상담 분석 서버 <small className="mute">선택</small> <span className="r">{data?.keySet ? <span className="badge g dot">키 등록됨 {data.keyHint}</span> : <span className="badge w dot">API Key 없음</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>상담 분석 API v1 (명세서 0.0.1). 아래에서 켠 기능(STT · 상담유형 분류 · 요약)만 이 서버로 보내고, 끈 기능은 {fb}이 처리합니다. 저장하면 재시작 없이 바로 적용됩니다.</p>
           <label className="fld">서버 주소</label>
           <input type="text" value={v.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://hyundai-ezwell-poc.wisenstt.com" style={{ width: '100%' }} />
@@ -125,12 +126,12 @@ export default function EngineLink() {
             ? <p className="note">단독 HTML 데모: 설정은 <b>이 브라우저에만</b> 저장되고, 브라우저가 POC 서버를 직접 부릅니다. 그래서 서버용 키가 아니라 <b>웹 전용 키</b>를 넣으세요.</p>
             : <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>}
 
-          <h2 className="c-vio" style={{ marginTop: 16 }}>POC 서버로 보낼 기능 <small className="mute">끄면 {fb}</small></h2>
+          <h2 className="c-vio" style={{ marginTop: 16 }}><HIc n="checks" />POC 서버로 보낼 기능 <small className="mute">끄면 {fb}</small></h2>
           <label className="chk"><input type="checkbox" checked={v.stt} onChange={(e) => set({ stt: e.target.checked })} /> <b>실시간 STT</b> <span className="mute">WS /v1/stt · 상담 지원 녹취 파일 스트리밍 (스테레오, 채널 = 화자)</span></label>
           <label className="chk"><input type="checkbox" checked={v.classify} onChange={(e) => set({ classify: e.target.checked })} /> <b>상담유형 분류</b> <span className="mute">POST /v1/classify · 고객 발화가 확정될 때마다 1·2순위 후보</span></label>
           <label className="chk"><input type="checkbox" checked={v.summarize} onChange={(e) => set({ summarize: e.target.checked })} /> <b>AI Summary</b> <span className="mute">POST /v1/summarize · 통화 종료 시 고객·상담사·전체 요약</span></label>
 
-          <h2 className="c-none" style={{ marginTop: 16 }}>세부 설정</h2>
+          <h2 className="c-none" style={{ marginTop: 16 }}><HIc n="sliders" />세부 설정</h2>
           <div className="fld2"><label>STT 샘플레이트</label>
             <select value={v.sampleRate} onChange={(e) => set({ sampleRate: +e.target.value })}>{[8000, 16000].map((r) => <option key={r} value={r}>{r.toLocaleString()} Hz{r === 8000 ? ' (콜센터 녹취 그대로)' : ' (서버 기본)'}</option>)}</select></div>
           <div className="fld2"><label>고객 채널</label>
@@ -148,7 +149,7 @@ export default function EngineLink() {
           {data?.updatedAt && <p className="note">마지막 저장 {data.updatedAt.replace('T', ' ')} · {data.updatedBy}</p>}
           {msg && <div className="flash">{msg}</div>}
         </div>
-        <div className="card"><h2 className="ai">② 별도 AutoQA 채점 서버 <small className="mute">선택</small> <span className="r">{data?.qa?.active ? <span className="badge g dot">사용 중</span> : data?.ai?.remote ? <span className="badge g dot">WiseN AI 엔진(Gemma 4) 채점 중</span> : <span className="badge dot">규칙 채점만</span>}</span></h2>
+        <div className="card"><h2 className="ai"><HIc n="clip" />② 별도 AutoQA 채점 서버 <small className="mute">선택</small> <span className="r">{data?.qa?.active ? <span className="badge g dot">사용 중</span> : data?.ai?.remote ? <span className="badge g dot">WiseN AI 엔진(Gemma 4) 채점 중</span> : <span className="badge dot">규칙 채점만</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>{eng ? 'AI QA 는 기본으로 WiseN AI 엔진(Gemma 4)이 채점합니다. 다른 AutoQA 서버를 쓸 때만 넣으세요. ' : ''}자체 LLM 채점 API v1.0.0 · POST /qa/score · GET /health · 인증 없음(사내망). 통화가 끝나면 규칙 채점 점수를 먼저 보여 주고, AutoQA 결과가 오면 그 점수·감점 사유로 바꿉니다.</p>
           <label className="fld">서버 주소</label>
           <input type="text" value={q.baseUrl} onChange={(e) => setQ({ ...q, baseUrl: e.target.value })} placeholder="http://AutoQA 호스트:36063" style={{ width: '100%' }} />
@@ -164,7 +165,7 @@ export default function EngineLink() {
         </div>
       </section>
       <section className="stack">
-        <div className="card"><h2 className="c-none">지금 기능별 처리 경로 <span className="r">{eng ? <span className="badge g dot">WiseN AI 엔진 연결 · LLM {data?.ai?.llm}</span> : <span className="badge dot">내장 엔진만</span>}</span></h2>
+        <div className="card"><h2 className="c-none"><HIc n="layers" />지금 기능별 처리 경로 <span className="r">{eng ? <span className="badge g dot">WiseN AI 엔진 연결 · LLM {data?.ai?.llm}</span> : <span className="badge dot">내장 엔진만</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>{eng
             ? <>기본은 <b>WiseN AI 엔진</b>(Gemma 4 · BGE-M3 · Qdrant)이 처리합니다. 왼쪽 ① POC 서버, ② AutoQA 는 <b>선택 사항</b>이고, 켠 기능만 그쪽으로 보냅니다. 엔진 키는 엔진 서버 설정(.env)에 있어 여기서 넣지 않습니다.</>
             : <>AI 엔진 서버가 연결되지 않아 내장 규칙·검색 엔진으로 처리합니다. 왼쪽 ① POC 서버, ② AutoQA 를 켜면 그 기능만 그쪽으로 보냅니다.</>}</p>
@@ -178,7 +179,7 @@ export default function EngineLink() {
           {data?.ai?.remote && <p className="note">WiseN AI 엔진 {data.ai.baseUrl} · LLM {data.ai.llm} ({data.ai.model}) · 지식 {data.ai.kmsCount}건 {data.ai.index}. POC 서버 기능을 켜면 그 기능만 POC 서버로 갑니다.</p>}
           <p className="note">POC 요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>
         </div>
-        <div className="card"><h2 className="c-ok">연결 시험 결과 {res && <span className="r">{res.ok ? <span className="badge g dot">모두 통과</span> : <span className="badge b dot">실패 있음</span>}</span>}</h2>
+        <div className="card"><h2 className="c-ok"><HIc n="link" />연결 시험 결과 {res && <span className="r">{res.ok ? <span className="badge g dot">모두 통과</span> : <span className="badge b dot">실패 있음</span>}</span>}</h2>
           {res ? <table className="lt"><thead><tr><th>단계</th><th>결과</th><th>시간</th></tr></thead>
             <tbody>{res.steps.map((s) => <tr key={s.name}><td><b>{s.name}</b><div className={s.ok ? 'mute' : 'b'} style={{ fontSize: 12, wordBreak: 'break-all' }}>{s.detail}</div></td><td className={s.ok ? 'g' : 'b'}>{s.ok ? '정상' : '실패'}</td><td className="n">{ms(s.ms)}</td></tr>)}</tbody></table>
             : <p className="empty">{noKey ? 'API Key 를 넣으면 시험할 수 있습니다. 저장 전 값으로도 시험합니다.' : '[연결 시험]을 누르면 /health → /v1/types(인증·유형 코드 대조) → /v1/classify → /v1/summarize → WS /v1/stt 순서로 확인합니다.'}</p>}

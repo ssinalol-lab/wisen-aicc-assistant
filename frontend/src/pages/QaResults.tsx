@@ -8,6 +8,7 @@ import { Splitter } from '../components/Split'
 import { CoachView } from '../components/Coach'
 import { avgOf, coachData, daysOf, md, nowStr, short, type QRow } from '../lib/qa'
 import { rubOfTeam, useAccounts, useRows, useRubrics } from '../lib/useQa'
+import { HIc } from '../components/Ic'
 
 const isLost = (x: any) => (x.sc ?? 0) < x.w || !!x.flag
 const f1 = (n: number) => (Math.round(n * 10) / 10).toString()
@@ -39,7 +40,7 @@ export default function QaResults({ me }: { me: Me }) {
     <main id="qa" ref={ref}>
       <section className="col">
         <div className="card">
-          <h2>AI QA 현황 <span className="r">{days.length ? `${md(days[0])} ~ ${md(today)}` : ''}</span></h2>
+          <h2><HIc n="trend" />AI QA 현황 <span className="r">{days.length ? `${md(days[0])} ~ ${md(today)}` : ''}</span></h2>
           <div className="qst">
             <div><b>{base.length}</b><span>평가 통화</span></div>
             <div><b>{avgOf(base) ?? 0}</b><span>평균 점수</span></div>
@@ -59,14 +60,14 @@ export default function QaResults({ me }: { me: Me }) {
           <p className="note">통화가 끝나면 AI가 평가기준(루브릭)으로 1차 채점합니다. 점수가 기준보다 낮거나 금지어·개인정보 같은 중대 항목이 걸리거나 판단 근거가 약하면 2차 검수 대상으로 보냅니다.</p>
         </div>
         {(qa || lead) && <div className="card">
-          <h2>상담사별 결과</h2>
+          <h2><HIc n="users" />상담사별 결과</h2>
           <div className="tw" style={{ maxHeight: 'none' }}><table className="lt ag"><thead><tr><th>상담사</th><th>건수</th><th>평균</th><th>검수</th><th>취약 항목</th></tr></thead>
             <tbody>{agents.map((a) => { const x = all.filter((r) => r.agentId === a.id), c = coachData(a.id, all, rubOfTeam(sets, a.team))
               return <tr key={a.id} data-click className={ag === a.id ? 'sel' : ''} onClick={() => setAg(ag === a.id ? '' : a.id)}><td>{a.name}<div className="mute" style={{ fontSize: 12, fontWeight: 400 }}>{a.team}</div></td><td className="wt">{x.length}</td><td className="wt">{c?.avgA ?? '-'}</td>
                 <td className={'wt ' + (x.some((r) => r.status === 'review') ? 'w' : '')}>{x.filter((r) => r.status === 'review').length}</td><td style={{ fontSize: 12.5 }}>{c?.weak[0] ? short(c.weak[0].I.n) : <span className="g">없음</span>}</td></tr> })}</tbody></table></div>
         </div>}
         <div className="card">
-          <h2>항목별 이행률</h2>
+          <h2><HIc n="checks" />항목별 이행률</h2>
           {items.map((I) => { let s = 0, w = 0; for (const r of rs) { const x = r.items.find((y) => y.id === I.id); if (x) { s += x.sc || 0; w += x.w } } const p = w ? Math.round(100 * s / w) : 0
             return <div key={I.id} className={'qit ' + (p < 80 ? 'lo' : '')}><span>{I.n}</span><span className="s">{p}%</span><span className="bar"><i style={{ width: p + '%' }} /></span></div> })}
         </div>
@@ -74,7 +75,7 @@ export default function QaResults({ me }: { me: Me }) {
       <Splitter target={ref} cssVar="--qL" side="l" def={330} min={240} max={560} storageKey="wisen-cols-qaL" label="AI QA 현황 너비 조절" />
       <section className="col">
         <div className="card">
-          <h2>평가 대상 통화 <span className="r">{rs.length}건</span></h2>
+          <h2><HIc n="phone" />평가 대상 통화 <span className="r">{rs.length}건</span></h2>
           <div className="tw" style={{ maxHeight: 780 }}><table className="lt"><thead><tr><th>일시</th><th>상담사</th><th>상담유형</th><th>점수</th><th>판정</th></tr></thead>
             <tbody>{rs.slice(0, 300).map((r) => <tr key={r.id} data-click className={r.id === sel ? 'sel' : ''} onClick={() => nav(`/qa/${r.id}${sp.toString() ? '?' + sp : ''}`)}>
               <td className="n">{md(r.date)} {r.time}{r.live && <> <span className="badge g">실시간</span></>}</td><td>{r.agentName}</td>
@@ -94,7 +95,7 @@ export default function QaResults({ me }: { me: Me }) {
 
 function CoachCard({ agId, me, all, sets, accounts }: { agId: string; me: Me; all: QRow[]; sets: any; accounts: any[] }) {
   const a = accounts.find((x) => x.id === agId)
-  return <div className="card"><h2>코칭 미리보기 <span className="r">{a?.name}{me.features.includes('allqa') ? ' 상담사에게 보이는 내용' : ''}</span></h2>
+  return <div className="card"><h2><HIc n="star" />코칭 미리보기 <span className="r">{a?.name}{me.features.includes('allqa') ? ' 상담사에게 보이는 내용' : ''}</span></h2>
     <CoachView agId={agId} agName={a?.name || agId} rows={all} rub={rubOfTeam(sets, a?.team)} stamp={nowStr().slice(0, 10)} /></div>
 }
 
@@ -115,7 +116,7 @@ function Detail({ id, me, sets }: { id: string; me: Me; sets: any }) {
   const review = () => { const o: Record<string, number> = {}; for (const x of aiItems) { const v = parseFloat(adj[x.id] ?? String(rv.adj?.[x.id] ?? x.sc)); if (!isNaN(v)) o[x.id] = v } call('review', { adjust: o, memo: cm }, pendingAp ? '이의 처리를 완료했습니다' : '검수를 확정했습니다') }
   const others = (sets?.list || []).filter((y: any) => y.id !== d.rubricId)
   return <>
-    <h2>{d.title} <span className="r">{md(d.date)} {d.time} · {d.agentName} · {d.id}</span></h2>
+    <h2><HIc n="clip" />{d.title} <span className="r">{md(d.date)} {d.time} · {d.agentName} · {d.id}</span></h2>
     <div className="mute" style={{ fontSize: 12.5 }}>{d.path}{d.code ? ' · ' + d.code : ''}{d.doc ? ` · 근거 KMS #${d.doc}` : ''}{d.rubricName ? ` · 기준 ${d.rubricName} v${d.rubricVersion}` : ''}</div>
     <div className="qsc" style={{ marginTop: 6 }}><span className="big">{d.total}</span><span className={'gr ' + d.grade}>{d.grade}</span><StatusBadge s={d.status} />
       <span className="mute" style={{ fontSize: 12.5 }}>AI 1차 판정 {STN[d.aiStatus] || d.aiStatus} · 신뢰도 {d.conf}% · {d.eng === 'llm' ? 'LLM 채점' : '규칙 엔진'}</span>
@@ -152,19 +153,19 @@ function Detail({ id, me, sets }: { id: string; me: Me; sets: any }) {
       {alt && altR && <><div className="sumw" style={{ marginTop: 6 }}><b>{altR.name} v{altR.version}</b> 기준이면 <b>{altR.result.total}점 · {altR.result.grade}</b> (지금 {d.total}점 · {d.grade}) · {altR.result.status === 'review' ? '2차 검수 대상' : '자동 확정'} · 규칙 엔진 시험 채점이며 저장하지 않습니다</div>
         {altR.result.items.map((x: any) => { const c = d.items.find((y: any) => y.id === x.id); return <div key={x.id} className={'qit ' + (x.sc >= x.w ? '' : x.sc ? 'lo' : 'zero')}><span>{x.n}{!c && <> <span className="badge" style={{ fontSize: 11 }}>이 루브릭에만 있음</span></>}</span><span className="s">{x.sc}/{x.w}</span><span className="why">{x.why}{c ? ` · 지금 ${c.sc}/${c.w}` : ''}</span></div> })}</>}
     </>}
-    <h2 style={{ marginTop: 12 }}>통화 전사 <span className="r">항목을 누르면 근거 발화가 강조됩니다</span></h2>
+    <h2 style={{ marginTop: 12 }}><HIc n="msg" />통화 전사 <span className="r">항목을 누르면 근거 발화가 강조됩니다</span></h2>
     <div className="tx2">{d.lines.map((l: any, i: number) => <div key={i} className={hits.has(i) ? 'hit' : ''}><span className="r">{l.r === 'c' ? '고객' : '상담사'}</span><span>{l.t}</span></div>)}</div>
     {rv.ap && <div className={'sumw ' + (rv.apDone ? '' : 'bad')} style={{ marginTop: 10 }}><b>이의제기</b> · {rv.ap.at} {rv.ap.byName}: {rv.ap.msg}{rv.apDone && <><br /><b>처리</b> · {rv.apDone.at} {rv.apDone.byName}: {rv.apDone.cm}</>}</div>}
     {rv.ok && <p className="note">검수 완료 · {rv.ok.at} {rv.ok.byName}{rv.cm ? ` · “${rv.cm}”` : ''}</p>}
     {canReview ? <>
-      <h2 style={{ marginTop: 12 }}>2차 검수</h2>
+      <h2 style={{ marginTop: 12 }}><HIc n="clip" />2차 검수</h2>
       <div className="rvF">{aiItems.map((x: any) => <Fragment key={x.id}><label htmlFor={'adj_' + x.id}>{x.n} <span className="mute">AI {x.sc}/{x.w}</span></label>
         <input type="text" inputMode="decimal" id={'adj_' + x.id} value={adj[x.id] ?? String(rv.adj?.[x.id] ?? x.sc)} onChange={(e) => setAdj({ ...adj, [x.id]: e.target.value })} /></Fragment>)}</div>
       <label className="fld" htmlFor="rvC" style={{ marginTop: 8 }}>검수 의견</label>
       <textarea id="rvC" style={{ width: '100%', minHeight: 60 }} value={cm} onChange={(e) => setCm(e.target.value)} />
       <div className="row"><button className="pri" disabled={busy} onClick={review}>{pendingAp ? '이의 처리 완료' : '검수 확정'}</button>{(rv.ok || rv.adj) && <button disabled={busy} onClick={() => call('review:undo', {}, 'AI 판정으로 되돌렸습니다')}>AI 판정으로 되돌리기</button>}</div>
     </> : mine && !pendingAp ? <>
-      <h2 style={{ marginTop: 12 }}>이의제기</h2>
+      <h2 style={{ marginTop: 12 }}><HIc n="alert" />이의제기</h2>
       <textarea style={{ width: '100%', minHeight: 60 }} placeholder="예: 본인 확인은 IVR에서 이미 완료된 통화입니다." value={ap} onChange={(e) => setAp(e.target.value)} />
       <div className="row"><button className="pri" disabled={busy} onClick={() => { if (!ap.trim()) { setMsg('이의 내용을 적어 주세요'); return } call('appeal', { reason: ap }, '이의제기를 보냈습니다') }}>이의제기 보내기</button></div>
       <p className="note">QA 담당자가 검수한 뒤 점수를 조정하거나 유지합니다.</p>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GUIDE } from '../lib/guide'
+import { HIc, Ic } from '../components/Ic'
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 
@@ -37,9 +38,9 @@ export default function Guide() {
   }
   return (
     <main id="guide">
-      <aside className="card" id="gNav"><h2>목차 <span className="r">{chkIds.length ? `오늘 점검 ${chkIds.filter((x) => st[x]).length}/${chkIds.length}` : ''}</span></h2>
+      <aside className="card" id="gNav"><h2><HIc n="layers" />목차 <span className="r">{chkIds.length ? `오늘 점검 ${chkIds.filter((x) => st[x]).length}/${chkIds.length}` : ''}</span></h2>
         <nav id="gToc">{GUIDE.map((s) => <a key={s.id} href={'#' + s.id} onClick={(e) => { e.preventDefault(); document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}>{s.t}</a>)}</nav>
-        <div className="row"><button className="pri" onClick={md}>내려받기 (.md)</button><button onClick={() => window.print()}>인쇄·PDF</button></div>
+        <div className="row"><button className="pri" onClick={md}><Ic n="download" />내려받기 (.md)</button><button onClick={() => window.print()}>인쇄·PDF</button></div>
         <p className="note">내려받은 파일은 문서 편집기에서 열어 발주사 양식으로 옮길 수 있습니다.</p></aside>
       <article className="card" id="gBody">
         <h1 className="gh">WiseN AICC 시스템 관리자 운영 가이드</h1><p className="mute" style={{ margin: '0 0 6px' }}>현대이지웰 상담 인프라 재구축 · 대상: 전체 관리자 (QA 담당자 참고) · 기준일 {today()}</p>

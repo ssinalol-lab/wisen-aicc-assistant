@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Two } from '../../components/Split'
 import { api } from '../../lib/api'
 import { Av, Chips, HeadActions, Stats } from '../../components/Ui'
+import { HIc, Ic } from '../../components/Ic'
 
 const ROLES: [string, string][] = [['agent', '상담사'], ['lead', '팀장'], ['qa', 'QA 담당자'], ['admin', '전체 관리자']]
 const blank = { id: '', name: '', team: '', role: 'agent', active: true }
@@ -25,20 +26,20 @@ export default function Users() {
   const rc: Record<string, string> = { agent: '', lead: 'p', qa: 'v', admin: 'k' }
   return (
     <>
-      <HeadActions><input type="search" className="memo" placeholder="사번·이름·소속 검색" value={q} onChange={(e) => setQ(e.target.value)} /><button className="pri" onClick={() => { setNew(true); setEdit({ ...blank }); setMsg('') }}>+ 사용자 등록</button></HeadActions>
+      <HeadActions><input type="search" className="memo" placeholder="사번·이름·소속 검색" value={q} onChange={(e) => setQ(e.target.value)} /><button className="pri" onClick={() => { setNew(true); setEdit({ ...blank }); setMsg('') }}><Ic n="plus" />사용자 등록</button></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['전체 사용자', all.length, '', '#08806d'], ['상담사', all.filter((u) => u.role === 'agent').length, ` ${teams.length}개 팀`, '#0196ff'], ['팀장·QA·관리자', all.filter((u) => u.role !== 'agent').length, '', '#0ba5ec'], ['비활성', all.filter((u) => !u.active).length, '', '#f79009']]} />
       </div>
       <Two id="users2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">사용자 목록 <span className="sub">{list.length} / {all.length}명</span><span className="r"><Chips value={role} onChange={setRole} options={[['', '전체'], ...ROLES]} /></span></h2>
+          <h2 className="c-none"><HIc n="users" />사용자 목록 <span className="sub">{list.length} / {all.length}명</span><span className="r"><Chips value={role} onChange={setRole} options={[['', '전체'], ...ROLES]} /></span></h2>
           <div className="tw"><table className="lt"><thead><tr><th>이름</th><th>사번</th><th>소속</th><th>역할</th><th>상태</th></tr></thead>
             <tbody>{list.map((u) => <tr key={u.id} data-click className={edit?.id === u.id && !isNew ? 'sel' : ''} onClick={() => { setNew(false); setEdit({ ...u }); setMsg('') }}>
               <td><Av name={u.name} /><b>{u.name}</b></td><td className="mute">{u.id}</td><td>{u.team}</td><td><span className={'badge ' + rc[u.role]}>{u.roleName}</span></td>
               <td>{u.active ? <span className="st on">사용</span> : <span className="st">비활성</span>}</td></tr>)}</tbody></table></div>
         </div>
         <div className="card">
-          <h2 className="c-vio">{isNew ? '사용자 등록' : '사용자 정보'} {edit && !isNew && <span className="r">{edit.id}</span>}</h2>
+          <h2 className="c-vio"><HIc n="user" />{isNew ? '사용자 등록' : '사용자 정보'} {edit && !isNew && <span className="r">{edit.id}</span>}</h2>
           {edit ? <div className="form">
             {!isNew && <div className="cust"><span className="av">{edit.name?.[0]}</span><div><b>{edit.name}</b><small>{edit.team} · {ROLES.find(([k]) => k === edit.role)?.[1]}</small></div></div>}
             <div className="g2">

@@ -1,3 +1,4 @@
+import { Ic } from './Ic'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ export default function ImportBox({ kind }: { kind: 'kms' | 'types' }) {
   const wrap = (n: React.ReactNode) => (slot ? createPortal(n, slot) : n)
   return <>
     <label className="filebtn">
-      파일 추가·갱신<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
+      <Ic n="upload" />파일 추가·갱신<input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
     </label>
     {(pv || msg) && wrap(<>{pv && <div className="pv2"><span className="fi">{(pv.fileName.split('.').pop() || '').toUpperCase()}</span>
       <div className="pt"><b>{pv.fileName} 미리보기</b><div className="cnt"><span className="badge g">신규 {pv.add.length}</span><span className="badge p">변경 {pv.chg.length}</span><span className="badge">동일 {pv.same}</span></div>

@@ -7,14 +7,18 @@ import { LineChart } from '../components/Charts'
 import { CoachView } from '../components/Coach'
 import { areaRates, avgOf, daysOf, md, nowStr, passRate, short, type QRow, type StatRow } from '../lib/qa'
 import { rubOfTeam, useAccounts, useAcks, useRows, useRubrics, useStats } from '../lib/useQa'
+import { HIc, Ic, type IcName } from '../components/Ic'
 
-const PAL = ['#08806d', '#0196ff', '#0ba5ec', '#12b76a', '#f79009', '#d0d5dd']
+const PAL = ['#0b8270', '#3b6ef5', '#0ba5ec', '#1fb57a', '#f2a33c', '#d0d5dd']
 const C = ['a', 'b', 'c', 'd', 'e']
 
 /**
  * 대시보드 (PR #1 시안 구성): KPI 추세 · 일자별 평균 점수 · KSQI 이행률 · VOC 키워드 · 상담유형 비중 · 상담사별 합격률.
  * 상담사는 내 통화, 팀장은 팀, QA·관리자는 센터 전체 또는 팀을 골라 본다 (팀별 비교 포함).
  */
+/** 지표 카드 아이콘 */
+const KPI_IC: Record<string, IcName> = { '평가 통화': 'phone', '평균 점수': 'star', '합격률': 'shield', '검수·이의 대기': 'clock', '불만 감정 통화': 'sad', '요약·채점 엔진': 'cpu' }
+
 export default function Dashboard({ me }: { me: Me }) {
   const nav = useNavigate()
   const { data: stats = [] } = useStats(), { data: sets } = useRubrics(), { data: accounts = [] } = useAccounts()
@@ -31,10 +35,10 @@ export default function Dashboard({ me }: { me: Me }) {
   const per = days.map((d) => { const x = rs.filter((r) => r.date === d); return { date: d, count: x.length, avg: avgOf(x) ?? 0 } })
   const review = rs.filter((r) => r.status === 'review' || r.status === 'appeal').length
   const kpis: [string, any, string, string, number[] | null, string][] = [
-    ['평가 통화', rs.length.toLocaleString(), '건', '', per.map((x) => x.count), '#08806d'],
-    ['평균 점수', avgOf(rs) ?? '-', '점', scope && wide ? `센터 ${avgOf(stats) ?? '-'}` : '', per.filter((x) => x.count).map((x) => x.avg), '#0196ff'],
-    ['합격률', passRate(rs), '%', `기준 ${pass}점`, null, '#12b76a'],
-    ['검수·이의 대기', review, '건', review ? '확인 필요' : '없음', null, '#f79009'],
+    ['평가 통화', rs.length.toLocaleString(), '건', '', per.map((x) => x.count), '#0b8270'],
+    ['평균 점수', avgOf(rs) ?? '-', '점', scope && wide ? `센터 ${avgOf(stats) ?? '-'}` : '', per.filter((x) => x.count).map((x) => x.avg), '#3b6ef5'],
+    ['합격률', passRate(rs), '%', `기준 ${pass}점`, null, '#1fb57a'],
+    ['검수·이의 대기', review, '건', review ? '확인 필요' : '없음', null, '#f2a33c'],
     ['불만 감정 통화', rs.length ? Math.round(100 * rs.filter((r) => r.neg).length / rs.length) : 0, '%', 'TA 감정 분석', null, '#f04438'],
     ['요약·채점 엔진', sys?.llm?.enabled ? 'sLLM' : '규칙', '', sys?.llm?.enabled ? sys.llm.model : '규칙 엔진', null, '#667085'],
   ]
@@ -48,12 +52,12 @@ export default function Dashboard({ me }: { me: Me }) {
         <div><h1>{title}</h1><div className="sub">{days.length ? `${md(days[0])} – ${md(days[days.length - 1])} · ${days.length}영업일` : '평가 데이터 없음'} · AI QA 자동 채점 기준 · {me.name} ({me.roleName})</div></div>
         <span className="sp" />
         {wide && <div className="seg" role="group" aria-label="보기 범위"><button aria-pressed={!team} onClick={() => setTeam('')}>센터 전체</button>{teams.map((t) => <button key={t} aria-pressed={team === t} onClick={() => setTeam(t)}>{t}</button>)}</div>}
-        {me.features.includes('console') && <button className="pri" onClick={() => nav('/console')}>상담 화면</button>}
-        <button onClick={() => nav('/qa')}>AI QA 결과</button>
+        {me.features.includes('console') && <button className="pri" onClick={() => nav('/console')}><Ic n="headset" />상담 화면</button>}
+        <button onClick={() => nav('/qa')}><Ic n="clip" />AI QA 결과</button>
       </div>
       <div className="kpi6">
         {kpis.map(([l, v, u, s, sp, c]) => <div className="kpi" key={l}>
-          <div className="t"><span>{l}</span>{s && <em>{s}</em>}</div>
+          <div className="t"><HIc n={KPI_IC[l] || 'grid'} /><span>{l}</span>{s && <em>{s}</em>}</div>
           <div className="v"><b>{v}</b>{u && <small>{u}</small>}{sp && sp.length > 1 && <Spark data={sp} color={c} />}</div>
         </div>)}
       </div>
@@ -64,12 +68,12 @@ export default function Dashboard({ me }: { me: Me }) {
       <div className="drow">
         <VocCard rs={rs} days={days} stats={stats} teams={wide && !team ? teams : []} />
         <div className="card">
-          <h2 className="c-none">상담유형 비중 <span className="r">평가 통화 기준</span></h2>
+          <h2 className="c-none"><HIc n="pie" />상담유형 비중 <span className="r">평가 통화 기준</span></h2>
           <Donut types={types} />
         </div>
       </div>
       {agents.length > 1 && <div className="card" style={{ marginTop: 16 }}>
-        <h2 className="c-vio">상담사별 합격률 <span className="sub">합격 기준 {pass}점 · 70% 미만 코칭 대상</span></h2>
+        <h2 className="c-vio"><HIc n="users" />상담사별 합격률 <span className="sub">합격 기준 {pass}점 · 70% 미만 코칭 대상</span></h2>
         <div className="tw" style={{ maxHeight: 'none' }}><table className="lt"><thead><tr><th style={{ width: 56 }}>순위</th><th>상담사</th><th>팀</th><th>평가</th><th>평균 점수</th><th style={{ width: '38%' }}>합격률</th></tr></thead>
           <tbody>{[...agents].sort((a, b) => b.passRate - a.passRate || b.avg - a.avg).map((a, i) => <tr key={a.id} data-click onClick={() => nav(`/qa?agentId=${a.id}`)}>
             <td><span className={'rk' + (i === 0 ? ' g1' : '')}>{i + 1}</span></td>
@@ -88,7 +92,7 @@ function DayCard({ per, pass, wide, days, stats, teams }: { per: { date: string;
   const [cmp, setCmp] = useState(false)
   const on = wide && cmp
   return <div className="card">
-    <h2>일자별 평균 점수 <span className="sub">{on ? '팀별 비교' : '막대: 평가 건수'}</span><span className="r">
+    <h2><HIc n="trend" />일자별 평균 점수 <span className="sub">{on ? '팀별 비교' : '막대: 평가 건수'}</span><span className="r">
       {wide && <span className="seg" role="group" aria-label="일자별 보기"><button aria-pressed={!cmp} onClick={() => setCmp(false)}>합계</button><button aria-pressed={cmp} onClick={() => setCmp(true)}>팀별 비교</button></span>}
       <span className="badge w dot">합격 기준 {pass}점</span></span></h2>
     {on ? <><LineChart days={days} series={teams.map((t, i) => ({ n: t, c: C[i] || 'b', v: byDay(days, stats.filter((r) => r.team === t)) }))} refLine={pass} />
@@ -106,7 +110,7 @@ function KsqiCard({ rs, all, sets, teams, stats, cmp }: { rs: StatRow[]; all: St
   const rate = (a: StatRow[]) => (by === 'a' ? areaRates(a) : itemRates(a))
   const cur = rate(rs), cen = rate(all)
   return <div className="card">
-    <h2 className="c-ok">KSQI {by === 'a' ? '차원별' : '항목별'} 이행률 <span className="r">
+    <h2 className="c-ok"><HIc n="checks" />KSQI {by === 'a' ? '차원별' : '항목별'} 이행률 <span className="r">
       <span className="seg" role="group" aria-label="이행률 기준"><button aria-pressed={by === 'i'} onClick={() => setBy('i')}>항목별</button><button aria-pressed={by === 'a'} onClick={() => setBy('a')}>차원별</button></span>
       {teams.length > 1 && <span className="seg" role="group" aria-label="팀별 비교"><button aria-pressed={tbl} onClick={() => setTbl(!tbl)}>팀별 비교</button></span>}
       <span className="mute" style={{ fontSize: 12 }}>목표 85%{cmp ? ' · ▲▼ 센터 대비' : ''}</span></span></h2>
@@ -126,7 +130,7 @@ function VocCard({ rs, days, stats, teams }: { rs: StatRow[]; days: string[]; st
   const top = Object.entries(m).sort((a, b) => b[1].n - a[1].n).slice(0, 10)
   const max = top[0]?.[1].n || 1
   return <div className="card">
-    <h2 className="c-bad">VOC 키워드 통계 <span className="sub">고객 발화 업무 키워드 · {rs.length}건</span><span className="r">
+    <h2 className="c-bad"><HIc n="msg" />VOC 키워드 통계 <span className="sub">고객 발화 업무 키워드 · {rs.length}건</span><span className="r">
       {teams.length > 1 && <span className="seg" role="group" aria-label="팀별 비교"><button aria-pressed={tbl} onClick={() => setTbl(!tbl)}>팀별 비교</button></span>}</span></h2>
     {!top.length ? <p className="empty">아직 분석된 통화가 없습니다.</p> : tbl && teams.length > 1 ? <div className="tw" style={{ maxHeight: 'none' }}><table className="lt" style={{ fontSize: 12.5 }}><thead><tr><th>키워드</th>{teams.map((t) => <th key={t} className="n">{t}</th>)}<th className="n">센터</th></tr></thead>
       <tbody>{top.map(([k, v]) => <tr key={k}><td><b>{k}</b></td>{teams.map((t) => { const x = stats.filter((r) => r.team === t), n = x.filter((r) => r.kw?.includes(k)).length; return <td key={t} className="n">{n}건 <span className="mute">{x.length ? Math.round(100 * n / x.length) : 0}%</span></td> })}<td className="n"><b>{v.n}건</b></td></tr>)}</tbody></table></div>
@@ -159,7 +163,7 @@ export function CoachDialog({ me, rows, sets, onClose }: { me: Me; rows: QRow[];
   const ack = async () => { await api('/coachings/acks', { method: 'POST', json: { day } }); refetch() }
   return (
     <dialog open style={{ position: 'fixed', inset: 0, right: 'var(--wisen-dock-w, 0px)', margin: 'auto', maxWidth: 'min(900px, calc(100vw - var(--wisen-dock-w, 0px) - 32px))', zIndex: 40, maxHeight: '86vh', overflow: 'auto' }}>
-      <h2>오늘의 코칭 · {me.name} ({me.team})</h2>
+      <h2><HIc n="star" />오늘의 코칭 · {me.name} ({me.team})</h2>
       <CoachView agId={me.id} agName={me.name} rows={rows} rub={rubOfTeam(sets, me.team)} stamp={stamp} />
       <div className="row">{day && (ak ? <span className="g" style={{ fontWeight: 700 }}>✓ {ak.slice(11)} 확인함</span> : <button className="pri" onClick={ack}>확인했습니다</button>)}
         <button onClick={() => setStamp(nowStr() + ':' + Math.random().toString(36).slice(2, 5))}>다시 생성</button><button onClick={onClose}>닫기</button></div>
@@ -195,14 +199,14 @@ function DayChart({ days, pass }: { days: any[]; pass: number }) {
   return (
     <div className="chart" onMouseLeave={() => setHov(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="일자별 평균 점수">
-        <defs><linearGradient id="dayA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#08806d" stopOpacity=".2" /><stop offset="1" stopColor="#08806d" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="dayA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#0b8270" stopOpacity=".2" /><stop offset="1" stopColor="#0b8270" stopOpacity="0" /></linearGradient></defs>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} style={{ stroke: 'var(--line2)' }} /><text x={L - 10} y={Y(v) + 4} fontSize="11" textAnchor="end" style={{ fill: 'var(--faint)' }}>{v}</text></g>)}
-        {days.map((x, i) => { const bh = x.count / maxC * (H - T - B) * .42; return <rect key={'b' + i} x={X(i) - bw * .21} y={H - B - bh} width={bw * .42} height={bh} rx="4" fill="#08806d" opacity={i === h ? .16 : .08} /> })}
-        <line x1={L} x2={W - R} y1={Y(pass)} y2={Y(pass)} stroke="#f79009" strokeWidth="1.5" strokeDasharray="6 5" />
+        {days.map((x, i) => { const bh = x.count / maxC * (H - T - B) * .42; return <rect key={'b' + i} x={X(i) - bw * .21} y={H - B - bh} width={bw * .42} height={bh} rx="4" fill="#0b8270" opacity={i === h ? .16 : .08} /> })}
+        <line x1={L} x2={W - R} y1={Y(pass)} y2={Y(pass)} stroke="#f2a33c" strokeWidth="1.5" strokeDasharray="6 5" />
         <path d={`${line} L${pts[pts.length - 1][0]} ${H - B} L${pts[0][0]} ${H - B} Z`} fill="url(#dayA)" />
-        <path d={line} fill="none" stroke="#08806d" strokeWidth="2.5" strokeLinejoin="round" />
+        <path className="draw" pathLength={1} d={line} fill="none" stroke="#0b8270" strokeWidth="2.5" strokeLinejoin="round" />
         {hov != null && <line x1={hx} x2={hx} y1={T} y2={H - B} style={{ stroke: 'var(--line3)' }} />}
-        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} style={{ fill: 'var(--card)' }} stroke={days[i].avg < pass ? '#f79009' : '#08806d'} strokeWidth={i === h ? 3 : 2} />)}
+        {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === h ? 6 : 4} style={{ fill: 'var(--card)' }} stroke={days[i].avg < pass ? '#f2a33c' : '#0b8270'} strokeWidth={i === h ? 3 : 2} />)}
         {days.map((x, i) => <text key={'d' + i} x={X(i)} y={H - B + 18} fontSize="11" textAnchor="middle" style={{ fill: i === h ? 'var(--ink)' : 'var(--faint)' }} fontWeight={i === h ? 700 : 400}>{x.date.slice(5).replace('-', '/')}</text>)}
         {days.map((_, i) => <rect key={'h' + i} x={L + bw * i} y={0} width={bw} height={H} fill="transparent" onMouseEnter={() => setHov(i)} />)}
       </svg>

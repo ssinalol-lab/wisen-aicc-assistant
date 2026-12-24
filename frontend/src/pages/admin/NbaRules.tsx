@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import type { Me } from '../../lib/types'
 import { Chips, HeadActions, Stats } from '../../components/Ui'
 import { AssistPreview } from './AssistPreview'
+import { HIc, Ic } from '../../components/Ic'
 
 const COND: [string, string][] = [['always', '유형이 맞으면 항상'], ['keyword', '고객 발화 키워드'], ['neg', '고객 부정 감정']]
 const CN = Object.fromEntries(COND)
@@ -28,13 +29,13 @@ export default function NbaRules({ me }: { me: Me }) {
   const tname = (codes: string) => !codes ? '모든 유형' : codes.split(',').map((c) => { const t = (types || []).find((x) => x.code === c); return t ? t.small : c + '*' }).join(', ')
   return (
     <>
-      <HeadActions><span className="badge p">{all.length}개</span>{can && <button onClick={() => setEdit({ codes: '', cond: 'always', keywords: '', action: '', category: '확인', kmsNo: '', priority: 50, active: true })}>룰 추가</button>}</HeadActions>
+      <HeadActions><span className="badge p">{all.length}개</span>{can && <button onClick={() => setEdit({ codes: '', cond: 'always', keywords: '', action: '', category: '확인', kmsNo: '', priority: 50, active: true })}><Ic n="plus" />룰 추가</button>}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['NBA 룰', all.length, '', '#08806d'], ['유형 룰 (항상)', all.filter((r) => r.cond === 'always').length, '', '#0196ff'], ['키워드 룰', all.filter((r) => r.cond === 'keyword').length, '', '#7a5af8'], ['감정 룰', all.filter((r) => r.cond === 'neg').length, '', '#f79009'], ['사용 안 함', all.filter((r) => !r.active).length, '', '#98a2b3']]} />
       </div>
       <Two id="nba2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">룰 목록 <span className="sub">우선순위 순 · 통화마다 최대 4건</span><span className="r"><Chips value={cat} onChange={setCat} options={[['', '전체'], ...CATS.map((c) => [c, c] as [string, string])]} /></span></h2>
+          <h2 className="c-none"><HIc n="checks" />룰 목록 <span className="sub">우선순위 순 · 통화마다 최대 4건</span><span className="r"><Chips value={cat} onChange={setCat} options={[['', '전체'], ...CATS.map((c) => [c, c] as [string, string])]} /></span></h2>
           <input type="search" className="full" placeholder="액션·유형 코드·키워드 검색" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="tw" style={{ marginTop: 10 }}><table className="lt tNba"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 64 }}>구분</th><th>다음 할 일</th><th style={{ width: 160 }}>적용 유형</th><th style={{ width: 170 }}>조건</th><th style={{ width: 56 }}>순위</th></tr></thead>
             <tbody>{rows.map((r) => <tr key={r.id} data-click className={(edit?.id === r.id ? 'sel ' : '') + (r.active ? '' : 'off')} onClick={() => setEdit({ ...r, kmsNo: r.kmsNo ?? '' })}>
@@ -46,7 +47,7 @@ export default function NbaRules({ me }: { me: Me }) {
         </div>
         <div className="rcol">
           <div className="card">
-            <h2 className="c-vio">룰 편집 {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
+            <h2 className="c-vio"><HIc n="edit" />룰 편집 {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
             {edit ? <div className="form">
               <label><span>다음 할 일</span><textarea rows={2} value={edit.action} onChange={(e) => setEdit({ ...edit, action: e.target.value })} /></label>
               <div className="g2">

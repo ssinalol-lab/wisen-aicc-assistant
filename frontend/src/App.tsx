@@ -28,6 +28,7 @@ import Audit from './pages/admin/Audit'
 import Scripts from './pages/admin/Scripts'
 import NbaRules from './pages/admin/NbaRules'
 import RecStats from './pages/admin/RecStats'
+import { Ic, type IcName } from './components/Ic'
 
 type Menu = { n: string; feat?: string; tabs: [string, string, string?][] }
 
@@ -47,6 +48,14 @@ const ADMIN: Menu[] = [
   { n: 'Agent Assist 추천', feat: 'km', tabs: [['/admin/scripts', '상담 스크립트'], ['/admin/nba', '다음 할 일 (NBA) 룰'], ['/admin/recommend', '추천 이력 · 통계']] },
   { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/engines', '엔진 연동 설정'], ['/admin/masking', '개인정보 마스킹'], ['/admin/audit', '감사 로그']] },
 ]
+
+/** 메뉴 아이콘 */
+const NAV_IC: Record<string, IcName> = { '대시보드': 'grid', '상담 지원': 'headset', '품질 관리': 'clip' }
+const TAB_IC: Record<string, IcName> = {
+  '/admin/users': 'user', '/admin/roles': 'lock', '/admin/rubric': 'clip', '/admin/coaching': 'star', '/admin/kms': 'book', '/admin/types': 'tag', '/admin/index': 'search',
+  '/admin/keywords': 'layers', '/admin/scenarios': 'screen', '/admin/scripts': 'file', '/admin/nba': 'checks', '/admin/recommend': 'trend', '/admin/guide': 'msg', '/admin/sys': 'link',
+  '/admin/engines': 'cpu', '/admin/masking': 'shield', '/admin/audit': 'clock',
+}
 
 export default function App() {
   const qc = useQueryClient()
@@ -118,7 +127,7 @@ export default function App() {
         {isAdmin && <span className="adm">ADMIN</span>}
         {authed && !isAdmin && menus.length > 0 && <nav className="nav">
           {menus.map((m) => (
-            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
+            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{NAV_IC[m.n] && <Ic n={NAV_IC[m.n]} />}{m.n}</button>
           ))}
         </nav>}
         <span className="sp" />
@@ -127,7 +136,7 @@ export default function App() {
         {authed && me && <AssistButton />}
         <HelpButton />
         <ThemeButton />
-        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}>{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
+        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}><Ic n={isAdmin ? 'headset' : 'sliders'} />{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
         <button className="who whoB" onClick={() => setLogin(true)} aria-label="계정 전환"><span className="av">{authed ? me?.name?.[0] || '·' : '?'}</span>{authed && me ? <span><b>{me.name}</b> · {me.roleName}<small> · {me.team}</small></span> : <b>로그인</b>}</button>
       </header>
       {login && <LoginDialog accounts={accounts || []} cur={authed ? currentUserId() : ''} onOk={switchUser} onLogout={authed ? logout : undefined} onClose={authed ? () => setLogin(false) : undefined} />}
@@ -140,7 +149,7 @@ export default function App() {
         <div className="ashell">
           <aside className="aside" aria-label="어드민 메뉴">
             {adminMenus.map((m) => <div className="grp" key={m.n}><b>{m.n}</b>
-              {m.tabs.map(([p, n]) => <NavLink key={p} to={p} className={({ isActive }) => (isActive ? 'active' : '')}>{n}</NavLink>)}</div>)}
+              {m.tabs.map(([p, n]) => <NavLink key={p} to={p} className={({ isActive }) => (isActive ? 'active' : '')}><Ic n={TAB_IC[p] || 'grid'} />{n}</NavLink>)}</div>)}
             <div className="ver"><b>WiseN Admin v1.0</b>BMT 환경 · PostgreSQL</div>
           </aside>
           <div className="amain">

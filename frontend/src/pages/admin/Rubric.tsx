@@ -6,6 +6,7 @@ import { Splitter } from '../../components/Split'
 import { StatusBadge } from '../../components/Badges'
 import { grade, type RItem, type Rub } from '../../lib/qa'
 import { useRubrics } from '../../lib/useQa'
+import { HIc, Ic } from '../../components/Ic'
 
 const MN: Record<string, string> = { kw_all: '키워드 모두 포함', kw_any: '키워드 하나 이상', kw_ban: '금지어 (감지 시 0점)', order: '순서 (앞쪽 N번째 발화 안)', kms: 'KMS 일치 (의미 유사도)', cond: '핵심 조건 (기간·금액·횟수)', pii: '개인정보 복창 (감지 시 0점)', ipcc: 'IPCC 통계 (전사 외)' }
 const SN: Record<string, string> = { all: '통화 전체', first: '처음', last: '마지막' }
@@ -89,7 +90,7 @@ export default function Rubric({ me }: { me: Me }) {
     <main id="rub" ref={ref}>
       {msg && <div className="flash" style={{ gridColumn: '1/-1' }}>{msg}</div>}
       <div className="card" id="rsCard">
-        <h2>루브릭 목록 · 적용 팀 <span className="r">{S.list.length}개</span></h2>
+        <h2><HIc n="clip" />루브릭 목록 · 적용 팀 <span className="r">{S.list.length}개</span></h2>
         <div className="rsG">
           <div>
             <div className="fld2" style={{ gridTemplateColumns: '110px minmax(0,1fr)' }}><label htmlFor="rsSel">편집할 루브릭</label>
@@ -107,14 +108,14 @@ export default function Rubric({ me }: { me: Me }) {
               <div className="row"><button className="pri" disabled={busy} onClick={okSet}>{mode === 'new' ? '만들기' : '변경'}</button><button onClick={() => setMode(null)}>취소</button></div></div>}
           </div>
           <div>
-            <h2>적용 팀</h2>
+            <h2><HIc n="users" />적용 팀</h2>
             {S.teams.length ? S.teams.map((t) => { const o = S.list.find((y) => y.teams.includes(t)); return <label key={t} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', margin: '3px 16px 3px 0', fontSize: 14 }}>
               <input type="checkbox" disabled={!can || busy} checked={cur.teams.includes(t)} onChange={(e) => setTeam(t, e.target.checked)} /> <b>{t}</b> <span className="mute" style={{ fontSize: 12 }}>{S.teamAgents[t] || 0}명 · 현재 {o ? o.name : S.list.find((y) => y.id === S.def)?.name}</span></label> })
               : <p className="empty">상담사가 속한 팀이 없습니다.</p>}
             <p className="note">팀마다 루브릭 하나만 적용됩니다. 체크하면 그 팀이 이 루브릭으로 옮겨 오고, 어느 루브릭에도 지정되지 않은 팀은 기본 루브릭으로 평가합니다. 바꾸면 바로 다시 채점합니다.</p>
           </div>
           <div>
-            <h2>버전 이력</h2>
+            <h2><HIc n="clock" />버전 이력</h2>
             {vers.length ? vers.map((h) => <div key={h.version} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px dashed var(--line)', fontSize: 12.5, flexWrap: 'wrap' }}>
               <b>v{h.version}</b><span>{new Date(h.at).toLocaleString('ko-KR')}</span><span>{h.byName}</span><span style={{ flex: 1, minWidth: 140 }}>{h.memo}</span>
               {h.current ? <b className="g">현재</b> : can && <button className="sm" onClick={() => loadVer(h.version)}>이 버전 불러오기</button>}</div>) : <p className="empty">아직 없음</p>}
@@ -125,21 +126,21 @@ export default function Rubric({ me }: { me: Me }) {
 
       <section className="col" id="rbL">
         <div className="card">
-          <h2>평가 표준 · {cur.name} v{cur.version}</h2>
+          <h2><HIc n="checks" />평가 표준 · {cur.name} v{cur.version}</h2>
           <div className="fld2" style={{ gridTemplateColumns: '110px minmax(0,1fr)' }}><label htmlFor="rStd">평가 표준</label>
             <select id="rStd" disabled={!can} value={D.std || '자체 기준'} onChange={(e) => setD({ ...D, std: e.target.value })}>{stds.map((s) => <option key={s} value={s}>{s === 'KSQI' ? 'KSQI 콜센터 부문' : s}</option>)}</select></div>
           <p className="cl" style={{ margin: '8px 0 0', fontSize: 13.5 }}>{STD_NOTE[D.std] || <><b>자체 기준</b>: 팀 업무에 맞춰 항목·배점·합격 점수를 직접 정한 루브릭입니다.</>}</p>
           <p className="note">평가 표준과 아래 판정 기준·평가 항목은 지금 고른 루브릭에만 적용되고, 저장하면 그 루브릭의 새 버전이 됩니다.</p>
-          <h2 style={{ marginTop: 12 }}>채점 엔진 · 모든 루브릭 공통</h2>
+          <h2 style={{ marginTop: 12 }}><HIc n="cpu" />채점 엔진 · 모든 루브릭 공통</h2>
           <div className="fld2" style={{ gridTemplateColumns: '110px minmax(0,1fr)' }}><label htmlFor="rEng">채점 엔진</label>
             <select id="rEng" value={S.engine} disabled><option value="llm">LLM (평가기준 → 프롬프트){S.model ? ` · ${S.model}` : ''}</option><option value="rule">규칙 엔진</option></select></div>
           <p className="note">{S.engine === 'llm' ? `WiseN sLLM(${S.model})이 평가기준 전체와 전사, 기준 지식을 받아 채점합니다. 응답 실패·형식 오류 시 규칙 엔진 결과로 대체합니다.` : 'sLLM 이 연결되지 않아 규칙 엔진으로 채점합니다. 서버 설정(LLM_BASE_URL)에서 sLLM 을 연결하면 LLM 채점으로 바뀌고, 프롬프트와 응답 형식은 그대로입니다.'}</p>
         </div>
         <div className="card">
-          <h2>판정 기준</h2>
+          <h2><HIc n="sliders" />판정 기준</h2>
           {SL.map(([k, n, lo, hi, st]) => <div className="fld2" key={k}><label htmlFor={'th_' + k}>{n}</label><input type="range" id={'th_' + k} min={lo} max={hi} step={st} disabled={!can} value={D.th[k]} onChange={(e) => setD({ ...D, th: { ...D.th, [k]: +e.target.value } })} /><b>{D.th[k]}{k === 'conf' ? '%' : '점'}</b></div>)}
           <p className="note">총점이 2차 검수 기준보다 낮거나, “중대 항목”이 감점되거나, AI 판단 신뢰도가 기준보다 낮은 통화는 QA 담당자 검수로 보냅니다.</p>
-          <h2 style={{ marginTop: 12 }}>등급 구간</h2>
+          <h2 style={{ marginTop: 12 }}><HIc n="trend" />등급 구간</h2>
           {GR.map(([k, n, lo]) => <div className="fld2" key={k}><label htmlFor={'g_' + k}>{n}</label><input type="range" id={'g_' + k} min={lo} max={100} step={1} disabled={!can} value={D.th[k]} onChange={(e) => setD({ ...D, th: { ...D.th, [k]: +e.target.value } })} /><b>{D.th[k]}점</b></div>)}
           {can && <><label className="fld" htmlFor="rNote" style={{ marginTop: 8, display: 'block' }}>변경 메모 (버전 이력에 남김)</label><input id="rNote" style={{ width: '100%' }} placeholder="예: 공감 표현 배점 10 → 15" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="row"><button className="pri" disabled={busy} onClick={() => save(`판정 기준 저장 (합격 ${D.th.pass} · 검수 ${D.th.review} · 신뢰도 ${D.th.conf}%)`)}>{busy ? '저장·재채점 중…' : '새 버전으로 저장 후 재채점'}</button>{dirty && <button onClick={() => setD(structuredClone(cur.rubric))}>변경 취소</button>}</div></>}
@@ -151,8 +152,8 @@ export default function Rubric({ me }: { me: Me }) {
 
       <section className="col" id="rbR">
         <div className="card">
-          <h2>평가 항목 · {cur.name} v{cur.version} <span className="r">{on.length}개 항목 · 배점 합 {sum}</span></h2>
-          <div className="tb">{can && <><button onClick={() => setEdit({ i: null, I: { id: 'i' + Date.now().toString(36), a: '상담태도', n: '', w: 5, m: 'kw_any', s: 'all', k: 1, kw: '', tip: '', crit: false, on: true } })}>항목 추가</button><button disabled={busy} onClick={restore}>기본값 복원</button></>}<button onClick={exp}>내보내기</button></div>
+          <h2><HIc n="clip" />평가 항목 · {cur.name} v{cur.version} <span className="r">{on.length}개 항목 · 배점 합 {sum}</span></h2>
+          <div className="tb">{can && <><button onClick={() => setEdit({ i: null, I: { id: 'i' + Date.now().toString(36), a: '상담태도', n: '', w: 5, m: 'kw_any', s: 'all', k: 1, kw: '', tip: '', crit: false, on: true } })}><Ic n="plus" />항목 추가</button><button disabled={busy} onClick={restore}><Ic n="clock" />기본값 복원</button></>}<button onClick={exp}><Ic n="download" />내보내기</button></div>
           {sum !== 100 && <div className="sumw bad">배점 합이 {sum}점입니다. 100점 기준으로 환산해 채점합니다.</div>}
           <div className="tw" style={{ maxHeight: 'none' }}><table className="lt"><thead><tr><th>영역</th><th>평가 항목</th><th>배점</th><th>평가 방식</th><th>판정 조건</th><th>중대</th><th>사용</th><th></th></tr></thead>
             <tbody>{D.items.map((I, i) => <tr key={I.id}>
@@ -167,9 +168,9 @@ export default function Rubric({ me }: { me: Me }) {
 
       <div className="rbBot">
         <div className="card">
-          <h2>시험 채점</h2>
+          <h2><HIc n="spark" />시험 채점</h2>
           <p className="note" style={{ marginTop: 0 }}>시나리오 대본으로 지금 기준을 바로 시험합니다. 저장 전 변경 내용도 반영됩니다.</p>
-          <div className="tb" style={{ marginTop: 8 }}><button className="pri" disabled={S.engine !== 'llm'} title={S.engine !== 'llm' ? 'sLLM 이 연결되면 쓸 수 있습니다' : ''}>LLM으로 시험 채점</button><button onClick={() => setPrompt(test?.prompt || '')}>평가 프롬프트 보기</button></div>
+          <div className="tb" style={{ marginTop: 8 }}><button className="pri" disabled={S.engine !== 'llm'} title={S.engine !== 'llm' ? 'sLLM 이 연결되면 쓸 수 있습니다' : ''}><Ic n="spark" />LLM으로 시험 채점</button><button onClick={() => setPrompt(test?.prompt || '')}><Ic n="file" />평가 프롬프트 보기</button></div>
           <div className="tb"><select aria-label="시나리오" value={scn} onChange={(e) => setScn(e.target.value)}>{scns.filter((s) => s.id !== 'NEW').map((s) => <option key={s.id} value={s.id}>{s.id} · {s.title}</option>)}</select>
             <select aria-label="응대 변형" value={vr} onChange={(e) => setVr(e.target.value)}><option value="">표준 응대</option>{Object.entries(S.variants).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
           {r && <><div className="qsc" style={{ marginTop: 6 }}><span className="big">{r.total}</span><span className={'gr ' + g}>{g}</span><StatusBadge s={r.status} /><span className="mute" style={{ fontSize: 12.5 }}>신뢰도 {r.conf}% · 규칙 엔진</span></div>
@@ -177,7 +178,7 @@ export default function Rubric({ me }: { me: Me }) {
             {r.reasons.length > 0 && <p className="note w">검수 사유: {r.reasons.join(' · ')}</p>}</>}
         </div>
         <div className="card">
-          <h2>변경 이력</h2>
+          <h2><HIc n="clock" />변경 이력</h2>
           {logs.length ? logs.slice(0, 30).map((x) => <div key={x.id} style={{ padding: '4px 0', borderBottom: '1px dashed var(--line)', fontSize: 12.5 }}><b>{new Date(x.at).toLocaleString('ko-KR')}</b> {x.actorName || x.actor} · {x.message}</div>) : <p className="empty">아직 없음</p>}
         </div>
       </div>

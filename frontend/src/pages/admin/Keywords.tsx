@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import type { Me } from '../../lib/types'
 import { Chips, HeadActions, Stats } from '../../components/Ui'
 import { Utter } from '../../components/Hl'
+import { HIc, Ic } from '../../components/Ic'
 
 const SRC: Record<string, string> = { type: '상담유형', kms: 'KMS 말머리', user: '등록' }
 const CATS = ['상품·주문', '결제·포인트', '배송', '회원·로그인', '복지 서비스', '기본']
@@ -42,13 +43,13 @@ export default function Keywords({ me }: { me: Me }) {
   const testTerms = effTerms.filter((w) => tr?.masked?.includes(w))
   return (
     <>
-      <HeadActions><span className="badge p">업무용어 {eff?.total ?? '…'}개 적용 중</span>{can && <><button onClick={() => setEdit(blank('term'))}>업무용어 추가</button><button onClick={() => setEdit(blank('stop'))}>제외어 추가</button></>}</HeadActions>
+      <HeadActions><span className="badge p">업무용어 {eff?.total ?? '…'}개 적용 중</span>{can && <><button onClick={() => setEdit(blank('term'))}><Ic n="plus" />업무용어 추가</button><button onClick={() => setEdit(blank('stop'))}><Ic n="plus" />제외어 추가</button></>}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['적용 중 업무용어', eff?.total ?? '…', '', '#08806d'], ['상담유형에서 자동', eff?.bySource?.type ?? '…', '', '#0196ff'], ['KMS 말머리에서 자동', eff?.bySource?.kms ?? '…', '', '#7a5af8'], ['등록 업무용어', terms.length, '', '#2f5bff'], ['제외어', stops.length, '', '#98a2b3'], ['STT 사전 내보내기', voc?.count ?? '…', voc ? `${(voc.bytes / 1024).toFixed(1)}KB / 50KB` : '', '#f79009']]} />
       </div>
       <Two id="kw2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">키워드 <span className="r"><Chips value={view} onChange={(v) => { setView(v); setEdit(null) }} options={[['term', `등록 업무용어 ${terms.length}`], ['stop', `제외어 ${stops.length}`], ['all', `적용 중 전체 ${eff?.total ?? ''}`]]} /></span></h2>
+          <h2 className="c-none"><HIc n="layers" />키워드 <span className="r"><Chips value={view} onChange={(v) => { setView(v); setEdit(null) }} options={[['term', `등록 업무용어 ${terms.length}`], ['stop', `제외어 ${stops.length}`], ['all', `적용 중 전체 ${eff?.total ?? ''}`]]} /></span></h2>
           <div className="row" style={{ gap: 8 }}>
             <input type="search" className="full" style={{ flex: 1 }} placeholder="키워드 검색" value={q} onChange={(e) => setQ(e.target.value)} />
             {view === 'term' && <select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">모든 분류</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select>}
@@ -66,7 +67,7 @@ export default function Keywords({ me }: { me: Me }) {
         </div>
         <div className="rcol">
           <div className="card">
-            <h2 className="c-vio">{edit ? (edit.kind === 'term' ? '업무용어' : '제외어') + (edit.id ? ' 편집' : ' 추가') : '키워드 편집'} {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
+            <h2 className="c-vio"><HIc n="edit" />{edit ? (edit.kind === 'term' ? '업무용어' : '제외어') + (edit.id ? ' 편집' : ' 추가') : '키워드 편집'} {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
             {edit ? <div className="form">
               <label><span>키워드</span><input type="text" value={edit.word} onChange={(e) => setEdit({ ...edit, word: e.target.value })} placeholder={edit.kind === 'term' ? '예: 선택적복지' : '예: 문의'} /></label>
               {edit.kind === 'term' && <div className="g2">
@@ -86,17 +87,17 @@ export default function Keywords({ me }: { me: Me }) {
             {msg && <div className="flash" style={{ marginTop: 12 }}>{msg}</div>}
           </div>
           <div className="card">
-            <h2 className="c-ok">대화록 표시 시험 <span className="sub">업무용어 밑줄 · 개인정보 마스킹</span></h2>
+            <h2 className="c-ok"><HIc n="msg" />대화록 표시 시험 <span className="sub">업무용어 밑줄 · 개인정보 마스킹</span></h2>
             <textarea rows={3} style={{ width: '100%' }} value={tq} onChange={(e) => setTq(e.target.value)} />
             {tr && <div className="kwtest"><Utter t={tr.masked} terms={effTerms} /></div>}
             {tr && <p className="note" style={{ marginTop: 6 }}>업무용어 {testTerms.length}개{testTerms.length ? ` (${testTerms.slice(0, 8).join(', ')})` : ''} · 마스킹 {tr.count}건{tr.hits.length ? ` (${tr.hits.map((h: any) => h.name + ' ' + h.count).join(', ')})` : ''}</p>}
           </div>
           <div className="card">
-            <h2 className="c-warn">STT 사전 내보내기 <span className="sub">Amazon Connect · Contact Lens 커스텀 어휘</span></h2>
+            <h2 className="c-warn"><HIc n="download" />STT 사전 내보내기 <span className="sub">Amazon Connect · Contact Lens 커스텀 어휘</span></h2>
             {voc && <>
               <p style={{ margin: '0 0 8px' }}>업무용어 <b>{voc.count}</b>개 · {(voc.bytes / 1024).toFixed(1)}KB {voc.bytes > voc.limitBytes ? <span className="b">(50KB 초과, 나눠서 등록)</span> : <span className="mute">/ 50KB</span>}</p>
               {voc.skipped.length > 0 && <p className="note b" style={{ marginTop: 0 }}>표기 때문에 뺀 {voc.skipped.length}개: {voc.skipped.map((s: any) => s.word).join(', ')} · {voc.skipped[0].why}</p>}
-              <div className="row end"><button className="pri" onClick={download} disabled={!voc.count}>txt 받기</button></div>
+              <div className="row end"><button className="pri" onClick={download} disabled={!voc.count}><Ic n="download" />txt 받기</button></div>
             </>}
             <p className="note">탭으로 나눈 Phrase · IPA · SoundsLike · DisplayAs 형식입니다. 한국어는 Phrase 만 쓰고(IPA·SoundsLike 는 무시됨), 한글·영문 소문자·하이픈·마침표만 쓸 수 있어 숫자·공백이 든 용어는 뺍니다. Amazon Connect 콘솔의 어휘(Vocabularies)에 ko-KR 기본 어휘로 올리면 Contact Lens 실시간·통화 후 분석에 함께 적용됩니다.</p>
           </div>

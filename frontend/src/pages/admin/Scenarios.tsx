@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Two } from '../../components/Split'
 import { api } from '../../lib/api'
 import { HeadActions, Stats } from '../../components/Ui'
+import { HIc, Ic } from '../../components/Ic'
 
 type Line = { r: 'a' | 'c'; t: string }
 type Scn = { id: string; title: string; lines: Line[] }
@@ -42,21 +43,21 @@ export default function Scenarios() {
   const editing = isNew || !!cur
   return (
     <>
-      <HeadActions><span className="badge p">{rows.length}개</span><button className="pri" onClick={add}>시나리오 추가</button></HeadActions>
+      <HeadActions><span className="badge p">{rows.length}개</span><button className="pri" onClick={add}><Ic n="plus" />시나리오 추가</button></HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['시나리오', rows.length, '', '#08806d'], ['대본 줄', rows.reduce((a, s) => a + s.lines.length, 0), '', '#0196ff'], ['평균 줄 수', rows.length ? Math.round(rows.reduce((a, s) => a + s.lines.length, 0) / rows.length) : 0, '', '#12b76a']]} />
         <p className="note" style={{ margin: '8px 0 0' }}>실제 STT 연동 전까지 상담 화면에서 통화를 흉내 내는 재생용 대본입니다. 운영에서는 실시간 STT 전사가 이 자리를 대신하고, 이 목록은 데모·교육용으로만 남깁니다.</p>
       </div>
       <Two id="scn2" def={760} min={480} max={1200}>
         <div className="card">
-          <h2 className="c-none">시나리오 목록</h2>
+          <h2 className="c-none"><HIc n="screen" />시나리오 목록</h2>
           <div className="tw"><table className="lt"><thead><tr><th style={{ width: 70 }}>ID</th><th>제목</th><th className="n">줄</th><th>첫 고객 발화</th></tr></thead>
             <tbody>{rows.map((s) => <tr key={s.id} data-click onClick={() => open(s)} className={sel === s.id ? 'sel' : ''}>
               <td className="n">{s.id}</td><td><b>{s.title}</b></td><td className="n">{s.lines.length}</td>
               <td className="mute" style={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.lines.find((l) => l.r === 'c')?.t}</td></tr>)}</tbody></table></div>
         </div>
         <div className="card">
-          <h2 className="c-vio">{isNew ? '새 시나리오' : cur ? `${cur.id} 편집` : '시나리오 편집'}</h2>
+          <h2 className="c-vio"><HIc n="edit" />{isNew ? '새 시나리오' : cur ? `${cur.id} 편집` : '시나리오 편집'}</h2>
           {!editing ? <p className="empty">왼쪽에서 시나리오를 고르거나 [시나리오 추가]를 누르세요.</p> : <div className="form">
             {isNew && <label><span>ID</span><input type="text" placeholder="비우면 자동 (S13 …)" value={id} onChange={(e) => setId(e.target.value)} /></label>}
             <label><span>제목</span><input type="text" placeholder="예: 포인트 결제 주문 취소 문의" value={title} onChange={(e) => setTitle(e.target.value)} /></label>

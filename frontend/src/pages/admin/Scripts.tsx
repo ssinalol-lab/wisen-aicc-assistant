@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import type { Me } from '../../lib/types'
 import { Chips, HeadActions, Stats } from '../../components/Ui'
 import { AssistPreview } from './AssistPreview'
+import { HIc, Ic } from '../../components/Ic'
 
 export const STAGES: [string, string][] = [['open', '첫인사'], ['verify', '본인확인'], ['empathy', '공감·사과'], ['guide', '안내'], ['hold', '대기'], ['close', '마무리']]
 const SN = Object.fromEntries(STAGES)
@@ -23,13 +24,13 @@ export default function Scripts({ me }: { me: Me }) {
   const tname = (codes: string) => !codes ? '모든 유형' : codes.split(',').map((c) => { const t = (types || []).find((x) => x.code === c); return t ? t.small : (types || []).find((x) => x.code.startsWith(c)) ? `${c}*` : c }).join(', ')
   return (
     <>
-      <HeadActions><span className="badge p">{all.length}개</span>{can && <button onClick={() => setEdit({ codes: '', stage: 'guide', title: '', body: '', keywords: '', kmsNo: '', sortNo: 50, active: true })}>스크립트 추가</button>}</HeadActions>
+      <HeadActions><span className="badge p">{all.length}개</span>{can && <button onClick={() => setEdit({ codes: '', stage: 'guide', title: '', body: '', keywords: '', kmsNo: '', sortNo: 50, active: true })}><Ic n="plus" />스크립트 추가</button>}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['스크립트', all.length, '', '#08806d'], ['유형 안내', all.filter((s) => s.stage === 'guide').length, '', '#0196ff'], ['공통 (인사·확인·마무리 등)', all.filter((s) => !s.codes).length, '', '#12b76a'], ['사용 안 함', all.filter((s) => !s.active).length, '', '#98a2b3']]} />
       </div>
       <Two id="scr2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">스크립트 목록 <span className="sub">{rows.length} / {all.length}개</span><span className="r"><Chips value={st} onChange={setSt} options={[['', '전체'], ...STAGES]} /></span></h2>
+          <h2 className="c-none"><HIc n="file" />스크립트 목록 <span className="sub">{rows.length} / {all.length}개</span><span className="r"><Chips value={st} onChange={setSt} options={[['', '전체'], ...STAGES]} /></span></h2>
           <input type="search" className="full" placeholder="제목·문구·유형 코드·키워드 검색" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="tw" style={{ marginTop: 10 }}><table className="lt tScr"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 84 }}>단계</th><th>제목 · 문구</th><th style={{ width: 170 }}>적용 유형</th><th style={{ width: 150 }}>키워드</th><th style={{ width: 60 }}>근거</th></tr></thead>
             <tbody>{rows.map((s) => <tr key={s.id} data-click className={(edit?.id === s.id ? 'sel ' : '') + (s.active ? '' : 'off')} onClick={() => setEdit({ ...s, kmsNo: s.kmsNo ?? '' })}>
@@ -40,7 +41,7 @@ export default function Scripts({ me }: { me: Me }) {
         </div>
         <div className="rcol">
           <div className="card">
-            <h2 className="c-vio">스크립트 편집 {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
+            <h2 className="c-vio"><HIc n="edit" />스크립트 편집 {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
             {edit ? <div className="form">
               <div className="g2">
                 <label><span>단계</span><select value={edit.stage} onChange={(e) => setEdit({ ...edit, stage: e.target.value })}>{STAGES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>

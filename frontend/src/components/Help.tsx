@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { MANUAL, manualFor, type MSec } from '../lib/manual'
+import { HIc } from './Ic'
 
 /** 매뉴얼 블록 하나를 그린다 (p · h3 · note · ul · ol · tbl) */
 function Block({ x }: { x: any[] }) {
@@ -63,7 +64,7 @@ export default function ManualPage() {
   const [q, setQ] = useState('')
   return (
     <main id="guide">
-      <aside className="card" id="gNav"><h2>목차</h2>
+      <aside className="card" id="gNav"><h2><HIc n="layers" />목차</h2>
         <input type="search" className="hq" placeholder="검색" value={q} onChange={(e) => setQ(e.target.value)} />
         <nav id="gToc">{MANUAL.map((s) => <a key={s.id} href={'#' + s.id} onClick={(e) => { e.preventDefault(); setQ(''); setTimeout(() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}>{s.t}</a>)}</nav>
         <div className="row"><button onClick={() => window.print()}>인쇄 · PDF</button></div></aside>

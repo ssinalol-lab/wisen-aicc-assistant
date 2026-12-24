@@ -83,8 +83,13 @@ public class CallService {
             s.ops = ops; s.script = new ArrayList<>(scenarios.variant(sc.lines(), ops, me.name()));
         } else { s.scenarioId = "NEW"; s.title = "새 통화 (직접 입력)"; }
         sessions.put(s.id, s);
-        audit.log(me.id(), "call", "통화 생성: " + s.id + " " + s.title);
         return s;
+    }
+
+    /** 통화 시작 시각과 감사 로그를 처음 한 번만 남긴다. 상담 화면을 열기만 하고 시작하지 않은 통화는 기록하지 않는다. */
+    private void begin(Session s) {
+        synchronized (s) { if (s.startedAt != 0) return; s.startedAt = System.currentTimeMillis(); }
+        audit.log(s.agentId, "call", "통화 시작: " + s.id + " " + s.title);
     }
 
     public Session get(String id) { Session s = sessions.get(id); if (s == null) throw ApiException.notFound("통화 " + id); return s; }
@@ -113,7 +118,7 @@ public class CallService {
         if (speed != null) s.speed = Math.max(0, Math.min(4, speed));
         if (s.playing) return;
         if (s.idx >= s.script.size()) throw ApiException.bad("재생할 대본이 없습니다");
-        s.playing = true; if (s.startedAt == 0) s.startedAt = System.currentTimeMillis();
+        s.playing = true; begin(s);
         status(s, "통화 중"); scheduleNext(s, 50);
     }
 
@@ -121,7 +126,7 @@ public class CallService {
 
     public void step(Session s) {
         if (s.playing || s.ended || s.idx >= s.script.size()) return;
-        if (s.startedAt == 0) s.startedAt = System.currentTimeMillis();
+        begin(s);
         status(s, "통화 중"); typeLine(s, s.script.get(s.idx++), () -> {});
     }
 
@@ -179,7 +184,7 @@ public class CallService {
                 s.segments.add(seg); send(s, "segment", seg); return;
             }
         }
-        if (s.startedAt == 0) { s.startedAt = System.currentTimeMillis(); status(s, "통화 중"); }
+        if (s.startedAt == 0) { begin(s); status(s, "통화 중"); }
         var mk = Text.mask(l.t());
         s.lines.add(l);
         if ("c".equals(l.r()) && "-".equals(s.customer)) { Matcher m = CUST_NAME.matcher(l.t()); if (m.find()) { String nm = m.group(1); s.customer = nm.charAt(0) + "*" + nm.substring(2) + " (본인확인)"; } }
@@ -203,7 +208,7 @@ public class CallService {
     public void recordingStarted(Session s, double sec, int rate, int ch, String label) {
         if (s.task != null) s.task.cancel(false);
         s.src = label; s.playing = true; s.recordingSec = sec;
-        if (s.startedAt == 0) s.startedAt = System.currentTimeMillis();
+        begin(s);
         status(s, "통화 중");
         send(s, "recording", Map.of("state", "streaming", "seconds", sec, "sourceRate", rate, "channels", ch, "position", 0));
     }

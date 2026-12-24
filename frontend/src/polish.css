@@ -1,0 +1,160 @@
+/* WiseN 개선 디자인 (2026-12-25, Figma "개선안")
+   demo.css·app.css·theme.css 위에 마지막으로 덮어 쓴다. 구성·동작은 그대로 두고 색·여백·모서리·그림자·아이콘·움직임만 바꾼다.
+   되돌리려면 main.tsx 의 import './polish.css' 한 줄을 뺀다. */
+:root{
+  --bg:#f3f6f6;--sub:#f7f9fa;--sub2:#eff3f4;--soft:#e7f5f1;--soft2:#cdebe2;--ink:#0f1b2d;--ink2:#3b4758;--mute:#5d6b7e;--faint:#667386;
+  --line:#e1e8e8;--line2:#edf1f2;--line3:#cbd5d8;--co:#0b8270;--acc:#0b8270;--accD:#076152;--vio:#3b6ef5;--vioS:#eaf0fe;
+  --ok:#0b7a4b;--okC:#1fb57a;--okS:#e6f7ef;--warn:#a14c0a;--warnC:#f2a33c;--warnS:#fef3e2;--warnL:#f8dcb0;--bad:#c0362c;--badC:#f07167;--badS:#fdeeec;--badL:#f6d0cc;
+  --hlS:#fff4d6;--wave:#a9cfc5;--nav:#0a1f1e;--grad:linear-gradient(90deg,#0b8270,#25b59a);
+  --sh:0 1px 2px rgba(10,31,38,.04),0 8px 24px -8px rgba(10,31,38,.07);--voc:#bfe3d8;--pop:0 12px 32px rgba(10,31,38,.14)}
+:root[data-theme=dark]{
+  --bg:#0a100f;--card:#17231f;--sub:#1e2d29;--sub2:#263732;--soft:#17392f;--soft2:#205044;--ink:#e7eeec;--ink2:#c3cfcc;--mute:#b5c3be;--faint:#a3b2ac;
+  --line:#2f423c;--line2:#263731;--line3:#47605a;--co:#0c8a76;--acc:#45cdb3;--accD:#85e4d2;--vio:#7ea6ff;--vioS:#1a2747;
+  --ok:#4ade8b;--okC:#27c07a;--okS:#11301f;--warn:#fbbf5a;--warnC:#f2a33c;--warnS:#33260e;--warnL:#5c4518;--bad:#ff8a80;--badC:#f07167;--badS:#3a1715;--badL:#5e2522;
+  --hlS:#3a3210;--nav:#07110f;--grad:linear-gradient(90deg,#0c8a76,#1ba38b);
+  --sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px -8px rgba(0,0,0,.45);--wave:#4c675f;--voc:#2f6a5b;--pop:0 12px 32px rgba(0,0,0,.5)}
+
+/* 아이콘 */
+.ic{flex:0 0 auto;display:block}
+button:has(>.ic){display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.hic{flex:0 0 28px;height:28px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:var(--acc)}
+.card h2:has(>.hic)::before{display:none}
+.card h2:has(>.hic){align-items:center;gap:10px;font-size:15px;margin-bottom:14px}
+.card h2.ai>.hic{background:var(--grad);color:#fff}
+.card h2.c-ok>.hic{background:var(--okS);color:var(--ok)}
+.card h2.c-warn>.hic{background:var(--warnS);color:var(--warn)}
+.card h2.c-bad>.hic{background:var(--badS);color:var(--bad)}
+.card h2.c-vio>.hic{background:var(--vioS);color:var(--vio)}
+
+/* 버튼·입력 */
+button,.filebtn,select,input[type=text],input[type=number],input[type=search],textarea{border-radius:10px}
+button{transition:background .15s,border-color .15s,box-shadow .15s,color .15s,transform .15s}
+button.pri,.filebtn{box-shadow:0 4px 12px -3px rgba(11,130,112,.4)}
+button.pri:hover:not(:disabled),.filebtn:hover{box-shadow:0 6px 16px -3px rgba(11,130,112,.5)}
+:root[data-theme=dark] button.pri,:root[data-theme=dark] .filebtn{box-shadow:none}
+button:disabled{box-shadow:none}
+.filebtn{gap:7px;transition:background .15s,box-shadow .15s}
+.seg{border-radius:10px}.seg button{border-radius:8px}
+.chips button{border-radius:99px}
+input::placeholder,textarea::placeholder{color:var(--faint);opacity:.85}
+
+/* 카드·표 */
+.card{border-radius:16px;padding:18px 20px}
+.tw,.lt th:first-child,.lt th:last-child{border-radius:0}
+.lt th{background:var(--sub);padding:10px 12px;border-bottom:1px solid var(--line2)}
+.lt th:first-child{border-radius:10px 0 0 10px}.lt th:last-child{border-radius:0 10px 10px 0}
+.lt td{transition:background .12s}
+.lt tr:last-child td{border-bottom:0}
+.lt tr.sel td{background:var(--soft)}
+.lt tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--co)}
+.flash{border-radius:12px}
+
+/* 머리글·메뉴 */
+header.top .nav button{border-radius:10px;gap:8px;min-height:38px}
+header.top .nav button .ic{opacity:.75}
+header.top .nav button[aria-pressed=true]{background:#ffffff1c}
+header.top .nav button[aria-pressed=true] .ic{opacity:1;color:#5fe0c5}
+header.top .logo i{border-radius:10px}
+header.top .area,.themeB{border-color:#ffffff2e;border-radius:10px}
+.aside{padding:20px 14px;gap:16px}
+.aside a{border-radius:10px;gap:11px;padding:9px 11px;transition:background .15s,color .15s}
+.aside a::before{display:none}
+.aside a .ic{color:var(--faint);transition:color .15s}
+.aside a:hover .ic{color:var(--acc)}
+.aside a.active .ic{color:var(--co)}
+:root[data-theme=dark] .aside a.active .ic{color:var(--acc)}
+
+/* 숫자 타일 */
+.kpi{border-radius:16px;gap:14px}
+.kpi .t .hic{flex-basis:32px;height:32px;border-radius:10px}
+.kpi .t{gap:9px;font-weight:600;min-width:0}.kpi .t span:not(.hic){white-space:nowrap}
+.kpi:nth-child(2) .hic{background:var(--vioS);color:var(--vio)}
+.kpi:nth-child(3) .hic{background:var(--okS);color:var(--ok)}
+.kpi:nth-child(4) .hic{background:var(--warnS);color:var(--warn)}
+.kpi:nth-child(5) .hic{background:var(--badS);color:var(--bad)}
+.stat4>div{border-radius:16px;padding:14px 18px 14px 74px;min-height:76px;justify-content:center}
+.stat4 i.ti{left:18px;top:50%;bottom:auto;width:42px;height:42px;margin-top:-21px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--acc)}
+.stat4 i.ti.vio{background:var(--vioS);color:var(--vio)}.stat4 i.ti.ok{background:var(--okS);color:var(--ok)}
+.stat4 i.ti.pur{background:var(--purS);color:var(--pur)}.stat4 i.ti.warn{background:var(--warnS);color:var(--warn)}
+.stat4 i.ti.bad{background:var(--badS);color:var(--bad)}.stat4 i.ti.mute{background:var(--sub2);color:var(--mute)}
+.kp{border-radius:16px}
+.voc .trk i{background:var(--voc)}.voc .trk i.ng{background:var(--badC)}
+
+/* 열 경계: 평소에는 옅게, 올리면 또렷하게 */
+.split::before{background:transparent}
+.split::after{opacity:.55;border-color:var(--line3);box-shadow:none}
+.split:hover::before,.split.drag::before{background:var(--soft2)}
+.split:hover::after,.split.drag::after,.split:focus-visible::after{opacity:1}
+
+/* 어드민 목록 | 편집: 화면 맨 아래까지 채우고 표만 안에서 스크롤 (작은 화면은 예전처럼 흐른다) */
+@media(min-width:1001px){
+  .amain:has(>.page.two.sp){display:flex;flex-direction:column;min-height:calc(100vh - 60px)}
+  .amain>.page{width:100%}
+  .amain>.page.two.sp{flex:1 1 auto}
+  .amain>.page.two.sp>.card{display:flex;flex-direction:column;min-width:0}
+  .amain>.page.two.sp>.card>.tw{flex:1 1 0;min-height:320px;max-height:none!important}
+}
+.page.two.sp>.card>.empty:last-child{margin:auto;padding:32px 24px;max-width:360px;text-align:center;line-height:1.65;display:flex;flex-direction:column;align-items:center;gap:14px}
+.page.two.sp>.card>.empty:last-child::before{content:"";width:56px;height:56px;border-radius:18px;background:var(--soft) linear-gradient(var(--acc),var(--acc));
+  background:radial-gradient(var(--soft),var(--soft));box-shadow:inset 0 0 0 1px var(--soft2)}
+.page.two.sp>.card>.empty:last-child{position:relative}
+.page.two.sp>.card>.empty:last-child::after{content:"";position:absolute;top:48px;width:24px;height:24px;background:var(--acc);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13 7l4 4'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13 7l4 4'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* 상담 화면: 통화 전 안내 문구를 가운데로 */
+.wcol .chat>.empty:only-child,.wcol .reclist>.empty:only-child{margin:auto;padding:24px;max-width:340px;text-align:center;line-height:1.65}
+.wcol .apane:has(>.recs>.reclist>.empty:only-child){display:flex}
+.wcol .apane>.recs:has(>.reclist>.empty:only-child),.wcol .reclist:has(>.empty:only-child){flex:1}
+.dash .drow{margin-top:0}
+
+/* 그 밖의 다듬기 */
+#pv-slot:empty{display:none}
+.stat4{grid-template-columns:repeat(auto-fit,minmax(164px,1fr))}
+input[type=password]{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 11px;font-size:14px;min-height:36px}
+#gBody .gsec h2::before{display:none}
+.sumw.bad{background:var(--badS);border-color:var(--badL);border-radius:10px}
+:root[data-theme=dark] .lt td input[type=checkbox]:not(:checked),:root[data-theme=dark] .sw:not(:checked){background:#4a5f58}
+:root[data-theme=dark] .lt td input[type=checkbox]::after,:root[data-theme=dark] .sw::after{background:#f1f6f4}
+.lc .ln.b{stroke:var(--vio)}.lc .dot.b,.lc .dl.b{fill:var(--vio)}.lg2 i.b,.lct i.b{background:var(--vio)}
+.kps .kp:nth-child(6n+2)::before{background:var(--vio)}.kps .kp:nth-child(6n+3)::before,.kps .kp:nth-child(6n+4)::before{background:var(--okC)}
+.kps .kp:nth-child(6n+5)::before{background:var(--warnC)}.kps .kp:nth-child(6n)::before{background:var(--badC)}
+@media(min-width:1401px) and (max-width:1720px){.kpi{position:relative}.kpi .t em{position:absolute;right:20px;bottom:20px;max-width:55%}}
+
+/* 역할 권한: 내용만큼만 차지하는 촘촘한 표 + 역할별 저장 */
+.rolep{grid-template-columns:minmax(0,860px) minmax(260px,320px);align-items:start;justify-content:start}
+.rolep .lt.roles{table-layout:fixed}
+.rolep .lt.roles th{padding:9px 8px}.rolep .lt.roles td{padding:0 8px;height:44px}
+.rolep .lt.roles th:first-child,.rolep .lt.roles td:first-child{width:38%;padding-left:12px}
+.rolep .lt.roles tbody tr:hover td{background:var(--sub)}
+.rolep .lt.roles td.chg{background:var(--warnS)}
+.rolep .fn{display:flex;align-items:center;gap:10px;white-space:nowrap}.rolep .fn .ic{color:var(--faint)}.rolep .fn b{font-weight:600}
+.rsv{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rsv li{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;border-radius:12px;background:var(--sub);min-height:50px}
+.rsv li.chg{background:var(--warnS)}
+.rsv b{display:block;font-size:13.5px;line-height:1.35}.rsv small{color:var(--mute);font-size:12px}
+.rsv button{margin-left:auto}
+.rolep .note{margin:12px 0 0;line-height:1.6}
+@media(max-width:1250px){.rolep{grid-template-columns:minmax(0,1fr)}.rsv{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 움직임: 처음 나타날 때만 짧게 */
+@keyframes pUp{from{opacity:0;transform:translateY(8px)}}
+@keyframes pGrow{from{transform:scaleX(0)}}
+@keyframes pDraw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes pFade{from{opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+  .page .kpi,.page .stat4>div,.page .kps>.kp,.page>.card,.page .drow>.card,.page .stack>.card{animation:pUp .36s cubic-bezier(.2,.7,.3,1) backwards}
+  .kpi:nth-child(2),.stat4>div:nth-child(2),.kps>.kp:nth-child(2),.drow>.card:nth-child(2),.page.two>.card:last-child{animation-delay:.04s}
+  .kpi:nth-child(3),.stat4>div:nth-child(3),.kps>.kp:nth-child(3){animation-delay:.08s}
+  .kpi:nth-child(4),.stat4>div:nth-child(4),.kps>.kp:nth-child(4){animation-delay:.12s}
+  .kpi:nth-child(5),.stat4>div:nth-child(5),.kps>.kp:nth-child(5){animation-delay:.16s}
+  .kpi:nth-child(6),.stat4>div:nth-child(6),.kps>.kp:nth-child(6){animation-delay:.2s}
+  .page .trk>i,.page .bar6>i,.page .hbt>i{transform-origin:left center;animation:pGrow .6s .1s cubic-bezier(.2,.7,.3,1) backwards}
+  .chart .draw{animation:pDraw .9s .1s ease-out backwards}
+  .donut svg{animation:pFade .5s .1s backwards}
+  .flash{animation:pUp .25s backwards}
+  .kpi,.stat4>div{transition:box-shadow .2s,transform .2s}
+  .kpi:hover,.stat4>div:hover{transform:translateY(-2px);box-shadow:var(--pop)}
+  button:active:not(:disabled){transform:scale(.97)}
+}
+@media print{.card{box-shadow:none}}

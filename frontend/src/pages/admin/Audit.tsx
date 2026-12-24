@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { Av, Chips, HeadActions } from '../../components/Ui'
+import { HIc } from '../../components/Ic'
 
 const TG: Record<string, string> = { kms: '지식', types: '상담유형', feedback: '추천 피드백', search: '검색 설정', qa: 'QA', rubric: '평가기준', coaching: '코칭', user: '사용자', role: '권한', call: '통화', scenario: '시나리오' }
 
@@ -18,7 +19,7 @@ export default function Audit() {
       <HeadActions><input type="search" className="memo" placeholder="내용·사용자 검색" value={q} onChange={(e) => setQ(e.target.value)} /></HeadActions>
       <div className="page">
         <div className="card">
-          <h2 className="c-none">감사 로그 <span className="sub">최근 {list.length}건</span><span className="r"><Chips value={target} onChange={setTarget} options={[['', '전체'], ...Object.entries(TG)] as [string, string][]} /></span></h2>
+          <h2 className="c-none"><HIc n="clock" />감사 로그 <span className="sub">최근 {list.length}건</span><span className="r"><Chips value={target} onChange={setTarget} options={[['', '전체'], ...Object.entries(TG)] as [string, string][]} /></span></h2>
           <div className="tw" style={{ maxHeight: 'calc(100vh - 300px)' }}><table className="lt"><thead><tr><th style={{ width: 190 }}>일시</th><th style={{ width: 200 }}>사용자</th><th style={{ width: 120 }}>대상</th><th>내용</th></tr></thead>
             <tbody>{list.map((r) => <tr key={r.id}><td className="mute" style={{ whiteSpace: 'nowrap' }}>{new Date(r.at).toLocaleString('ko-KR')}</td><td><Av name={name(r.actor)} /><b>{name(r.actor)}</b> <span className="mute" style={{ fontSize: 12 }}>{r.actor}</span></td>
               <td><span className={'badge ' + (tc[r.target] ?? '')}>{TG[r.target] || r.target}</span></td><td>{r.message}</td></tr>)}</tbody></table></div>

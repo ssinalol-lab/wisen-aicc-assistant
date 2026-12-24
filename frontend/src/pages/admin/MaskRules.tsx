@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import type { Me } from '../../lib/types'
 import { HeadActions, Stats } from '../../components/Ui'
 import { Utter } from '../../components/Hl'
+import { HIc, Ic } from '../../components/Ic'
 
 const SAMPLE = '네 주민번호 900101-1234567 이고요, 연락처는 010 1234 5678 입니다. 환불은 국민은행 110-123-456789 로 해 주시고 카드는 1234-5678-9012-3456 이에요.'
 
@@ -30,13 +31,13 @@ export default function MaskRules({ me }: { me: Me }) {
   const hitOf = (id: number) => tr?.hits?.find((h: any) => h.id === id)?.count
   return (
     <>
-      <HeadActions><span className="badge p">{all.filter((r) => r.active).length}개 사용 중</span>{can && <button onClick={() => { setEdit(blank()); setOne(null) }}>규칙 추가</button>}</HeadActions>
+      <HeadActions><span className="badge p">{all.filter((r) => r.active).length}개 사용 중</span>{can && <button onClick={() => { setEdit(blank()); setOne(null) }}><Ic n="plus" />규칙 추가</button>}</HeadActions>
       <div className="page" style={{ paddingBottom: 0 }}>
         <Stats items={[['마스킹 규칙', all.length, '', '#08806d'], ['사용 중', all.filter((r) => r.active).length, '', '#0196ff'], ['AI QA 개인정보 판정', all.filter((r) => r.active && r.qaPii).length, '', '#7a5af8'], ['시험 문장 마스킹', tr?.count ?? 0, '건', '#f79009'], ['사용 안 함', all.filter((r) => !r.active).length, '', '#98a2b3']]} />
       </div>
       <Two id="mask2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">마스킹 규칙 <span className="sub">위에서부터 순서대로 적용 · 긴 번호를 먼저</span></h2>
+          <h2 className="c-none"><HIc n="shield" />마스킹 규칙 <span className="sub">위에서부터 순서대로 적용 · 긴 번호를 먼저</span></h2>
           <div className="tw"><table className="lt tMask"><thead><tr><th style={{ width: 54 }}>순서</th><th style={{ width: 150 }}>이름</th><th>예시 → 결과</th><th style={{ width: 150 }}>마스킹 형식</th><th style={{ width: 70 }}>QA 판정</th><th style={{ width: 64 }}>시험</th></tr></thead>
             <tbody>{all.map((r) => <tr key={r.id} data-click className={(edit?.id === r.id ? 'sel ' : '') + (r.active ? '' : 'off')} onClick={() => { setEdit({ ...r }); setOne(null) }}>
               <td className="n">{r.sortNo}</td><td><b>{r.name}</b>{!r.active && <div><span className="badge">사용 안 함</span></div>}</td>
@@ -46,7 +47,7 @@ export default function MaskRules({ me }: { me: Me }) {
         </div>
         <div className="rcol">
           <div className="card">
-            <h2 className="c-vio">{edit ? (edit.id ? '규칙 편집' : '규칙 추가') : '규칙 편집'} {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
+            <h2 className="c-vio"><HIc n="edit" />{edit ? (edit.id ? '규칙 편집' : '규칙 추가') : '규칙 편집'} {edit?.id ? <span className="r">#{edit.id}</span> : null}</h2>
             {edit ? <div className="form">
               <div className="g2">
                 <label><span>이름</span><input type="text" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="예: 카드번호" /></label>
@@ -66,7 +67,7 @@ export default function MaskRules({ me }: { me: Me }) {
             {msg && <div className="flash" style={{ marginTop: 12 }}>{msg}</div>}
           </div>
           <div className="card">
-            <h2 className="c-ok">마스킹 시험 <span className="sub">저장된 규칙 전체를 순서대로</span></h2>
+            <h2 className="c-ok"><HIc n="msg" />마스킹 시험 <span className="sub">저장된 규칙 전체를 순서대로</span></h2>
             <textarea rows={4} style={{ width: '100%' }} value={tq} onChange={(e) => setTq(e.target.value)} />
             {tr && <><div className="kwtest"><Utter t={tr.masked} /></div>
               <p className="note" style={{ marginTop: 6 }}>마스킹 {tr.count}건{tr.hits.length ? ` · ${tr.hits.map((h: any) => h.name + ' ' + h.count).join(', ')}` : ''}{tr.qaPii ? ' · 상담사가 이렇게 말하면 AI QA 개인정보 노출로 감점' : ''}</p></>}

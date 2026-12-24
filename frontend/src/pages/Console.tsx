@@ -11,8 +11,11 @@ import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
 import { Splitter } from '../components/Split'
 import { RecordingBar, type RecState } from '../components/Recording'
+import { HIc, Ic } from '../components/Ic'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null), lRef = useRef<HTMLElement>(null), rRef = useRef<HTMLElement>(null)
@@ -32,10 +35,21 @@ export default function Console({ me }: { me: Me }) {
 
   const load = async (id: string, v = vr) => {
     const s = await api<Snapshot>('/calls', { method: 'POST', json: { scenarioId: id, variants: v ? v.split(',') : [] } })
+    if (v) sessionStorage.removeItem(WAIT_KEY); else sessionStorage.setItem(WAIT_KEY, s.callId)
     useCall.getState().load(s); useCall.getState().addLog(`시나리오 선택: ${id} ${s.title}${v ? ' · 응대 ' + (VR.find((x) => x[0] === v)?.[1] || v) : ''}`)
     return s
   }
-  useEffect(() => { if (!snap || snap.agentName !== me.name) run(() => load(scn)) }, [me.id]) // eslint-disable-line
+  // 화면을 열 때마다 빈 통화가 쌓이지 않게, 이 탭에서 만들어 두고 아직 시작하지 않은 통화가 있으면 그대로 쓴다
+  const reuse = async () => {
+    const old = sessionStorage.getItem(WAIT_KEY)
+    if (!old) return false
+    try {
+      const s = await api<Snapshot>(`/calls/${old}/snapshot`)
+      if (s.startedAt || s.ended || s.agentName !== me.name || s.scenarioId !== scn) return false
+      useCall.getState().load(s); return true
+    } catch { return false }
+  }
+  useEffect(() => { if (!snap || snap.agentName !== me.name) run(async () => { if (!(await reuse())) await load(scn) }) }, [me.id]) // eslint-disable-line
 
   useEffect(() => {
     if (!snap?.startedAt || snap.ended) return
@@ -124,7 +138,7 @@ export default function Console({ me }: { me: Me }) {
             <div className="dRow"><b>STT 입력원</b><span className="stsrc">{snap.source}</span></div>
           </div>
         </div>
-        <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
+        <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
 
 
@@ -132,12 +146,12 @@ export default function Console({ me }: { me: Me }) {
         {/* 1단: STT 대화록 (인식률 확인용으로 항상 보임) */}
         <section className="wcol" id="wL" ref={lRef}>
           <div className="card grow tx">
-            <h2 className="c-bad">STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
+            <h2 className="c-bad"><HIc n="mic" />STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
             <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
             <p className="note txn">고객 말을 누르면 KMS 검색 · 점선 말풍선은 인식 중</p>
           </div>
           <div className="card nxt hot">
-            <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            <h2 className="ai"><HIc n="spark" />다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
             {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
             <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
             {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
@@ -157,7 +171,7 @@ export default function Console({ me }: { me: Me }) {
           </div>
           {<>
             {main === 'assist' && kmsDoc && <div className="card grow kread">
-              <h2>KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
+              <h2><HIc n="book" />KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
               <div className="scroll">
                 <h3 className="kt">{kmsDoc.title}</h3>
                 <p className="mute kpath">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
@@ -174,11 +188,11 @@ export default function Console({ me }: { me: Me }) {
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
-            <h2 className="ai">AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
+            <h2 className="ai"><HIc n="file" />AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
             <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
           </div>}
           {main === 'qa' && !isAgent && <div className="card grow qac">
-            <h2 className="c-ok">AI QA · 평가 결과 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '채점 중'}</span></h2>
+            <h2 className="c-ok"><HIc n="clip" />AI QA · 평가 결과 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '채점 중'}</span></h2>
             <div className="scroll"><QaNow snap={snap} /></div>
           </div>}
         </section>
@@ -188,11 +202,11 @@ export default function Console({ me }: { me: Me }) {
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR" ref={rRef}>
           <div className="card kmsC">
-            <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
+            <h2><HIc n="search" />KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
             <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} onOpen={setKmsDoc} />
           </div>
           <div className="card">
-            <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
+            <h2 className="ai"><HIc n="spark" />TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {(a.ta || kw.length > 0) && <dl className="taR">
               {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
@@ -313,7 +327,7 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
   }
   return (
     <div className="card">
-      <h2>상담 입력 <span className="r">STT: {snap.source}</span></h2>
+      <h2><HIc n="edit" />상담 입력 <span className="r">STT: {snap.source}</span></h2>
       <form className="inp2" onSubmit={add}>
         <div className="seg" role="group" aria-label="화자"><button type="button" aria-pressed={role === 'c'} onClick={() => setRole('c')}>고객</button><button type="button" aria-pressed={role === 'a'} onClick={() => setRole('a')}>상담사</button></div>
         <div className="box"><input type="text" placeholder="발화를 입력하고 Enter" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /><button className="soft sm">추가</button></div>

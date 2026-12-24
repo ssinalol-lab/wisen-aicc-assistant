@@ -5,6 +5,7 @@ import { Two } from '../components/Split'
 import { api } from '../lib/api'
 import type { Me } from '../lib/types'
 import { Av, Chips, HeadActions } from '../components/Ui'
+import { HIc, Ic } from '../components/Ic'
 
 const ST: Record<string, [string, string]> = { open: ['진행 중', 'p'], ack: ['상담사 확인', 'v'], done: ['완료', 'g'] }
 
@@ -29,17 +30,17 @@ export default function Coaching({ me, admin }: { me: Me; admin?: boolean }) {
   const cnt = (k: string) => (list || []).filter((c) => c.status === k).length
   return (
     <>
-      {admin && canCoach && <HeadActions><span className="badge p dot">진행 {cnt('open')}건</span><button className="pri" onClick={() => { setPre(''); setSel(-1); setMsg('') }}>+ 코칭 등록</button></HeadActions>}
+      {admin && canCoach && <HeadActions><span className="badge p dot">진행 {cnt('open')}건</span><button className="pri" onClick={() => { setPre(''); setSel(-1); setMsg('') }}><Ic n="plus" />코칭 등록</button></HeadActions>}
       {!admin && <div className="page" style={{ paddingBottom: 0 }}><div className="phead"><div><div className="crumb">품질 관리  ›  내 코칭</div><h1>내 코칭</h1></div></div></div>}
       {admin && weak.length > 0 && <div className="page" style={{ paddingBottom: 0 }}><div className="card">
-        <h2 className="ai">코칭이 필요한 항목 <span className="sub">AI QA 항목별 이행률 낮은 순 · 누르면 그 항목으로 코칭을 채웁니다</span></h2>
+        <h2 className="ai"><HIc n="spark" />코칭이 필요한 항목 <span className="sub">AI QA 항목별 이행률 낮은 순 · 누르면 그 항목으로 코칭을 채웁니다</span></h2>
         <div className="weak">{weak.map((w: any, i: number) => <button key={w.name} className={'wk' + (i === 0 ? ' lo' : '') + (w.rate < 85 ? ' w' : '')} onClick={() => { setPre(w.name); setSel(-1); setMsg('') }}>
           <span className="t">{w.name}{i === 0 && <span className="badge w">가장 낮음</span>}</span>
           <b>{w.rate}<small>% 이행</small></b><div className={'bar6' + (w.rate < 85 ? ' lo' : '')}><i style={{ width: `${w.rate}%` }} /></div></button>)}</div>
       </div></div>}
       <Two id="coach2" def={1000} min={560} max={1400}>
         <div className="card">
-          <h2 className="c-none">{admin ? '코칭 목록' : '받은 코칭'} <span className="sub">{list?.length ?? 0}건</span>
+          <h2 className="c-none"><HIc n="star" />{admin ? '코칭 목록' : '받은 코칭'} <span className="sub">{list?.length ?? 0}건</span>
             <span className="r"><Chips value={status} onChange={setStatus} options={[['', '전체'], ...Object.entries(ST).map(([k, [n]]) => [k, n] as [string, string])]} />
               {admin && <select className="sm" value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="상담사"><option value="">전체 상담사</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.team}</option>)}</select>}</span></h2>
           {list?.length ? <div className="tw" style={{ maxHeight: 'none' }}><table className="lt"><thead><tr><th>등록일</th>{admin && <th>상담사</th>}<th>제목</th><th>평가 항목</th><th>기한</th><th>상태</th></tr></thead>
@@ -52,7 +53,7 @@ export default function Coaching({ me, admin }: { me: Me; admin?: boolean }) {
         </div>
         <div className="card">
           {sel === -1 ? <NewCoaching me={me} agents={agents} preItem={pre} onDone={(id) => { refresh(); setSel(id); setMsg('코칭을 등록했습니다. 상담사 화면의 [내 코칭]에 바로 보입니다.') }} />
-            : cur ? <Detail c={cur} me={me} act={act} /> : <><h2 className="c-vio">코칭 상세</h2><p className="empty">{admin ? '코칭을 고르거나 새로 등록하세요. 위의 취약 항목을 누르면 그 항목으로 바로 채웁니다.' : '코칭을 고르면 내용과 근거 통화를 볼 수 있습니다.'}</p></>}
+            : cur ? <Detail c={cur} me={me} act={act} /> : <><h2 className="c-vio"><HIc n="edit" />코칭 상세</h2><p className="empty">{admin ? '코칭을 고르거나 새로 등록하세요. 위의 취약 항목을 누르면 그 항목으로 바로 채웁니다.' : '코칭을 고르면 내용과 근거 통화를 볼 수 있습니다.'}</p></>}
           {msg && <div className="flash" style={{ marginTop: 12 }}>{msg}</div>}
         </div>
       </Two>
@@ -66,7 +67,7 @@ function Detail({ c, me, act }: { c: any; me: Me; act: (k: 'ack' | 'done', b: an
   const mine = c.agentId === me.id, coach = c.coachId === me.id || me.features.includes('coach')
   const step = c.status === 'done' ? 2 : c.status === 'ack' ? 1 : 0
   return <>
-    <h2 className="c-vio">코칭 상세 <span className="r"><span className={'badge dot ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span></span></h2>
+    <h2 className="c-vio"><HIc n="edit" />코칭 상세 <span className="r"><span className={'badge dot ' + ST[c.status]?.[1]}>{ST[c.status]?.[0]}</span></span></h2>
     <div className="ctitle">{c.title}</div>
     <ol className="cstep">{[['등록', c.createdAt?.slice(5, 10).replace('-', '/')], ['상담사 확인', step >= 1 ? '확인함' : '대기'], ['완료', c.due ? '기한 ' + c.due.slice(5).replace('-', '/') : '']].map(([n, s], i) =>
       <li key={n} className={i < step || step === 2 ? 'done' : i === step ? 'now' : ''}><i>{i + 1}</i><div><b>{n}</b><small>{s}</small></div></li>)}</ol>
@@ -96,7 +97,7 @@ function NewCoaching({ me, agents, preItem, onDone }: { me: Me; agents: any[]; p
   useEffect(() => { const it = preItem && items.find((i: any) => i.n === preItem); if (it) setF((o) => ({ ...o, itemId: it.id, title: `${it.n} 개선`, note: it.tip || '' })) }, [preItem, items.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => { try { const c = await api('/coachings', { method: 'POST', json: f }); onDone(c.id) } catch (e: any) { setErr(e.message) } }
   return <>
-    <h2 className="c-vio">코칭 등록 <span className="r">{me.name}</span></h2>
+    <h2 className="c-vio"><HIc n="plus" />코칭 등록 <span className="r">{me.name}</span></h2>
     <div className="fld2" style={{ gridTemplateColumns: '90px minmax(0,1fr)' }}>
       <label>상담사</label><select value={f.agentId} onChange={(e) => setF({ ...f, agentId: e.target.value })}><option value="">고르세요</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.team}</option>)}</select>
     </div>
