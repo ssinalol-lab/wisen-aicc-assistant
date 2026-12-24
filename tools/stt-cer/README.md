@@ -12,6 +12,6 @@ python3 tools/stt-cer/cer.py --ref ref.txt --hyp WiseN=wisen.json --hyp Transcri
 ```
 
 - 정답(ref.txt): 한 줄에 발화 하나, 앞에 `고객:` / `상담사:`. 숫자는 화면 표기(아라비아 숫자)로 적는다.
-- 시연 대본을 음성 합성한 녹취는 대본 JSON(`GET /api/v1/scenarios/{id}` 의 lines)을 그대로 정답으로 쓸 수 있다.
+- 시연 대본을 음성 합성한 녹취는 대본 JSON(`GET /api/v1/admin/scenarios/{id}` 의 lines)을 그대로 정답으로 쓸 수 있다.
 - 결과: CER 전체 · 숫자 제외 · 화자별, 치환/삭제/삽입 수, 정답과 다른 곳 예시.
 - 실제 고객 녹취·전사 파일은 저장소에 넣지 않는다.
