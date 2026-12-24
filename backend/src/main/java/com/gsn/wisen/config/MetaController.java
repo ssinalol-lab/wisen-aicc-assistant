@@ -35,7 +35,7 @@ public class MetaController {
             kms.put("conflict", docs.stream().filter(d -> d.x() != null && !d.x().isBlank()).count());
             kms.put("noType", docs.stream().filter(d -> d.c() == null || d.c().isBlank()).count());
         }
-        var p = link.poc();
+        var p = link.poc(); boolean aws = "transcribe".equals(link.aws().provider());
         boolean re = ai.remote(); var h = re ? ai.cachedHealth() : null; boolean llmOk = re && "ok".equals(h.llm());
         String model = re && h.model() != null ? h.model() : llm.model();
         Map<String, Object> aiInfo = new LinkedHashMap<>(); aiInfo.put("remote", re);
@@ -43,7 +43,8 @@ public class MetaController {
         String eng = "WiseN AI 엔진";
         List<List<String>> comps = List.of(
                 List.of("콜 인프라 (Amazon Connect)", "plan", "시나리오 재생으로 통화 대체 · IF-01~05"),
-                List.of("STT (WiseN STT 서버)", p.sttOn() ? "ok" : "plan", p.sttOn() ? "POC STT 서버 (WS /v1/stt) · IF-06~08" : "시연 대본 · 전사 붙여넣기 · IF-06~08"),
+                aws ? List.of("STT (Amazon Transcribe)", link.aws().keys() ? "ok" : "warn", link.aws().keys() ? "실시간 스트리밍 " + link.aws().region() + " · ko-KR · 2채널 화자 분리 · IF-06~08" : "AWS 키 없음 (.env) · IF-06~08")
+                    : List.of("STT (WiseN STT 서버)", p.sttOn() ? "ok" : "plan", p.sttOn() ? "POC STT 서버 (WS /v1/stt) · IF-06~08" : "시연 대본 · 전사 붙여넣기 · IF-06~08"),
                 List.of("TA · 상담유형 분류", "ok", p.classifyOn() ? "POC 분류 서버 · IF-10" : re ? eng + " (BGE-M3 벡터 + 지식 투표, 감정 6종) · IF-10" : "WiseN 서버 엔진 (키워드+벡터) · IF-10"),
                 List.of("Agent Assist · KMS 검색", "ok", re ? eng + " (BGE-M3 + Qdrant " + h.kms_count() + "건, 답변 " + model + ") · IF-11·19" : "BM25 + 해시 벡터 " + (st == null ? 0 : st.chunks()) + "조각 · IF-11·19"),
                 List.of("AI Summary", "ok", p.summarizeOn() ? "POC 요약 서버 · IF-12" : re ? eng + " (" + model + ") · IF-12" : llm.enabled() ? "sLLM 요약" : "규칙 기반 정형 요약 · IF-12"),
@@ -52,7 +53,7 @@ public class MetaController {
                 List.of("CCAP 상담이력 저장", "plan", "요약 확정 → 전송 미리보기 · IF-20"),
                 List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21"));
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("poc", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
+        out.put("sttEngine", aws ? "transcribe" : "wisen"); out.put("poc", Map.of("stt", !aws && p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
         out.put("llm", Map.of("enabled", llm.enabled() || llmOk, "model", model == null ? "" : model)); out.put("ai", aiInfo);
         out.put("stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)"); out.put("time", new Date()); out.put("kms", kms); out.put("components", comps);
         return out;

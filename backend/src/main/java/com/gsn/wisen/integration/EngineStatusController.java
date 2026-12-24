@@ -29,7 +29,9 @@ public class EngineStatusController {
                 "timeoutsMs", Map.of("ta", a.taMs(), "recommend", a.recommendMs(), "answer", a.answerMs(), "summary", a.summaryMs(), "search", a.searchMs(), "qa", a.qaMs())));
         var s = stt.config();
         var p = link.poc();
-        m.put("stt", stt.poc()
+        var aw = link.aws();
+        if (stt.transcribe()) m.put("stt", Map.of("mode", "transcribe", "wsUrl", stt.url(), "sampleRate", aw.sampleRate(), "chunkMs", 100, "customerChannel", aw.customerChannel(), "keySet", aw.keys(), "breaker", stt.breaker.view()));
+        else m.put("stt", stt.poc()
                 ? Map.of("mode", "poc", "wsUrl", stt.url(), "sampleRate", p.sampleRate(), "chunkMs", 100, "customerChannel", p.customerChannel(), "breaker", stt.breaker.view())
                 : Map.of("mode", stt.simulated() ? "sim" : "wisen", "wsUrl", stt.url(), "sampleRate", s.sampleRate(), "chunkMs", s.chunkMs(), "agentChannel", s.agentChannel(), "breaker", stt.breaker.view()));
         m.put("poc", Map.of("baseUrl", p.base(), "keySet", p.ready(), "stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn(), "breaker", ai.pocBreaker.view()));

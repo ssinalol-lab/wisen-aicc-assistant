@@ -56,19 +56,36 @@ public class LinkSettings {
         public boolean on() { return enabled && !base().isEmpty(); }
     }
 
+    /**
+     * 실시간 STT 엔진 선택: provider = wisen(WiseN STT 서버, 기본) | transcribe(Amazon Transcribe 스트리밍).
+     * Transcribe 키는 환경 변수(AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY · AWS_SESSION_TOKEN)에서만 읽고 DB·화면에는 남기지 않는다.
+     */
+    public record Aws(String provider, String region, String language, int sampleRate, String customerChannel, String stability, String vocabulary,
+                      String accessKeyId, String secretKey, String sessionToken) {
+        public boolean keys() { return accessKeyId != null && !accessKeyId.isBlank() && secretKey != null && !secretKey.isBlank(); }
+        public boolean on() { return "transcribe".equals(provider) && keys(); }
+        public String keyHint() { return accessKeyId == null || accessKeyId.length() < 4 ? "" : "••••" + accessKeyId.substring(accessKeyId.length() - 4); }
+    }
+
     /** 화면 입력. apiKey 가 null 이면 기존 키 유지, "" 이면 지운다. qa* 는 AI QA 채점 서버(AutoQA). */
     public record Input(String baseUrl, String apiKey, Boolean stt, Boolean classify, Boolean summarize, Integer sampleRate, String customerChannel,
-                        Integer topK, Integer classifyMs, Integer summarizeMs, String qaBaseUrl, Boolean qa, Integer qaMs) {}
+                        Integer topK, Integer classifyMs, Integer summarizeMs, String qaBaseUrl, Boolean qa, Integer qaMs,
+                        String sttProvider, String awsRegion, Integer awsSampleRate, String awsCustomerChannel, String awsStability, String awsVocabulary) {}
 
     private static final Set<Integer> RATES = Set.of(8000, 16000, 24000, 32000, 44100, 48000);
-    private final JdbcTemplate jdbc; private final String envUrl, envKey;
-    private volatile Poc cur; private volatile Qa qcur; private final List<Consumer<Poc>> listeners = new CopyOnWriteArrayList<>();
+    private final JdbcTemplate jdbc; private final String envUrl, envKey, awsId, awsSecret, awsToken, awsRegionEnv;
+    private volatile Poc cur; private volatile Qa qcur; private volatile Aws acur; private final List<Consumer<Poc>> listeners = new CopyOnWriteArrayList<>();
 
-    public LinkSettings(JdbcTemplate jdbc, @Value("${wisen.poc.base-url:" + DEFAULT_URL + "}") String envUrl, @Value("${wisen.poc.api-key:}") String envKey) {
+    public LinkSettings(JdbcTemplate jdbc, @Value("${wisen.poc.base-url:" + DEFAULT_URL + "}") String envUrl, @Value("${wisen.poc.api-key:}") String envKey,
+                        @Value("${AWS_ACCESS_KEY_ID:}") String awsId, @Value("${AWS_SECRET_ACCESS_KEY:}") String awsSecret, @Value("${AWS_SESSION_TOKEN:}") String awsToken,
+                        @Value("${AWS_REGION:ap-northeast-2}") String awsRegion) {
+        this.awsId = awsId == null ? "" : awsId.trim(); this.awsSecret = awsSecret == null ? "" : awsSecret.trim(); this.awsToken = awsToken == null ? "" : awsToken.trim();
+        this.awsRegionEnv = awsRegion == null || awsRegion.isBlank() ? "ap-northeast-2" : awsRegion.trim();
         this.jdbc = jdbc; this.envUrl = envUrl == null || envUrl.isBlank() ? DEFAULT_URL : envUrl; this.envKey = envKey == null ? "" : envKey;
     }
 
     public Poc poc() { Poc p = cur; if (p == null) { p = load(); cur = p; } return p; }
+    public Aws aws() { Aws a = acur; if (a == null) { poc(); a = acur; } return a; }
     public Qa qa() { Qa q = qcur; if (q == null) { poc(); q = qcur; } return q == null ? new Qa("", false, 30000) : q; }
 
     /** 설정이 바뀌면 부른다 (엔진 클라이언트 재생성). */
@@ -84,6 +101,9 @@ public class LinkSettings {
             }
         } catch (Exception e) { log.warn("engine_link 읽기 실패 (기본값 사용): {}", e.getMessage()); }
         qcur = new Qa(m.getOrDefault("qa.base_url", ""), bool(m.get("qa.enabled")), num(m.get("qa.timeout_ms"), 30000));
+        acur = new Aws("transcribe".equals(m.get("stt.provider")) ? "transcribe" : "wisen", m.getOrDefault("aws.region", awsRegionEnv), "ko-KR",
+                num(m.get("aws.sample_rate"), 8000), "right".equals(m.get("aws.customer_channel")) ? "right" : "left",
+                m.getOrDefault("aws.stability", "high"), m.getOrDefault("aws.vocabulary", ""), awsId, awsSecret, awsToken);
         return new Poc(m.getOrDefault("poc.base_url", envUrl), m.getOrDefault("poc.api_key", envKey),
                 bool(m.get("poc.stt")), bool(m.get("poc.classify")), bool(m.get("poc.summarize")),
                 num(m.get("poc.sample_rate"), 8000), "right".equals(m.get("poc.customer_channel")) ? "right" : "left",
@@ -118,11 +138,17 @@ public class LinkSettings {
         }
         if (in.qa() != null) v.put("qa.enabled", in.qa().toString());
         if (in.qaMs() != null) v.put("qa.timeout_ms", String.valueOf(Math.max(5000, Math.min(120_000, in.qaMs()))));
+        if (in.sttProvider() != null) { if (!Set.of("wisen", "transcribe").contains(in.sttProvider())) throw new IllegalArgumentException("STT 엔진은 wisen 또는 transcribe"); v.put("stt.provider", in.sttProvider()); }
+        if (in.awsRegion() != null) { String r = in.awsRegion().trim(); if (!r.matches("^[a-z]{2}(-[a-z]+)+-\\d$")) throw new IllegalArgumentException("리전 형식이 아닙니다 (예: ap-northeast-2)"); v.put("aws.region", r); }
+        if (in.awsSampleRate() != null) { if (!Set.of(8000, 16000).contains(in.awsSampleRate())) throw new IllegalArgumentException("Transcribe 샘플레이트는 8000 또는 16000"); v.put("aws.sample_rate", in.awsSampleRate().toString()); }
+        if (in.awsCustomerChannel() != null) { if (!Set.of("left", "right").contains(in.awsCustomerChannel())) throw new IllegalArgumentException("고객 채널은 left 또는 right"); v.put("aws.customer_channel", in.awsCustomerChannel()); }
+        if (in.awsStability() != null) { if (!Set.of("", "low", "medium", "high").contains(in.awsStability())) throw new IllegalArgumentException("부분 결과 안정화는 low·medium·high 또는 끔"); v.put("aws.stability", in.awsStability()); }
+        if (in.awsVocabulary() != null) { String w = in.awsVocabulary().trim(); if (!w.isEmpty() && !w.matches("^[0-9a-zA-Z._-]{1,200}$")) throw new IllegalArgumentException("사용자 지정 어휘 이름 형식이 아닙니다"); v.put("aws.vocabulary", w); }
         Map<String, String> before = current(o);
         Timestamp now = Timestamp.from(Instant.now());
         for (var e : v.entrySet()) {
             if (Objects.equals(before.get(e.getKey()), e.getValue())) continue;
-            changed.add(e.getKey().equals("poc.api_key") ? (e.getValue().isEmpty() ? "API Key 삭제" : "API Key 변경") : e.getKey().startsWith("qa.") ? "autoqa." + e.getKey().substring(3) + "=" + e.getValue() : e.getKey().substring(4) + "=" + e.getValue());
+            changed.add(e.getKey().equals("poc.api_key") ? (e.getValue().isEmpty() ? "API Key 삭제" : "API Key 변경") : e.getKey().startsWith("qa.") ? "autoqa." + e.getKey().substring(3) + "=" + e.getValue() : (e.getKey().startsWith("stt.") || e.getKey().startsWith("aws.")) ? e.getKey() + "=" + e.getValue() : e.getKey().substring(4) + "=" + e.getValue());
             int n = jdbc.update("UPDATE engine_link SET v = ?, updated_at = ?, updated_by = ? WHERE k = ?", e.getValue(), now, actor, e.getKey());
             if (n == 0) jdbc.update("INSERT INTO engine_link (k, v, updated_at, updated_by) VALUES (?, ?, ?, ?)", e.getKey(), e.getValue(), now, actor);
         }
@@ -136,6 +162,7 @@ public class LinkSettings {
         m.put("poc.base_url", p.baseUrl()); m.put("poc.api_key", p.apiKey()); m.put("poc.stt", String.valueOf(p.stt())); m.put("poc.classify", String.valueOf(p.classify()));
         m.put("poc.summarize", String.valueOf(p.summarize())); m.put("poc.sample_rate", String.valueOf(p.sampleRate())); m.put("poc.customer_channel", p.customerChannel());
         m.put("poc.top_k", String.valueOf(p.topK())); m.put("poc.classify_ms", String.valueOf(p.classifyMs())); m.put("poc.summarize_ms", String.valueOf(p.summarizeMs()));
+        Aws a = acur; if (a != null) { m.put("stt.provider", a.provider()); m.put("aws.region", a.region()); m.put("aws.sample_rate", String.valueOf(a.sampleRate())); m.put("aws.customer_channel", a.customerChannel()); m.put("aws.stability", a.stability()); m.put("aws.vocabulary", a.vocabulary()); }
         Qa q = qcur; if (q != null) { m.put("qa.base_url", q.baseUrl()); m.put("qa.enabled", String.valueOf(q.enabled())); m.put("qa.timeout_ms", String.valueOf(q.timeoutMs())); }
         return m;
     }
@@ -149,6 +176,11 @@ public class LinkSettings {
         m.put("classifyMs", p.classifyMs()); m.put("summarizeMs", p.summarizeMs());
         m.put("active", Map.of("stt", p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn()));
         Qa q = qa(); m.put("qa", Map.of("baseUrl", q.baseUrl(), "enabled", q.enabled(), "timeoutMs", q.timeoutMs(), "active", q.on()));
+        Aws a = aws(); Map<String, Object> am = new LinkedHashMap<>();
+        am.put("provider", a.provider()); am.put("region", a.region()); am.put("language", a.language()); am.put("sampleRate", a.sampleRate());
+        am.put("customerChannel", a.customerChannel()); am.put("stability", a.stability()); am.put("vocabulary", a.vocabulary());
+        am.put("keySet", a.keys()); am.put("keyHint", a.keyHint()); am.put("sessionToken", a.sessionToken() != null && !a.sessionToken().isBlank()); am.put("active", a.on());
+        m.put("transcribe", am);
         m.put("updatedAt", p.updatedAt()); m.put("updatedBy", p.updatedBy());
         return m;
     }

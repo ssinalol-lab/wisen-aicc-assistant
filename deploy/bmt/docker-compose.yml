@@ -34,6 +34,11 @@ services:
       WISEN_AI_BASE_URL: http://ai-engine:8000
       WISEN_AI_API_KEY: ${ENGINE_API_KEY:?ENGINE_API_KEY 를 .env 에 넣으세요}
       WISEN_POC_API_KEY: ${POC_API_KEY:-}
+      # Amazon Transcribe (선택): 엔진 연동 설정에서 STT 엔진을 Amazon Transcribe 로 고를 때만 씀. 키는 .env 에만
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_REGION: ${AWS_REGION:-ap-northeast-2}
       TZ: Asia/Seoul
     ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
     healthcheck:

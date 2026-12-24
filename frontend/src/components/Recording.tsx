@@ -60,7 +60,7 @@ export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Sna
   const [pickOpen, setPickOpen] = useState(false)
   useEffect(() => { if (!pickOpen) return; const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.pop.pick, .rec .ib')) setPickOpen(false) }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [pickOpen])
   const rec = (snap as any).recording as undefined | { state: string; seconds: number; position: number; finals?: number; stopped?: boolean }
-  const sim = eng?.stt?.mode === 'sim', agentCh = eng?.stt?.agentChannel ?? 1
+  const sim = eng?.stt?.mode === 'sim', agentCh = eng?.stt?.agentChannel ?? (eng?.stt?.customerChannel === 'right' ? 0 : 1)
   const streaming = rec?.state === 'streaming'
 
   const pending = useRef<File | null>(null)
@@ -245,7 +245,7 @@ export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Sna
           <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" />{muted ? <path d="m13 7.5 4 5m0-5-4 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /> : <path d="M13 7a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" />}</svg></button>}
       </>}
       {busy && <span className="badge p">{busy}</span>}
-      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : 'WiseN STT 서버'}>{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : rec.stopped ? `정지 ${Math.floor(rec.position)}초 · 확정 ${rec.finals ?? 0}건` : `확정 ${rec.finals ?? 0}건`}</span>}
+      {rec && <span className={'badge ' + (streaming ? 'live' : 'g')} title={sim ? '내장 STT 시뮬레이터: 선택한 시나리오 대본을 음성 구간에 맞춰 돌려줍니다' : eng?.stt?.mode === 'transcribe' ? 'Amazon Transcribe (실시간 스트리밍)' : 'WiseN STT 서버'}>{eng?.stt?.mode === 'transcribe' ? 'Transcribe · ' : ''}{streaming ? `송출 ${Math.round(rec.position)}/${Math.round(rec.seconds)}초` : rec.stopped ? `정지 ${Math.floor(rec.position)}초 · 확정 ${rec.finals ?? 0}건` : `확정 ${rec.finals ?? 0}건`}</span>}
       {over && createPortal(<div className="recDrop" onDragOver={(e) => e.preventDefault()} onDrop={drop}><span>여기에 놓으면 녹취를 엽니다 · 스테레오 WAV·MP3·M4A 또는 tx·rx 두 파일{sim ? ' · 내장 STT 시뮬레이터로 전사' : ''}</span></div>, document.body)}
       {clip?.url && <audio ref={audio} src={clip.url} preload="auto" />}
     </div>

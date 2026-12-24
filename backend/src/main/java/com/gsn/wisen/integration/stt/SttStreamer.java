@@ -50,17 +50,21 @@ public class SttStreamer {
     private final int port; private final LinkSettings link;
     /** POC 연동 서버(WS /v1/stt) 세션. 엔진 연동 설정에서 STT 를 켜면 이쪽으로 보낸다. */
     private final Map<String, SttV1Session> v1 = new ConcurrentHashMap<>();
+    /** Amazon Transcribe 스트리밍 세션. 엔진 연동 설정에서 STT 엔진을 Amazon Transcribe 로 고르고 AWS 키가 있으면 이쪽. */
+    private final Map<String, TranscribeSession> tr = new ConcurrentHashMap<>();
     public SttStreamer(EngineProps props, CallService calls, ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${server.port:8080}") int port, LinkSettings link) { this.cfg = props.stt(); this.calls = calls; this.json = json; this.port = port; this.link = link; }
 
     /** 실제 STT 서버가 없으면 내장 시뮬레이터(/stt-sim/stream)로 보낸다. 녹취 스트리밍은 항상 쓸 수 있다. */
     public boolean enabled() { return true; }
     /** POC 연동 서버 /v1/stt 로 보내는지 (엔진 연동 설정 우선). */
-    public boolean poc() { return link.poc().sttOn(); }
-    public boolean simulated() { return !poc() && !cfg.on(); }
-    public String url() { return poc() ? link.poc().wsUrl() : cfg.on() ? cfg.wsUrl() : "ws://127.0.0.1:" + port + "/stt-sim/stream"; }
-    String label() { return poc() ? "WiseN STT (POC)" : simulated() ? "내장 STT 시뮬레이터" : "WiseN STT"; }
+    public boolean poc() { return !transcribe() && link.poc().sttOn(); }
+    /** Amazon Transcribe 로 보내는지 (엔진 연동 설정 > STT 엔진). */
+    public boolean transcribe() { return "transcribe".equals(link.aws().provider()); }
+    public boolean simulated() { return !transcribe() && !poc() && !cfg.on(); }
+    public String url() { return transcribe() ? "wss://transcribestreaming." + link.aws().region() + ".amazonaws.com:8443" : poc() ? link.poc().wsUrl() : cfg.on() ? cfg.wsUrl() : "ws://127.0.0.1:" + port + "/stt-sim/stream"; }
+    String label() { return transcribe() ? TranscribeSession.LABEL : poc() ? "WiseN STT (POC)" : simulated() ? "내장 STT 시뮬레이터" : "WiseN STT"; }
     public EngineProps.Stt config() { return cfg; }
-    public String mode() { return poc() ? "poc" : simulated() ? "sim" : "wisen"; }
+    public String mode() { return transcribe() ? "transcribe" : poc() ? "poc" : simulated() ? "sim" : "wisen"; }
 
     final class Run {
         final CallService.Session s; final WavAudio audio; final double speed; final long t0 = System.currentTimeMillis();
@@ -147,7 +151,7 @@ public class SttStreamer {
 
     /** 화자별 두 파일(tx = 상담사, rx = 고객). 지금 쓰는 STT 경로가 고객으로 읽는 채널에 rx 를 넣어 합친다. */
     public Map<String, Object> startPair(CallService.Session s, byte[] tx, byte[] rx, double speed) {
-        int custCh = poc() ? ("right".equals(link.poc().customerChannel()) ? 1 : 0) : (cfg.agentChannel() == 0 ? 1 : 0);
+        int custCh = transcribe() ? ("right".equals(link.aws().customerChannel()) ? 1 : 0) : poc() ? ("right".equals(link.poc().customerChannel()) ? 1 : 0) : (cfg.agentChannel() == 0 ? 1 : 0);
         return start(s, WavAudio.pair(WavAudio.mono(tx, 8000), WavAudio.mono(rx, 8000), custCh), speed);
     }
 
@@ -155,6 +159,7 @@ public class SttStreamer {
         if (!breaker.allow()) throw new IllegalStateException("STT 연결이 연속으로 실패해 30초 동안 막아 두었습니다");
         stop(s.id);
         double sp = Math.max(0.5, Math.min(4, speed <= 0 ? 1 : speed));
+        if (transcribe()) return startTr(s, src, sp);
         if (poc()) return startV1(s, src, sp);
         WavAudio a = src.resample(cfg.sampleRate());
         Run run = new Run(s, a, sp); runs.put(s.id, run);
@@ -248,11 +253,33 @@ public class SttStreamer {
         return m;
     }
 
+    /** Amazon Transcribe: 통화 하나를 2채널 세션 하나로 (채널 = 화자). */
+    private Map<String, Object> startTr(CallService.Session s, WavAudio src, double sp) {
+        var c = link.aws();
+        if (!c.keys()) throw new IllegalStateException("Amazon Transcribe 를 골랐지만 AWS 키(AWS_ACCESS_KEY_ID·AWS_SECRET_ACCESS_KEY)가 서버 환경 변수에 없습니다. 다른 STT 로 넘기지 않았습니다.");
+        final TranscribeSession[] ref = new TranscribeSession[1];
+        TranscribeSession v = new TranscribeSession(s, src, sp, c, calls, json, breaker, pacer, () -> {
+            TranscribeSession x = ref[0];
+            if (x != null && tr.remove(s.id, x)) calls.recordingFinished(s, x.finals, System.currentTimeMillis() - x.t0, x.stopped, x.stopped ? x.sentSeconds() : -1);
+        });
+        ref[0] = v; tr.put(s.id, v);
+        if (v.mono()) calls.engineNotice(s, "모노 녹취라 상담사·고객을 나눌 수 없습니다. 전체를 고객 발화로 처리합니다.");
+        calls.recordingStarted(s, src.seconds(), src.sampleRate(), src.channels(), label() + " (녹취 스트리밍)");
+        v.open(http);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("seconds", Math.round(src.seconds() * 10) / 10.0); m.put("sourceRate", src.sampleRate()); m.put("channels", src.channels());
+        m.put("stt", label()); m.put("sendRate", c.sampleRate()); m.put("chunkMs", TranscribeSession.CHUNK_MS); m.put("speed", sp);
+        m.put("protocol", "Amazon Transcribe StartStreamTranscription (WebSocket · SigV4 · " + c.region() + " · " + c.language() + ")");
+        m.put("sessions", List.of(Map.of("direction", v.mono() ? "MONO" : "STEREO", "speaker", v.mono() ? "고객" : "고객(" + c.customerChannel() + ")·상담사", "channel", v.mono() ? "M" : "L+R")));
+        return m;
+    }
+
     public void stop(String callId) {
+        TranscribeSession t = tr.get(callId); if (t != null) t.stop();
         SttV1Session v = v1.get(callId); if (v != null) v.stop();
         Run r = runs.get(callId); if (r == null) return; r.stopped = true;
         for (Stream st : r.streams) { if (st.task != null) st.task.cancel(false); if (st.ws != null && !st.done) finish(st); }
     }
 
-    public boolean running(String callId) { return runs.containsKey(callId) || v1.containsKey(callId); }
+    public boolean running(String callId) { return runs.containsKey(callId) || v1.containsKey(callId) || tr.containsKey(callId); }
 }

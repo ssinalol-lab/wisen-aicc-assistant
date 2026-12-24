@@ -98,6 +98,18 @@ public class EngineLinkController {
         return result(p, steps);
     }
 
+    @Operation(summary = "Amazon Transcribe 연결 시험", description = "서버 환경 변수의 AWS 키로 SigV4 서명 주소를 만들어 실시간 인식(WebSocket)에 접속, 무음 1초를 보내고 닫힘까지 확인. 키는 화면·응답에 내보내지 않음. 권한: sys")
+    @PostMapping("/api/v1/admin/engine-link/transcribe-test")
+    public Map<String, Object> transcribeTest() {
+        acc.require("sys");
+        var c = link.aws();
+        List<Map<String, Object>> steps = new ArrayList<>();
+        step(steps, "AWS 키 확인 (서버 환경 변수)", () -> { if (!c.keys()) throw new IllegalStateException("AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY 가 없습니다. deploy/bmt/.env 에 넣고 app 을 다시 띄우세요"); return "키 " + c.keyHint() + (c.sessionToken() != null && !c.sessionToken().isBlank() ? " · 세션 토큰 있음" : ""); });
+        if (c.keys()) step(steps, "실시간 인식 접속 " + c.region() + " · " + c.language(), () -> com.gsn.wisen.integration.stt.TranscribeSession.probe(c, http));
+        Map<String, Object> m = new LinkedHashMap<>(); m.put("region", c.region()); m.put("ok", steps.stream().allMatch(x -> Boolean.TRUE.equals(x.get("ok")))); m.put("steps", steps);
+        return m;
+    }
+
     public record QaTestInput(String baseUrl) {}
 
     @Operation(summary = "AI QA 채점 서버(AutoQA) 연결 시험", description = "GET /health → POST /qa/score(짧은 예시 통화, 첫인사 항목 1개). baseUrl 을 비우면 저장된 주소. 사내망 http://호스트:36063 형식. 권한: sys")
