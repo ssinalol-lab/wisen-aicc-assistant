@@ -16,6 +16,14 @@ export function useTheme(): [Theme, () => void] {
   return [t, toggle]
 }
 
+/** 지금 화면 모드 (다른 곳에서 바꿔도 따라옴): 캔버스처럼 CSS 변수를 직접 읽어 그리는 곳의 다시 그리기 신호 */
+export function useThemeValue(): Theme {
+  const get = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+  const [t, setT] = useState<Theme>(get)
+  useEffect(() => { const o = new MutationObserver(() => setT(get())); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); return () => o.disconnect() }, [])
+  return t
+}
+
 /** 머리글의 화면 모드 버튼 (해 / 달) */
 export function ThemeButton({ className = 'themeB' }: { className?: string }) {
   const [t, toggle] = useTheme()

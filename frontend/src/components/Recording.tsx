@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useThemeValue } from '../lib/theme'
 import { useQuery } from '@tanstack/react-query'
 import { api, currentUserId } from '../lib/api'
 import type { Snapshot } from '../lib/types'
@@ -52,6 +53,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
   const [t, setT] = useState(0), [playing, setPlaying] = useState(false), [muted, setMuted] = useState(false), [urlOpen, setUrlOpen] = useState(false), [url, setUrl] = useState('')
   const [over, setOver] = useState(false)
   const stopping = useRef(false)
+  const theme = useThemeValue() // 모드가 바뀌면 파형을 새 색으로 다시 그린다
   const audio = useRef<HTMLAudioElement>(null), cv = useRef<HTMLCanvasElement>(null), fileIn = useRef<HTMLInputElement>(null), pairIn = useRef<HTMLInputElement>(null)
   const [pickOpen, setPickOpen] = useState(false)
   useEffect(() => { if (!pickOpen) return; const h = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.pop.pick, .rec .ib')) setPickOpen(false) }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [pickOpen])
@@ -176,7 +178,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
     const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight; c.width = W * dpr; c.height = H * dpr
     const g = c.getContext('2d')!; g.scale(dpr, dpr); g.clearRect(0, 0, W, H)
     const bw = W / BARS, p = clip.dur ? t / clip.dur : 0, mid = H / 2
-    const css = getComputedStyle(c), acc = css.getPropertyValue('--acc').trim() || '#e5484d', line = css.getPropertyValue('--line').trim() || '#ddd', ag = css.getPropertyValue('--mute').trim() || '#888'
+    const css = getComputedStyle(c), acc = css.getPropertyValue('--acc').trim() || '#e5484d', line = css.getPropertyValue('--wave').trim() || '#bbb', ag = css.getPropertyValue('--mute').trim() || '#888'
     // 스테레오: 위쪽 = 첫 채널, 아래쪽 = 둘째 채널 (가운데 선 기준 대칭). 모노: 가운데 기준 위아래
     const two = clip.peaks.length > 1
     clip.peaks.forEach((pk, r) => pk.forEach((v, i) => {
@@ -186,7 +188,7 @@ export function RecordingBar({ snap, fresh, say }: { snap: Snapshot; fresh: () =
       g.fillRect(i * bw + 0.5, y, Math.max(1, bw - 1), h)
     }))
     if (!clip.peaks.length) { g.fillStyle = line; g.fillRect(0, mid - 1, W, 2); g.fillStyle = acc; g.fillRect(0, mid - 1, W * p, 2) }
-  }, [clip, t, agentCh])
+  }, [clip, t, agentCh, theme])
 
   const seekable = !!clip?.url && !playing
   // 파일을 화면 어디로 끌어 와도 STT 줄 전체가 드롭존이 된다
