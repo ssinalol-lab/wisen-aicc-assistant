@@ -625,3 +625,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wL .chat{gap:8px}
 #wL .chat .bub{padding:7px 12px;line-height:1.45}
 #wL .chat .meta{margin-bottom:2px}
+/* 오른쪽 KMS: 결과 한 건을 짧게(제목 2줄 + 근거 1줄), 누르면 가운데 칸에 크게 */
+.kr li.kq{padding:4px 0}
+.kqb{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border-radius:6px;padding:4px 6px}
+.kqb:hover,.kqb:focus-visible{background:var(--soft)}
+.kqb .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+.kqb .ev{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}

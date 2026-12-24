@@ -195,11 +195,11 @@ export default function Console({ me }: { me: Me }) {
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
             {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
             {(a.ta || kw.length > 0) && <dl className="taR">
-              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
               {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
                 <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={a.ta!.trendNames?.[i] || EMO[x]} />)}</div></dd>
               {(a.ta.fromStt || a.ta.byEngine) && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: {a.ta.fromStt ? 'Contact Lens 극성' : ''}{a.ta.fromStt && a.ta.byEngine ? ' + ' : ''}{a.ta.byEngine ? 'AI 엔진 세부 감정 (BGE-M3)' : ''}</dd></>}
               <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
+              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
             </dl>}
           </div>
           <div className={'card logC' + (logOpen ? '' : ' shut')} ref={logRef}>
@@ -344,13 +344,13 @@ export function KmsSearch({ code, seed, onClear, callId, onOpen }: { code?: stri
       <ul className={'kr' + (res ? ' hits' : '')}>
         {res ? <>
           <li className="mute" style={{ border: 0 }}>{res.items.length}건 · {ms(res.ms)}</li>
-          {res.items.map((d) => <li key={d.n}><div className="t">#{d.n} {d.title} <span className="mute">적합도 {d.score}</span></div><div className="mute" style={{ fontSize: 12 }}>{d.path} · {d.channel}</div>
+          {res.items.map((d) => onOpen ? <li key={d.n} className="kq"><button className="kqb" onClick={() => onOpen(d)} title="가운데 칸에 크게 보기"><span className="t">#{d.n} {d.title}</span><span className="ev"><Mark s={d.evidence} words={res.tokens} /></span></button></li> : <li key={d.n}><div className="t">#{d.n} {d.title} <span className="mute">적합도 {d.score}</span></div><div className="mute" style={{ fontSize: 12 }}>{d.path} · {d.channel}</div>
             <div style={{ fontSize: 13 }}><Mark s={d.evidence} words={res.tokens} /></div>
-            {onOpen ? <button className="lnk kopen" onClick={() => onOpen(d)}>크게 보기 ›</button> : <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 800)}</div></details>}</li>)}
+            <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 800)}</div></details></li>)}
         </> : same?.length ? <>
           <li className="mute" style={{ border: 0 }}>현재 상담유형 지식 {same.length}건 · 검색어를 넣으면 전체에서 찾습니다</li>
-          {same.slice(0, 10).map((d) => <li key={d.n}><div className="t">#{d.n} {d.title}</div><div className="mute" style={{ fontSize: 12 }}>{d.channel}</div>
-            {onOpen ? <button className="lnk kopen" onClick={() => onOpen(d)}>크게 보기 ›</button> : <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 600)}</div></details>}</li>)}
+          {same.slice(0, 10).map((d) => onOpen ? <li key={d.n} className="kq"><button className="kqb" onClick={() => onOpen(d)} title="가운데 칸에 크게 보기"><span className="t">#{d.n} {d.title}</span></button></li> : <li key={d.n}><div className="t">#{d.n} {d.title}</div><div className="mute" style={{ fontSize: 12 }}>{d.channel}</div>
+            <details><summary style={{ fontSize: 12.5, cursor: 'pointer' }}>답변 보기</summary><div style={{ whiteSpace: 'pre-line', fontSize: 13, marginTop: 4 }}>{d.answer.slice(0, 600)}</div></details></li>)}
         </> : <li className="mute" style={{ border: 0 }}>상담 중 직접 찾아볼 지식을 검색합니다. 추천 지식과 같은 색인(키워드+벡터)을 씁니다.</li>}
       </ul>
     </div>
