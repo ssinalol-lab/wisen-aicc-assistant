@@ -48,7 +48,7 @@ header.top .whoB{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,
 header.top .whoB small{opacity:.7}
 .wbar button,.wbar .info dd,.wbar .info dt{white-space:nowrap}
 .wbar{gap:14px}
-@media(max-width:1800px){.wbar .info>div:nth-child(n+3){display:none}.wbar .scn select{max-width:180px}}
+@media(max-width:1250px){.wbar .info>div:nth-child(n+3){display:none}.wbar .scn select{max-width:180px}}
 /* 상담지원 오른쪽 열: AI Summary 높이 조절 (기본 열 높이의 64%, 경계 드래그·더블클릭 초기화) */
 #wC .sum{display:flex;flex-direction:column}
 #wC .sum>label{flex:0 0 auto}
@@ -234,7 +234,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .wbar .scn{flex:0 0 auto}.wbar .scn select{min-width:96px}
 .wbar .info{min-width:0;flex:0 1 auto;overflow:hidden}
 @media(max-width:1500px){#wcon .wbar .scn select{max-width:160px}#wcon .wbar .scn.rsp select{max-width:110px}#wcon .wbar{gap:10px}}
-@media(max-width:1400px){#wcon .wbar .info>div:nth-child(n+2){display:none}#wcon .wbar .wave{display:none}}
+@media(max-width:1100px){#wcon .wbar .info>div:nth-child(n+2){display:none}#wcon .wbar .wave{display:none}}
 #wcon .wbar .ctl button{white-space:nowrap}
 
 /* AI Summary: 상담 정보 + 약속·후속 조치 */
@@ -253,7 +253,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .sfu p{margin:0;font-size:12.5px}
 #wC .sum .sfu label{font-weight:500;color:var(--ink2,var(--ink2));margin:0;text-transform:none;letter-spacing:0}
 /* ===== CCAP iframe 용 AI Assist (/embed) ===== */
-.emb{height:100vh;display:flex;flex-direction:column;background:var(--sub2);font-size:13px;overflow:hidden}
+.emb{height:100vh;display:flex;flex-direction:column;background:var(--bg);font-size:13px;overflow:hidden}
 .emb .ebar{display:flex;gap:4px;align-items:center;padding:6px 8px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .emb .ebar select{min-height:28px;height:28px;font-size:12px;padding:0 6px;max-width:150px}
 .emb .ebar button.sm{min-height:28px;height:28px;padding:0 10px;font-size:12px}
@@ -302,7 +302,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .cpy:hover,.cpy:focus-visible{background:var(--soft);color:var(--acc)}.cpy.ok{color:var(--ok);font-weight:800}
 .fillR{display:flex;gap:8px;align-items:center;margin:8px 0 2px}.fillR button{flex:0 0 auto}.fillR .mute{font-size:11.5px;line-height:1.4}
 /* /embed/demo: CCAP 모형 + iframe */
-.edemo{height:100vh;display:flex;flex-direction:column;background:var(--sub2)}
+.edemo{height:100vh;display:flex;flex-direction:column;background:var(--bg)}
 .edemoBar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);font-size:12.5px}
 .edemoBar label{display:flex;gap:6px;align-items:center}
 .edemoBody{flex:1;min-height:0;display:flex;gap:0}
@@ -313,7 +313,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mockF label{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px;font-weight:700;color:var(--ink2)}
 .mockF input,.mockF textarea{width:100%;box-sizing:border-box;font-size:13px}
 .edemo iframe{flex:0 0 auto;border:0;border-left:3px solid #d92d20;background:var(--card);height:100%}
-.edemo2{min-height:100vh;background:var(--sub2);box-sizing:border-box}
+.edemo2{min-height:100vh;background:var(--bg);box-sizing:border-box}
 .edemo2 .mock{padding:12px}
 .edemoBar button.sm{min-height:28px;height:28px;padding:0 10px;font-size:12px}
 header.top .asB{position:relative;flex:0 0 auto}
@@ -400,7 +400,7 @@ a.doclink .ext{font-size:10.5px;opacity:.7}
 .emb .badge.sso{background:var(--okS);color:var(--ok);font-weight:700;flex:0 0 auto}
 .asB .asN{font-size:11px;margin-left:6px;white-space:nowrap}
 /* 근거 문서 */
-.docpage{min-height:100vh;background:var(--sub2);padding:24px}
+.docpage{min-height:100vh;background:var(--bg);padding:24px}
 .docpage>.box{max-width:860px;margin:0 auto;background:var(--card);border-radius:14px;padding:22px 28px;box-shadow:0 1px 3px rgba(16,24,40,.08)}
 .docv h1{font-size:20px;margin:4px 0 12px}
 .docv .crumb{font-size:12.5px}
@@ -442,7 +442,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wbar .rec .ib{height:30px}
 .wbar:has(.rec .mw) .wave{display:none}
 .wbar .info .stsrc{max-width:110px;overflow:hidden;text-overflow:ellipsis;display:block}
-@media(max-width:1800px){.wbar:has(.rec .mw) .info>div:nth-child(n+2){display:none}}
+
 @media(max-width:1500px){.wbar:has(.rec .mw) .info{display:none}.wbar:has(.rec .mw) .wave{display:none}.wbar .rec .nm{max-width:90px}.wbar .rec .mw{width:110px}}
 /* 상담 지원 가운데 열: 탭 높이 줄이기 (Agent Assist·AI Summary·AI QA 탭, 업무지식·FAQ·스크립트 탭) */
 #wC .mtabs button{min-height:0;height:34px;padding-top:2px;padding-bottom:2px}
@@ -454,7 +454,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wbar:has(.rec .mw) .scn{flex:0 1 auto;min-width:0}.wbar:has(.rec .mw) .scn select{min-width:0}
 .wbar:has(.rec .mw) .scn>span{display:none}
 .wbar .live{flex:0 0 auto}.wbar .info dd{overflow:hidden;text-overflow:ellipsis}
-@media(max-width:1800px){.wbar .info>div:nth-child(2){display:none}}
+@media(max-width:1250px){.wbar .info>div:nth-child(2){display:none}}
 /* 통화 바 버튼: 좁아져도 글씨가 한쪽으로 몰리지 않게 (줄어들지 않고 가운데 정렬) */
 #wcon .wbar .ctl{flex:0 0 auto}
 #wcon .wbar .ctl button{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;min-width:64px}

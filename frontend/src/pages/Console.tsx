@@ -52,6 +52,8 @@ export default function Console({ me }: { me: Me }) {
   // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
   useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (qaPending && !qaWaitOver) || (!snap.qa && !snap.qaOff)))
 
+  const [demo, setDemo] = useState(false), demoRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }; document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h) }, [demo])
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
   const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []
   const kw = a.keywords || []
@@ -76,31 +78,41 @@ export default function Console({ me }: { me: Me }) {
       <section className="wbar" aria-label="실시간 통화">
         <div className="live" title={"STT 입력원: " + snap.source}><span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span><span className="clock">{fmt(shown)}</span></div>
         <div className={'wave' + (snap.playing ? ' on' : '')} aria-hidden="true">{WAVE.map((h, i) => <i key={i} style={{ height: h, animationDelay: `${(i % 9) * 90}ms` }} className={i < (snap.scriptLength ? Math.round(WAVE.length * snap.position / snap.scriptLength) : 0) ? 'p' : ''} />)}</div>
-        {/* 녹취 파일 열기·URL·송출 (예전 별도 줄을 통화 바에 합쳐 Agent Assist 화면 높이를 넓힘) */}
-        <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} />
-        <span className="vr" />
         <dl className="info">
           <div><dt>Call ID</dt><dd>{id}</dd></div>
-          <div title={'STT 입력원: ' + snap.source}><dt>STT</dt><dd className="stsrc">{snap.source}</dd></div>
           <div><dt>인입</dt><dd>1588-**** · {cls?.large || '일반상담'}</dd></div>
           <div><dt>고객</dt><dd>{snap.customer}</dd></div>
           <div><dt>마스킹</dt><dd>{a.maskTotal || 0}건</dd></div>
         </dl>
         <span className="sp" />
-        <label className="scn"><span>시나리오</span>
-          <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
-            {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
-          </select></label>
-        <label className="scn rsp" title="감점이 나는 통화를 재현합니다. 대본의 상담사 발화를 바꿉니다"><span>응대</span>
-          <select aria-label="시연 응대 품질" value={vr} disabled={scn === 'NEW'} onChange={(e) => { setVr(e.target.value); run(() => load(scn, e.target.value)) }}>
-            {VR.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select></label>
-        <div className="ctl">
-          <button className="pri" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
-          <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
-          <button onClick={() => run(() => load(scn))}>초기화</button>
+        {/* 시연용 조작(시나리오·응대·재생·속도·녹취 파일)은 [시연 설정] 하나로 묶어, 평소에는 상담에 필요한 정보만 보인다 */}
+        <div className="demoW" ref={demoRef}>
+          <button className="ib demoPlay" onClick={play} aria-label={snap.playing ? '시연 일시정지' : '시연 재생'} title={snap.playing ? '시연 일시정지' : '시연 재생'}>{snap.playing
+            ? <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+            : <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z" /></svg>}</button>
+          <button className="demoB" aria-haspopup="dialog" aria-expanded={demo} onClick={() => setDemo(!demo)}>시연 설정<span className="demoSum">{scn === 'NEW' ? '새 통화' : scn}{speed !== 1 ? ' · ' + (speed ? speed + 'x' : '즉시') : ''}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></button>
+          <div className="demoPop" role="dialog" aria-label="시연 설정" hidden={!demo} onKeyDown={(e) => { if (e.key === 'Escape') setDemo(false) }}>
+            <div className="dRow"><b>시나리오</b>
+              <select aria-label="시연 시나리오" value={scn} onChange={(e) => { setScn(e.target.value); run(() => load(e.target.value)) }}>
+                {(scenarios || []).map((s) => <option key={s.id} value={s.id}>{s.id === 'NEW' ? '' : s.id + ' · '}{s.title}</option>)}
+              </select></div>
+            <div className="dRow" title="감점이 나는 통화를 재현합니다. 대본의 상담사 발화를 바꿉니다"><b>응대</b>
+              <select aria-label="시연 응대 품질" value={vr} disabled={scn === 'NEW'} onChange={(e) => { setVr(e.target.value); run(() => load(scn, e.target.value)) }}>
+                {VR.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select></div>
+            <div className="dRow"><b>재생</b>
+              <div className="ctl">
+                <button className="pri sm" onClick={play}>{snap.playing ? '일시정지' : '재생'}</button>
+                <button className="sm" onClick={() => run(() => load(scn))}>초기화</button>
+              </div>
+              <div className="seg" role="group" aria-label="재생 속도">{[[1, '1x'], [2, '2x'], [4, '4x'], [0, '즉시']].map(([v, n]) => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(+v)}>{n}</button>)}</div></div>
+            <div className="dRow rec2"><b>녹취 파일</b>
+              {/* 녹취 파일 열기·URL·송출 */}
+              <RecordingBar snap={snap} fresh={async () => { const s = await load(scn); useCall.getState().addLog('녹취 STT 송출 시작'); return s }} say={say} /></div>
+            <div className="dRow"><b>STT 입력원</b><span className="stsrc">{snap.source}</span></div>
+          </div>
         </div>
-        <div className="seg" role="group" aria-label="재생 속도">{[[1, '1x'], [2, '2x'], [4, '4x'], [0, '즉시']].map(([v, n]) => <button key={v} aria-pressed={speed === v} onClick={() => setSpeed(+v)}>{n}</button>)}</div>
+        <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}>통화 종료</button>
       </section>
 
 
