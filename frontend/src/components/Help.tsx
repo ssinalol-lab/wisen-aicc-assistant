@@ -38,7 +38,7 @@ function HelpDrawer({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('')
   const body = useRef<HTMLDivElement>(null)
   const start = useMemo(() => manualFor(loc.pathname), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (id: string) => { const el = body.current?.querySelector('#' + id) as HTMLElement | null; if (el && body.current) body.current.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' }) }
+  const go = (id: string) => { const el = body.current?.querySelector('#' + id) as HTMLElement | null; if (el && body.current) body.current.scrollTop = el.offsetTop - 8 }
   useEffect(() => { requestAnimationFrame(() => { const el = body.current?.querySelector('#' + start) as HTMLElement | null; if (el && body.current) body.current.scrollTop = el.offsetTop - 8 }) }, [start])
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k) }, [onClose])
   return (
