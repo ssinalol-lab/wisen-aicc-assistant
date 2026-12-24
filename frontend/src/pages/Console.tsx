@@ -60,7 +60,12 @@ export default function Console({ me }: { me: Me }) {
   const [rec, setRec] = useState<RecState | null>(null), recLive = !!rec?.live
   useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDemo(false) }; document.addEventListener('mousedown', h); document.addEventListener('keydown', k); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) } }, [demo])
   if (!snap) return <p className="empty" style={{ padding: 20 }}>통화를 준비하는 중입니다…</p>
-  const a = snap.analysis || {}, cls = a.classification, recs = a.recommendations || []
+  const a = snap.analysis || {}, recs = a.recommendations || []
+  // 통화가 끝나 요약에 최종 유형이 있으면 TA 분석도 그 유형으로 (서버가 이미 맞춰 보내면 그대로). 단독 HTML 녹화본도 같게 보이게
+  const ct = snap.ended && (snap.summary as any)?.consultType, cls0 = a.classification
+  const cls = ct && cls0 && !(cls0 as any).final && !cls0.selected && ct.code !== cls0.code
+    ? { ...cls0, code: ct.code, large: ct.large, middle: ct.middle, small: ct.small, final: true, candidates: [{ code: ct.code, large: ct.large, middle: ct.middle, small: ct.small, confidence: 0 }] } as typeof cls0
+    : ct && cls0 && !(cls0 as any).final && !cls0.selected ? { ...cls0, final: true } as typeof cls0 : cls0
   const kw = a.keywords || []
   const qWords = kw.concat(snap.segments.flatMap((s) => s.terms))
   const id = snap.callId
