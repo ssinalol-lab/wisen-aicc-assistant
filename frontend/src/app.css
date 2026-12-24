@@ -607,20 +607,21 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .qr .badge{flex:none;white-space:nowrap}
 /* 12/25 배치: 왼쪽 STT+다음 할 일, 가운데 지식 추천 전체, 오른쪽 KMS 검색+TA */
 #wL>.card.tx{flex:1 1 0;min-height:200px}
-#wL>.card.nxt.hot{flex:0 1 auto;max-height:40%;overflow:auto}
+#wL>.card.nxt.hot{flex:0 1 auto;max-height:35%;overflow:auto}
+#wL>.card.nxt.hot>.nba{position:sticky;top:-12px;z-index:2}
 #wC>.card.recc{flex:1 1 0}
 #wR>.card.kmsC{flex:1 1 0;min-height:200px;display:flex;flex-direction:column;padding:10px 12px;overflow:hidden}
 #wR>.card.kmsC .scroll{flex:1;min-height:0;overflow-y:auto}
-#wR>.card:not(.nxt):not(.logC):not(.kmsC){flex:0 1 auto;min-height:0;max-height:52%}
+#wR>.card:not(.nxt):not(.logC):not(.kmsC){flex:0 1 auto;min-height:0;max-height:42%}
 #wR .kmsC .kr li .t{font-size:13.5px}
 .kopen{font-size:12.5px;font-weight:700}
 #wC>.card.kread{display:flex;flex-direction:column;min-height:0;flex:1 1 0}
 #wC>.card.kread .scroll{flex:1;min-height:0;overflow-y:auto;padding-right:6px}
 #wC>.card.kread .kt{font-size:17px;margin:2px 0 4px}
-#wC>.card.kread .kp{font-size:12.5px;margin:0 0 8px}
+#wC>.card.kread .kpath{font-size:12.5px;margin:0 0 8px}
 #wC>.card.kread .kev{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14px;margin:0 0 10px}
 #wC>.card.kread .kans{white-space:pre-line;font-size:14.5px;line-height:1.65}
 /* STT 말풍선 간격 좁힘(글자 크기는 그대로) */
-.chat{gap:8px}
-.chat .bub{padding:7px 12px;line-height:1.45}
-.chat .meta{margin-bottom:2px}
+#wL .chat{gap:8px}
+#wL .chat .bub{padding:7px 12px;line-height:1.45}
+#wL .chat .meta{margin-bottom:2px}

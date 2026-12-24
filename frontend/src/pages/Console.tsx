@@ -160,7 +160,7 @@ export default function Console({ me }: { me: Me }) {
               <h2>KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
               <div className="scroll">
                 <h3 className="kt">{kmsDoc.title}</h3>
-                <p className="mute kp">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
+                <p className="mute kpath">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
                 {kmsDoc.evidence && <p className="kev"><Mark s={kmsDoc.evidence} words={qWords} /></p>}
                 <div className="kans">{kmsDoc.answer}</div>
                 <p><DocLink n={kmsDoc.n} title={kmsDoc.title} callId={id} kind="doc" label={`#${kmsDoc.n} 원문 열기`} /></p>
