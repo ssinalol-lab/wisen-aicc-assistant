@@ -140,15 +140,15 @@ export default function Console({ me }: { me: Me }) {
             <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
             {!isAgent && <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : snap.qaOff && !snap.qa ? snap.qaOff : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : snap.qaOff && !snap.qa ? <small className="w">채점 안 함</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>}
           </div>
-          {main === 'assist' && <>
-            <div className="card grow recc">
+          {<>
+            <div className="card grow recc" hidden={main !== 'assist'}>
               <AssistTabs a={a} callId={id} say={say} docs={<div className="scroll recs">
-                <RecList recs={byType(recs, cls?.selected?.code || cls?.code)} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} />
+                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} />
                 {a.similar?.length ? <details className="more"><summary>같은 유형의 다른 지식 {a.similar.length}건</summary>
                   <ul className="sim">{a.similar.map((d) => <li key={d.n}><b>#{d.n}</b> {d.title}</li>)}</ul></details> : null}
               </div>} />
             </div>
-            <div className="card kmsC">
+            <div className="card kmsC" hidden={main !== 'assist'}>
               <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
               <KmsSearch code={cls?.code} />
             </div>
@@ -168,12 +168,10 @@ export default function Console({ me }: { me: Me }) {
         {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
         <section className="wcol" id="wR" ref={rRef}>
           <div className="card nxt hot">
-            <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> <small className="mute rb">유형별 룰{cls ? ' · ' + (cls.selected?.small || cls.small) : ''}</small> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-            <NbaList nba={a.nba || []} callId={id} />
-            {a.nextAction && <>
-              <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>
-              {steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
-            </>}
+            <h2 className="ai">다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            {a.nextAction && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><p>{a.nextAction.text}</p></div>}
+            <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
+            {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
           </div>
           <div className="card">
             <h2 className="ai">TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
@@ -209,13 +207,6 @@ export default function Console({ me }: { me: Me }) {
       {toast && <div className="toast">{toast}</div>}
     </main>
   )
-}
-
-/** 1건만 크게 보이므로, 지금 상담유형(의도 분류)과 같은 유형의 지식이 1순위와 점수가 비슷하면(70% 이상) 그것을 앞으로 */
-export function byType(recs: Rec[], code?: string) {
-  if (!code || recs.length < 2 || recs[0].code === code) return recs
-  const top = recs[0].score || 0, i = recs.findIndex((r) => r.code === code && (r.score || 0) >= .7 * top)
-  return i > 0 ? [recs[i], ...recs.filter((_, j) => j !== i)] : recs
 }
 
 export const EMO: Record<string, string> = { neg: '불만·불편', pos: '긍정·해소', neu: '중립' }

@@ -142,7 +142,7 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
         <button role="tab" aria-selected={tab === 'script'} onClick={() => go('script')} className={fresh.script ? 'nw' : ''}>스크립트<b>{scripts.length}</b></button>
       </div>
       <div className="apane">
-        {tab === 'doc' && docs}
+        <div className="apd" hidden={tab !== 'doc'}>{docs}</div>
         {tab === 'faq' && <div className="scroll recs">{faq.length ? <FaqCard key={faq[0].n} r={faq[0]} callId={callId} say={say} top />
           : <p className="empty">질문·답변이 등록된 FAQ 중 지금 대화와 맞는 것이 나오면 보여 줍니다.</p>}
           <PrevRecs items={faqPrev} label="지난 FAQ" render={(r) => <FaqCard r={r} callId={callId} say={say} />} /></div>}
@@ -154,10 +154,11 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
 }
 
 /** 다음 할 일 (Next Best Action): 룰 기반 처리 액션. 처리하면 체크 → 추천 이력에 '채택' */
-export function NbaList({ nba, callId, compact }: { nba: Nba[]; callId: string; compact?: boolean }) {
+export function NbaList({ nba, callId, compact, hideEmpty }: { nba: Nba[]; callId: string; compact?: boolean; hideEmpty?: boolean }) {
   const [done, setDone] = useState<Set<number>>(new Set())
   useEffect(() => setDone(new Set()), [callId])
   const words = useCall((s) => s.snap?.analysis?.keywords) || []
+  if (!nba.length && hideEmpty) return null
   if (!nba.length) return <p className="empty">상담유형이 정해지면 그 유형의 처리 액션(룰)을 보여 줍니다.</p>
   return (
     <ol className={'nbal' + (compact ? ' cmp' : '')}>

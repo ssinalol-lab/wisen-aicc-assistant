@@ -524,3 +524,21 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wR>.card.logC .scroll{max-height:160px}
 /* 통화 바 정지 버튼은 빨간색 */
 .wbar .demoPlay.bad{color:var(--bad);border-color:var(--bad)}
+/* 탭을 오가도 지난 추천이 남도록 숨겨만 둔다 */
+.wcol>.card[hidden],.apane>.apd[hidden]{display:none!important}
+.apane>.apd{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#wC>.card.kmsC input[type=text]{width:100%;box-sizing:border-box}
+/* 다음 할 일: 추천 답변을 맨 위에, 좁은 화면에서는 더 촘촘하게 */
+#wR>.card.nxt.hot>.nba{margin:0 0 8px}
+#wR>.card.nxt.hot .nbal li{gap:6px}
+#wR>.card.nxt.hot .nbal li .cat{flex:0 0 auto;font-size:11px;padding:1px 5px}
+@media(max-width:1600px),(max-height:900px){
+  #wR>.card.nxt.hot{padding:10px 12px;max-height:58%}
+  #wR>.card:not(.nxt):not(.logC){min-height:28%}
+  #wR>.card.nxt.hot>h2{font-size:15px;margin-bottom:6px}
+  #wR>.card.nxt.hot>h2 .badge.live,#wR>.card.nxt.hot>h2 .r .badge{display:none}
+  #wR>.card.nxt.hot .nba p{font-size:14px}
+  #wR>.card.nxt.hot .nbal li{font-size:13.5px;padding:3px 2px}
+  #wR>.card.nxt.hot .nbal li .chk{width:20px;height:20px;font-size:11px}
+  #wR>.card.logC{max-height:16%}
+}
