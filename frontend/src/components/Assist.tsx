@@ -121,9 +121,10 @@ export function AssistTabs({ a, callId, say, docs }: { a: Analysis; callId: stri
   // 다른 탭에 새 추천이 들어오면 점으로 알린다
   useEffect(() => {
     const now = { faq: faq.map((x) => x.n).join(), script: scripts.map((x) => x.id).join() } as Record<string, string>
-    const f: Record<string, boolean> = { ...fresh }
-    for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k] && tab !== k) f[k] = true; seen.current[k] = now[k] }
-    setFresh(f)
+    const on: string[] = []
+    for (const k of ['faq', 'script']) { if (now[k] && now[k] !== seen.current[k] && tab !== k) on.push(k); seen.current[k] = now[k] }
+    // 함수형으로 갱신해야 새 통화에서 비운 상태 위에 쌓인다 (앞 통화의 점이 남지 않게)
+    if (on.length) setFresh((p) => ({ ...p, ...Object.fromEntries(on.map((k) => [k, true])) }))
   }, [faq.map((x) => x.n).join(), scripts.map((x) => x.id).join()]) // eslint-disable-line react-hooks/exhaustive-deps
   // FAQ 도 지금 맞는 1건만 크게, 앞서 나왔던 FAQ 는 아래에 한 줄씩 쌓는다
   const [faqPrev, setFaqPrev] = useState<Rec[]>([]), faqTop = useRef<Rec | null>(null)
