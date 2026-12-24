@@ -9,12 +9,12 @@
   --sh:0 1px 2px rgba(13,20,51,.08),0 4px 12px -2px rgba(13,20,51,.10)}
 /* 다크 모드: 상담 중 눈부심을 줄이도록 배경은 어둡게, 글자·상태색은 밝게 (대비 4.5:1 이상) */
 :root[data-theme=dark]{color-scheme:dark;
-  --bg:#0d1513;--card:#1b2926;--sub:#212f2c;--sub2:#263532;--soft:#16312b;--soft2:#1d3e36;--ink:#e7eeec;--ink2:#c3cfcc;--mute:#a3b1ad;--faint:#8d9b96;
-  --line:#33433e;--line2:#2a3935;--line3:#465751;--co:#0a8370;--acc:#3cc7ad;--accD:#7ee0cd;--vio:#4fb3ff;--vioS:#14303a;
+  --bg:#0a100f;--card:#1c2b28;--sub:#243532;--sub2:#2b3d39;--soft:#1d4038;--soft2:#24493f;--ink:#e7eeec;--ink2:#c3cfcc;--mute:#c5d1cd;--faint:#b3c0bb;
+  --line:#4b645c;--line2:#344741;--line3:#55695f;--co:#0a8370;--acc:#3cc7ad;--accD:#7ee0cd;--vio:#4fb3ff;--vioS:#14303a;
   --ok:#4ade8b;--okC:#22c56f;--okS:#11301f;--warn:#fbbf5a;--warnC:#f79009;--warnS:#33260e;--warnL:#5c4518;--bad:#ff8a80;--badC:#f04438;--badS:#3a1715;--badL:#5e2522;
   --blu:#a5b4fc;--bluS:#1c2342;--pur:#c4b5fd;--purS:#2a2148;--hlS:#3a3210;
   --nav:#07110f;--hl:#5b4a00;--grad:linear-gradient(90deg,#0a8370,#0f9580);
-  --sh:0 1px 2px rgba(0,0,0,.35),0 6px 16px -4px rgba(0,0,0,.35);--wave:#566b64}
+  --sh:0 0 0 1px #2c3d38,0 1px 2px rgba(0,0,0,.45),0 6px 16px -4px rgba(0,0,0,.5);--wave:#566b64}
 body{background:var(--bg);color:var(--ink);font:14px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased}
 /* 기본 컨트롤 */
 button{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:8px;padding:7px 14px;min-height:36px;font-weight:600;font-size:13px;transition:background .12s,border-color .12s,box-shadow .12s}

@@ -631,3 +631,16 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .kqb:hover,.kqb:focus-visible{background:var(--soft)}
 .kqb .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
 .kqb .ev{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+/* 다크 모드 구분감: 말풍선·카드·행이 배경에 묻히지 않게 (명암비 실측 기준, 라이트는 그대로) */
+:root[data-theme=dark] .chat .m.c .bub{background:#1f574a;border:1px solid #34806e}
+:root[data-theme=dark] .chat .m.a .bub{background:#31453f;border-color:#5f7a71}
+:root[data-theme=dark] .reclist>.kc2.top,:root[data-theme=dark] .card.nxt .nba{background:#1c4a40}
+:root[data-theme=dark] .qr,:root[data-theme=dark] .prevI,:root[data-theme=dark] .sameL>li>button,:root[data-theme=dark] .kqb{background:#2b3f39;border:1px solid #567067}
+:root[data-theme=dark] .kqb:hover{background:#34514a}
+:root[data-theme=dark] input[type=text],:root[data-theme=dark] input[type=search],:root[data-theme=dark] textarea,:root[data-theme=dark] select{background:#111b18;border-color:#6b877e}
+:root[data-theme=dark] .cands li{border-color:#567067;background:#24362f}:root[data-theme=dark] .cands li.on{background:#1c4a40}
+:root[data-theme=dark] .kread .kev,:root[data-theme=dark] .kmsC .kr.hits>li:nth-child(2){background:#1c4a40}
+:root[data-theme=dark] ::placeholder{color:#b3c0bb;opacity:1}
+:root[data-theme=dark] .mtabs button:disabled{opacity:.75}
+:root[data-theme=dark] .reclist>.kc2.top .lnk,:root[data-theme=dark] .reclist>.kc2.top a,:root[data-theme=dark] .card.nxt .nba .lnk{color:#7ee0cd}
+:root[data-theme=dark] .card.nxt .nba .lnk.more.exc{color:#ffb3ab}
