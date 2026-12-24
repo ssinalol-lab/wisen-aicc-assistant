@@ -99,7 +99,7 @@ export default function EngineLink() {
             <div className="fld2"><label>고객 채널</label>
               <select value={tr.customerChannel} onChange={(e) => setTr({ ...tr, customerChannel: e.target.value as 'left' | 'right' })}><option value="left">left (채널 0 · Amazon Connect 녹취)</option><option value="right">right (채널 1)</option></select></div>
             <div className="fld2"><label>중간 자막 안정화</label>
-              <select value={tr.stability} onChange={(e) => setTr({ ...tr, stability: e.target.value })}><option value="high">high (덜 바뀜 · 조금 늦음)</option><option value="medium">medium</option><option value="low">low (빠름 · 자주 바뀜)</option><option value="">끔</option></select></div>
+              <select value={tr.stability} onChange={(e) => setTr({ ...tr, stability: e.target.value })}><option value="high">high (빠르고 덜 바뀜 · 정확도 조금 낮음)</option><option value="medium">medium</option><option value="low">low (정확도 가장 높음 · 중간 자막이 자주 바뀜)</option><option value="">끔</option></select></div>
             <div className="fld2"><label>사용자 지정 어휘</label><input type="text" value={tr.vocabulary} onChange={(e) => setTr({ ...tr, vocabulary: e.target.value })} placeholder="비우면 사용 안 함 · AWS 에 등록한 어휘 이름" style={{ width: 260 }} /></div>
             <p className="note">AWS 키는 이 화면에 넣지 않습니다. 서버의 <b>deploy/bmt/.env</b> 에 <code>AWS_ACCESS_KEY_ID</code> · <code>AWS_SECRET_ACCESS_KEY</code> (필요하면 <code>AWS_SESSION_TOKEN</code>) 를 넣고 app 을 다시 띄우면 여기에 끝 4자리만 보입니다. 필요한 권한은 transcribe:StartStreamTranscriptionWebSocket 입니다.</p>
             <p className="note">한국어는 Transcribe 자체 개인정보 마스킹을 지원하지 않아 WiseN 마스킹이 그대로 적용됩니다. 녹취 음성이 AWS 로 전송되므로 고객사 녹취는 외부 전송 허용 여부를 먼저 확인하세요. 연결에 실패하면 다른 STT 로 넘기지 않고 상담 화면에 알립니다.</p>
