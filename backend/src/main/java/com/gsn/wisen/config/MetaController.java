@@ -55,7 +55,7 @@ public class MetaController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("sttEngine", aws ? "transcribe" : "wisen"); out.put("poc", Map.of("stt", !aws && p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
         out.put("llm", Map.of("enabled", llm.enabled() || llmOk, "model", model == null ? "" : model)); out.put("ai", aiInfo);
-        out.put("stt", "시연 대본 재생 · 전사 붙여넣기 (WiseN STT 서버 연동 예정)"); out.put("time", new Date()); out.put("kms", kms); out.put("components", comps);
+        out.put("stt", aws ? "Amazon Transcribe 실시간 스트리밍 (" + link.aws().region() + " · ko-KR · 2채널 화자 분리)" : p.sttOn() ? "WiseN STT (POC 서버 WS /v1/stt · 녹취 스트리밍)" : "시연 대본 재생 · 전사 붙여넣기 · 녹취 파일 스트리밍"); out.put("time", new Date()); out.put("kms", kms); out.put("components", comps);
         return out;
     }
 
