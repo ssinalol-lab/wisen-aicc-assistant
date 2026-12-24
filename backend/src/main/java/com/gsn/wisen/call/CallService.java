@@ -62,6 +62,8 @@ public class CallService {
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
+        /** 통화 종료 때 통화 전체로 정한 자동 유형(1·2순위). 상담사 선택을 되돌리면 이것으로 돌아간다 */
+        public volatile Map<String, Object> autoType, autoAlt;
         public List<String> ops = List.of(); // 시연용 응대 변형 (Scenarios.variant)
         public final List<Map<String, Object>> timings = new ArrayList<>();
     }
@@ -372,7 +374,7 @@ public class CallService {
     @SuppressWarnings("unchecked")
     private Map<String, Object> applyTa(Session s, com.gsn.wisen.integration.ai.AiApi.TaResponse ta, Map<String, Object> eng, boolean keywords) {
         Map<String, Object> a = new LinkedHashMap<>(s.analysis == null ? Map.of() : s.analysis);
-        if (ta.category() != null) {
+        if (ta.category() != null && !s.ended) { // 통화가 끝난 뒤 늦게 온 실시간 분류는 최종 유형을 덮어쓰지 않는다
             Map<String, Object> cls = new LinkedHashMap<>(Map.of("code", ta.category().code(), "large", ta.category().large(), "middle", ta.category().middle(), "small", ta.category().small(),
                     "confidence", ta.candidates() == null || ta.candidates().isEmpty() ? 0 : ta.candidates().get(0).confidence()));
             if (ta.candidates() != null && ta.candidates().size() > 1) { var c1 = ta.candidates().get(1); var t1 = engine.type(c1.code()); if (t1 != null) cls.put("alt", Map.of("code", t1.c(), "large", t1.l(), "middle", t1.m(), "small", t1.s(), "confidence", c1.confidence())); }
@@ -527,6 +529,25 @@ public class CallService {
     }
 
     // ---------- 상담유형 상담사 확정 ----------
+    /** 통화 종료 후 최종 상담유형 하나를 TA 분석(analysis.classification)과 요약(consultType)에 똑같이 넣는다. 상담사가 고른 유형이 우선. */
+    private void finalizeType(Session s, boolean summaryToo) {
+        Map<String, Object> fin = s.chosenType != null ? s.chosenType : s.autoType;
+        if (fin == null) return;
+        if (summaryToo && s.summary != null) {
+            Map<String, Object> ct = new LinkedHashMap<>(); for (String k : List.of("code", "large", "middle", "small")) ct.put(k, fin.get(k));
+            ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct);
+        }
+        if (s.analysis == null) return;
+        Map<String, Object> c = new LinkedHashMap<>(); for (String k : List.of("code", "large", "middle", "small")) c.put(k, fin.get(k));
+        c.put("confidence", s.chosenType == null && s.autoType != null ? s.autoType.getOrDefault("confidence", 0) : 100);
+        c.put("final", true); // 화면에 '통화 전체 기준' 표시
+        List<Map<String, Object>> cs = new ArrayList<>(); if (s.autoType != null) cs.add(s.autoType); if (s.autoAlt != null) cs.add(s.autoAlt);
+        c.put("candidates", cs);
+        if (s.autoAlt != null) c.put("alt", s.autoAlt);
+        if (s.chosenType != null) c.put("selected", s.chosenType);
+        Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("classification", c); s.analysis = a; send(s, "analysis", a);
+    }
+
     private static Map<String, Object> typeMap(TypeCode t, int conf) {
         return new LinkedHashMap<>(Map.of("code", t.c(), "large", t.l(), "middle", t.m(), "small", t.s(), "confidence", conf));
     }
@@ -552,18 +573,12 @@ public class CallService {
         }
         if (s.ended && s.summary != null) {
             // 통화가 끝난 뒤 바꾸면 요약·CCAP 의 상담유형만 바꾼다
-            Map<String, Object> ct = s.chosenType == null ? null : new LinkedHashMap<>(s.chosenType);
-            if (ct != null) { ct.remove("at"); s.summary.put("consultType", ct); }
+            finalizeType(s, true); // 고르면 그 유형, [AI 자동으로] 되돌리면 통화 전체 기준 자동 유형으로 요약·TA 모두
             repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); });
             send(s, "summary_draft", s.summary);
         }
         if (s.ended) {
-            // 분류 카드(TA 분석)도 고른 유형으로 바꿔 보낸다. 통화가 끝나 재분석은 하지 않는다
-            if (s.analysis != null && s.analysis.get("classification") instanceof Map<?, ?> c0) {
-                @SuppressWarnings("unchecked") Map<String, Object> c = new LinkedHashMap<>((Map<String, Object>) c0);
-                if (s.chosenType != null) c.put("selected", s.chosenType); else c.remove("selected");
-                Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("classification", c); s.analysis = a; send(s, "analysis", a);
-            }
+            if (s.summary == null) finalizeType(s, false); // 요약 전이면 분류 카드만
         } else if (!s.lines.isEmpty()) {
             analyze(s);
             // 원격 엔진: 마지막 고객 발화 기준으로 지식 추천을 고른 유형(type_code)으로 다시 받는다 (마지막이 고객 발화면 analyze 가 이미 보냄)
@@ -668,6 +683,7 @@ public class CallService {
 
     private synchronized void endLocked(Session s, List<Line> lines, com.gsn.wisen.integration.ai.AiApi.SummaryResponse r0, long t0) {
         var q = engine.qOf(lines); List<Hit> rs = engine.search(q, engine.qTx(lines)); List<Intent> it = engine.intent(rs, lines);
+        s.autoType = it.isEmpty() ? null : typeMap(it.get(0).t(), it.get(0).p()); s.autoAlt = it.size() > 1 ? typeMap(it.get(1).t(), it.get(1).p()) : null;
         if (s.chosenType != null) { String cc = (String) s.chosenType.get("code"); rs = preferHits(rs, cc); it = preferIntent(it, cc); } // 상담사가 고른 유형으로 요약·QA·CCAP
         Summarizer.Summary sm = fromAi(s, lines, r0, rs, it);
         List<String> engFu = sm == null || r0 == null ? null : r0.follow_ups();
@@ -676,6 +692,7 @@ public class CallService {
         double tS = (System.nanoTime() - t0) / 1e6;
         s.summary = new LinkedHashMap<>(Map.of("inquiry", sm.inquiry(), "action", sm.action(), "result", sm.result(), "keywords", sm.keywords(), "recommendedKms", sm.recommendedKms(), "by", sm.by(), "ms", tS, "confirmed", false, "edited", false));
         if (sm.consultType() != null) { Map<String, Object> ct = new LinkedHashMap<>(sm.consultType()); ct.put("by", s.chosenType != null ? "agent" : "ai"); s.summary.put("consultType", ct); }
+        finalizeType(s, false); // TA 분석 카드도 요약과 같은 최종 유형으로
         s.summary.put("followUps", followUps(lines, engFu));
         s.summary.put("emotion", mergeEmo(s, engEmo));
         s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);

@@ -579,7 +579,7 @@ export function ClsBox({ cls, kw, callId, say }: { cls: NonNullable<Snapshot['an
   return (
     <div className="cls">
       <div className="path" title={path(cur)}>{cur.large}<em>›</em>{cur.middle}<em>›</em>{cur.small}</div>
-      <div className="clsH"><span className="code">{cur.code}</span>{sel ? <span className="badge g dot">상담사 확정 {sel.at?.slice(0, 5)}</span> : <span className="badge p">AI 1순위 {cands[0]?.confidence ?? 0}%</span>}
+      <div className="clsH"><span className="code">{cur.code}</span>{sel ? <span className="badge g dot">상담사 확정 {sel.at?.slice(0, 5)}</span> : (cls as any).final ? <span className="badge g" title="통화가 끝나 통화 전체를 기준으로 정한 최종 유형입니다. AI Summary 의 상담유형과 같습니다">통화 전체 기준</span> : <span className="badge p">AI 1순위 {cands[0]?.confidence ?? 0}%</span>}
         {sel && <button className="lnk" disabled={busy} onClick={() => choose(null)}>AI 자동으로</button>}
         {!find && <button className="lnk r" onClick={() => setFind(true)}>다른 유형 선택</button>}</div>
       <ol className="cands" aria-label="상담유형 후보">
