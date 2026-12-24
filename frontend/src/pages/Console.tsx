@@ -287,7 +287,7 @@ export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapsh
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
   return (
     <div className={'scroll chat' + (kwOn ? '' : ' nokw')} ref={ref}>
-      {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 업무용어는 밑줄, 개인정보는 가려서 보여줍니다.</p>}
+      {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 개인정보는 마스킹해서 보여 줍니다.</p>}
       {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
       {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
     </div>
