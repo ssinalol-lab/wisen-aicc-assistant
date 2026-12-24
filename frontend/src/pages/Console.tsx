@@ -19,7 +19,7 @@ export default function Console({ me }: { me: Me }) {
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
-  const [tab, setTab] = useState<'t' | 'a'>('t'), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
+  const [tab, setTab] = useState<'t' | 'a'>('t'), [logOpen, setLogOpen] = useState(false), [dlg, setDlg] = useState<null | 'paste' | 'ccap' | 'spec'>(null)
   const [stepsOpen, setStepsOpen] = useState(() => localStorage.getItem('wisen-console-steps2') === '1') // 다음 할 일(룰)이 위에 있어 처리 절차는 접어 둔다
   const toggleSteps = () => setStepsOpen((o) => { try { localStorage.setItem('wisen-console-steps2', o ? '0' : '1') } catch { /* 무시 */ } return !o })
   const [toast, setToast] = useState(''), [clock, setClock] = useState(0), [main, setMain] = useState<'assist' | 'sum' | 'qa'>('assist')
@@ -184,19 +184,20 @@ export default function Console({ me }: { me: Me }) {
               <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
             </dl>}
           </div>
-          <div className="card logC">
+          <div className={'card logC' + (logOpen ? '' : ' shut')}>
             <div className="ptabs" role="tablist">
-              <button role="tab" aria-selected={tab === 't'} onClick={() => setTab('t')}>응답시간</button>
-              <button role="tab" aria-selected={tab === 'a'} onClick={() => setTab('a')}>처리 이력</button>
+              <button role="tab" aria-selected={logOpen && tab === 't'} onClick={() => { setTab('t'); setLogOpen(true) }}>응답시간</button>
+              <button role="tab" aria-selected={logOpen && tab === 'a'} onClick={() => { setTab('a'); setLogOpen(true) }}>처리 이력</button>
+              <button className="lnk logT" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>{logOpen ? '접기 ▴' : '펼치기 ▾'}</button>
             </div>
-                        {tab === 't' && <div className="scroll">{snap.timings.length ? <>
+                        {logOpen && tab === 't' && <div className="scroll">{snap.timings.length ? <>
               <p className="mute" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{teleSum(snap.timings)}</p>
               {snap.timings.slice(-10).map((r, i) => {
                 const max = Math.max(...snap.timings.slice(-10).map((x) => Math.max(x.v, x.g)))
                 return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
               })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
               <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다. BMT 당일에는 WiseN AICC(STT·sLLM) 구간별 지연이 같은 자리에 표시됩니다.</p></div>}
-            {tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
+            {logOpen && tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
           </div>
         </section>
       </div>

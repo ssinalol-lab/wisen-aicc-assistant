@@ -542,3 +542,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
   #wR>.card.nxt.hot .nbal li .chk{width:20px;height:20px;font-size:11px}
   #wR>.card.logC{max-height:16%}
 }
+/* 다음 할 일: 눌려 줄어들지 않게, 추천 답변 표는 글 위로 (글 폭 확보) */
+#wR>.card.nxt.hot{flex-shrink:0}
+#wR>.card.nxt.hot>.nba{flex-direction:column;align-items:flex-start;gap:4px}
+#wR>.card.nxt.hot>.nba .tag{align-self:flex-start}
+#wR>.card.logC.shut{padding-top:4px;padding-bottom:4px}
+#wR>.card.logC .ptabs{align-items:center}#wR>.card.logC .logT{margin-left:auto;font-size:12px}
