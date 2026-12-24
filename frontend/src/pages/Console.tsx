@@ -46,14 +46,16 @@ export default function Console({ me }: { me: Me }) {
   // 통화가 끝나면 AI Summary 탭을 열고, 새 통화를 시작하면 Agent Assist 로 돌아간다
   const ended = !!snap?.ended, cid = snap?.callId
   // 통화가 끝나도 탭을 강제로 바꾸지 않는다. 요약·채점 결과가 실제로 나오면 그 탭이 열리고 '완료' 표시가 붙는다.
+  const [kmsSeed, setKmsSeed] = useState<{ q: string; label: string; idx: number; k: number } | null>(null)
   const [seen, setSeen] = useState<{ sum: boolean; qa: boolean }>({ sum: false, qa: false }), [qaWaitOver, setQaWaitOver] = useState(false)
-  useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false) }, [cid])
+  useEffect(() => { setMain('assist'); setSeen({ sum: false, qa: false }); setQaWaitOver(false); setKmsSeed(null); setLogOpen(false) }, [cid])
   const qaPending = !!snap?.qa && snap.qa.engine !== "llm" && !!snap.qa.llm
   useEffect(() => { if (!qaPending) return; const t = setTimeout(() => setQaWaitOver(true), 40000); return () => clearTimeout(t) }, [qaPending, cid]) // AutoQA 가 응답하지 않으면 규칙 채점 결과로 연다
   // 통화 종료 후 LLM 요약·AutoQA 채점을 기다리는 동안 마우스 포인터를 작업 중으로
   useAiBusy(!!snap && (snap.ended || !!snap.summary) && (!snap.summary || (!isAgent && ((qaPending && !qaWaitOver) || (!snap.qa && !snap.qaOff)))))
 
-  const [kmsSeed, setKmsSeed] = useState<{ q: string; label: string; idx: number; k: number } | null>(null)
+  const logRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (!logOpen) return; const h = (e: MouseEvent) => { if (!logRef.current?.contains(e.target as Node)) setLogOpen(false) }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') setLogOpen(false) }; document.addEventListener('mousedown', h); document.addEventListener('keydown', k); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) } }, [logOpen])
   const [demo, setDemo] = useState(false), demoRef = useRef<HTMLDivElement>(null)
   const [rec, setRec] = useState<RecState | null>(null), recLive = !!rec?.live
   useEffect(() => { if (!demo) return; const h = (e: MouseEvent) => { if (!demoRef.current?.contains(e.target as Node)) setDemo(false) }, k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDemo(false) }; document.addEventListener('mousedown', h); document.addEventListener('keydown', k); return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k) } }, [demo])
@@ -150,7 +152,7 @@ export default function Console({ me }: { me: Me }) {
             </div>
             <div className="card kmsC" hidden={main !== 'assist'}>
               <h2>KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
-              <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} />
+              <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} />
             </div>
           </>}
           {main === 'sum' && <div className="card grow">
@@ -184,7 +186,7 @@ export default function Console({ me }: { me: Me }) {
               <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
             </dl>}
           </div>
-          <div className={'card logC' + (logOpen ? '' : ' shut')}>
+          <div className={'card logC' + (logOpen ? '' : ' shut')} ref={logRef}>
             <div className="ptabs" role="tablist">
               <button role="tab" aria-selected={logOpen && tab === 't'} onClick={() => { setTab('t'); setLogOpen(true) }}>응답시간</button>
               <button role="tab" aria-selected={logOpen && tab === 'a'} onClick={() => { setTab('a'); setLogOpen(true) }}>처리 이력</button>
@@ -293,10 +295,11 @@ function InputCard({ snap, onPaste, onSpec, say }: { snap: Snapshot; onPaste: ()
   )
 }
 
-export function KmsSearch({ code, seed, onClear }: { code?: string; seed?: { q: string; label: string; k: number } | null; onClear?: () => void }) {
+export function KmsSearch({ code, seed, onClear, callId }: { code?: string; seed?: { q: string; label: string; k: number } | null; onClear?: () => void; callId?: string }) {
   const [q, setQ] = useState(''), box = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (callId) setQ('') }, [callId]) // 새 통화에서는 검색어를 비운다
   const fromTalk = !!seed, query = seed?.q || q
-  useEffect(() => { if (!seed) return; setQ(''); box.current?.scrollTo({ top: 0 }); box.current?.closest('.card')?.classList.remove('flash'); void (box.current?.closest('.card') as HTMLElement | null)?.offsetWidth; box.current?.closest('.card')?.classList.add('flash') }, [seed?.k]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!seed) return; setQ(''); box.current?.scrollTo({ top: 0 }); box.current?.closest('.card')?.classList.remove('kflash'); void (box.current?.closest('.card') as HTMLElement | null)?.offsetWidth; box.current?.closest('.card')?.classList.add('kflash') }, [seed?.k]) // eslint-disable-line react-hooks/exhaustive-deps
   const [res, setRes] = useState<{ items: Rec[]; tokens: string[]; ms: number } | null>(null)
   const { data: same } = useQuery({ queryKey: ['kms-by-code', code], queryFn: () => api<Rec[]>(`/kms?code=${code}`), enabled: !!code })
   useEffect(() => {
@@ -309,7 +312,7 @@ export function KmsSearch({ code, seed, onClear }: { code?: string; seed?: { q: 
     <div className="scroll" ref={box}>
       <input type="text" placeholder="키워드 또는 질문 (예: 출고지연 보상) · 대화록의 고객 말을 눌러도 검색됩니다" value={q} onChange={(e) => { setQ(e.target.value); if (seed) onClear?.() }} autoComplete="off" />
       {seed && <div className="kctx"><span className="badge p">선택한 고객 발화</span><span className="t" title={'검색어: ' + seed.q}>“{seed.label}” <small>+ 앞 대화</small></span><button className="lnk" onClick={() => onClear?.()}>지우기</button></div>}
-      <ul className="kr">
+      <ul className={'kr' + (res ? ' hits' : '')}>
         {res ? <>
           <li className="mute" style={{ border: 0 }}>{res.items.length}건 · {ms(res.ms)}</li>
           {res.items.map((d) => <li key={d.n}><div className="t">#{d.n} {d.title} <span className="mute">적합도 {d.score}</span></div><div className="mute" style={{ fontSize: 12 }}>{d.path} · {d.channel}</div>

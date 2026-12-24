@@ -561,9 +561,14 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 /* 대화록 고객 말풍선 → KMS 검색 */
 .chat .m.c .bub.pick{cursor:pointer;transition:box-shadow .15s}
 .chat .m.c .bub.pick:hover{box-shadow:0 0 0 2px var(--acc)}
-#wC>.card.kmsC.flash{animation:kflash 1.2s ease-out}
+#wC>.card.kmsC.kflash{animation:kflash 1.2s ease-out}
 @keyframes kflash{0%{box-shadow:0 0 0 3px var(--acc)}100%{box-shadow:var(--sh)}}
 .chat .m.c .bub.pick.on{box-shadow:0 0 0 2px var(--acc);background:var(--soft)}
 .kctx{position:sticky;top:38px;z-index:2;display:flex;gap:6px;align-items:center;margin:4px 0;padding:5px 8px;border-radius:8px;background:var(--soft);font-size:12.5px;box-shadow:0 -6px 0 var(--card)}
 .kctx .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.kctx small{color:var(--faint);font-weight:500}
-#wC .kmsC .kr>li:nth-child(2){background:var(--soft);border-radius:8px;padding-left:8px;padding-right:8px}
+#wC .kmsC .kr.hits>li:nth-child(2){background:var(--soft);border-radius:8px;padding-left:8px;padding-right:8px}
+/* 응답시간·처리 이력을 펼치면 TA 분석 위로 덮어 크게 (접으면 원래 자리) */
+#wR{position:relative}
+#wR>.card.logC:not(.shut){position:absolute;left:0;right:0;bottom:0;height:auto;max-height:62%;z-index:6;box-shadow:0 -8px 24px -6px rgba(13,20,51,.28)}
+:root[data-theme=dark] #wR>.card.logC:not(.shut){box-shadow:0 -8px 24px -6px rgba(0,0,0,.6)}
+#wR>.card.logC:not(.shut) .scroll{max-height:none}
