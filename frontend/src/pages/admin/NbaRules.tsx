@@ -36,7 +36,7 @@ export default function NbaRules({ me }: { me: Me }) {
         <div className="card">
           <h2 className="c-none">룰 목록 <span className="sub">우선순위 순 · 통화마다 최대 4건</span><span className="r"><Chips value={cat} onChange={setCat} options={[['', '전체'], ...CATS.map((c) => [c, c] as [string, string])]} /></span></h2>
           <input type="search" className="full" placeholder="액션·유형 코드·키워드 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="tw" style={{ marginTop: 10 }}><table className="lt"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 64 }}>구분</th><th>다음 할 일</th><th style={{ width: 160 }}>적용 유형</th><th style={{ width: 170 }}>조건</th><th style={{ width: 56 }}>순위</th></tr></thead>
+          <div className="tw" style={{ marginTop: 10 }}><table className="lt tNba"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 64 }}>구분</th><th>다음 할 일</th><th style={{ width: 160 }}>적용 유형</th><th style={{ width: 170 }}>조건</th><th style={{ width: 56 }}>순위</th></tr></thead>
             <tbody>{rows.map((r) => <tr key={r.id} data-click className={(edit?.id === r.id ? 'sel ' : '') + (r.active ? '' : 'off')} onClick={() => setEdit({ ...r, kmsNo: r.kmsNo ?? '' })}>
               <td className="n">{r.id}</td><td><span className={'cat ' + (CC[r.category] || '')}>{r.category}</span></td>
               <td><b>{r.action}</b>{r.kmsNo ? <span className="mute" style={{ fontSize: 12 }}> · 근거 #{r.kmsNo}</span> : null}{!r.active && <span className="badge" style={{ marginLeft: 6 }}>사용 안 함</span>}</td>

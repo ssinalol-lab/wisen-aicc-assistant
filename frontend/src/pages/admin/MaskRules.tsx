@@ -37,7 +37,7 @@ export default function MaskRules({ me }: { me: Me }) {
       <Two id="mask2" def={1000} min={560} max={1400}>
         <div className="card">
           <h2 className="c-none">마스킹 규칙 <span className="sub">위에서부터 순서대로 적용 · 긴 번호를 먼저</span></h2>
-          <div className="tw"><table className="lt"><thead><tr><th style={{ width: 54 }}>순서</th><th style={{ width: 150 }}>이름</th><th>예시 → 결과</th><th style={{ width: 150 }}>마스킹 형식</th><th style={{ width: 70 }}>QA 판정</th><th style={{ width: 64 }}>시험</th></tr></thead>
+          <div className="tw"><table className="lt tMask"><thead><tr><th style={{ width: 54 }}>순서</th><th style={{ width: 150 }}>이름</th><th>예시 → 결과</th><th style={{ width: 150 }}>마스킹 형식</th><th style={{ width: 70 }}>QA 판정</th><th style={{ width: 64 }}>시험</th></tr></thead>
             <tbody>{all.map((r) => <tr key={r.id} data-click className={(edit?.id === r.id ? 'sel ' : '') + (r.active ? '' : 'off')} onClick={() => { setEdit({ ...r }); setOne(null) }}>
               <td className="n">{r.sortNo}</td><td><b>{r.name}</b>{!r.active && <div><span className="badge">사용 안 함</span></div>}</td>
               <td style={{ fontSize: 12.5 }}><span className="mute">{r.sample}</span>{r.sample && <div><MaskedSample rule={r} /></div>}</td>

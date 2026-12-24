@@ -31,7 +31,7 @@ export default function Scripts({ me }: { me: Me }) {
         <div className="card">
           <h2 className="c-none">스크립트 목록 <span className="sub">{rows.length} / {all.length}개</span><span className="r"><Chips value={st} onChange={setSt} options={[['', '전체'], ...STAGES]} /></span></h2>
           <input type="search" className="full" placeholder="제목·문구·유형 코드·키워드 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="tw" style={{ marginTop: 10 }}><table className="lt"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 84 }}>단계</th><th>제목 · 문구</th><th style={{ width: 170 }}>적용 유형</th><th style={{ width: 150 }}>키워드</th><th style={{ width: 60 }}>근거</th></tr></thead>
+          <div className="tw" style={{ marginTop: 10 }}><table className="lt tScr"><thead><tr><th style={{ width: 50 }}>#</th><th style={{ width: 84 }}>단계</th><th>제목 · 문구</th><th style={{ width: 170 }}>적용 유형</th><th style={{ width: 150 }}>키워드</th><th style={{ width: 60 }}>근거</th></tr></thead>
             <tbody>{rows.map((s) => <tr key={s.id} data-click className={(edit?.id === s.id ? 'sel ' : '') + (s.active ? '' : 'off')} onClick={() => setEdit({ ...s, kmsNo: s.kmsNo ?? '' })}>
               <td className="n">{s.id}</td><td><span className={'stg s' + (STAGES.findIndex((x) => x[0] === s.stage) + 1)}>{SN[s.stage]}</span></td>
               <td><b>{s.title}</b>{!s.active && <span className="badge" style={{ marginLeft: 6 }}>사용 안 함</span>}<div className="mute" style={{ fontSize: 12.5 }}>{s.body}</div></td>

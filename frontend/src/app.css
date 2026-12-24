@@ -668,3 +668,15 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC .qr .qb{font-size:15px}
 #wC .kc2 .ft{font-size:13px}
 #wC .sameB,#wC>.card.kread .kans{font-size:15px}
+/* 어드민 목록: 노트북 폭에서는 문구 열을 넓게(덜 중요한 열은 편집 칸에서 보이므로 숨김) */
+@media (max-width:1600px){
+  .lt.tScr th:nth-child(5),.lt.tScr td:nth-child(5),.lt.tNba th:nth-child(5),.lt.tNba td:nth-child(5),
+  .lt.tMask th:nth-child(4),.lt.tMask td:nth-child(4),.lt.tKms th:nth-child(5),.lt.tKms td:nth-child(5){display:none}
+  .lt.tScr th:nth-child(4),.lt.tNba th:nth-child(4){width:110px!important}
+  .lt.tMask th:nth-child(2){width:110px!important}
+  .lt.tScr th:nth-child(2){width:64px!important}
+}
+.lt.tKms{table-layout:fixed}
+.lt.tKms th:nth-child(4){width:150px}.lt.tKms th:nth-child(6){width:130px}
+@media (max-width:1600px){.lt.tKms th:nth-child(4){width:120px}.lt.tKms th:nth-child(6){width:96px}}
+.lt.tKms td{overflow:hidden;overflow-wrap:anywhere}

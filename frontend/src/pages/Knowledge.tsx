@@ -41,7 +41,7 @@ export default function Knowledge({ me }: { me: Me }) {
         <div className="card">
           <h2 className="c-none">지식 목록 <span className="sub">{rows.length} / {all.length}건</span><span className="r"><Chips value={kd} onChange={setKd} options={[['', '전체'], ['doc', '업무지식'], ['faq', 'FAQ']]} /> <Chips value={f} onChange={setF} options={[['', '전체'], ['수정', '수정'], ['신규', '신규'], ['dup', '중복'], ['x', '상충'], ['nc', '유형 미연결']]} /></span></h2>
           <input type="search" className="full" placeholder="제목·내용·유형 검색" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="tw" style={{ marginTop: 10 }}><table className="lt"><thead><tr><th style={{ width: 70 }}>No</th><th style={{ width: 80 }}>구분</th><th>제목</th><th>상담유형</th><th>채널</th><th>상태</th></tr></thead>
+          <div className="tw" style={{ marginTop: 10 }}><table className="lt tKms"><thead><tr><th style={{ width: 70 }}>No</th><th style={{ width: 80 }}>구분</th><th>제목</th><th>상담유형</th><th>채널</th><th>상태</th></tr></thead>
             <tbody>{rows.map((d) => { const t = tmap[d.code]
               return <tr key={d.n} data-click className={edit?.n === d.n ? 'sel' : ''} onClick={() => setEdit(d)}><td className="n">#{d.n}</td><td>{d.kind === 'faq' ? <span className="badge faqb">FAQ</span> : <span className="badge">업무지식</span>}</td><td><b>{d.title}</b></td>
                 <td className="mute" style={{ fontSize: 12.5 }}>{t ? `${t.large} › ${t.middle} › ${t.small}` : d.code || <span className="badge">미연결</span>}</td>
