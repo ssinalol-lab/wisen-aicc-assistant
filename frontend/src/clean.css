@@ -142,3 +142,4 @@
 .wbar .demoPop .dX{min-height:0;width:28px;height:28px;padding:0;border:0;background:none;color:var(--mute);font-size:14px;border-radius:6px}
 .wbar .demoPop .dX:hover{background:var(--sub2);color:var(--ink)}
 #root header.top{z-index:1700}
+#wcon .wcan{isolation:isolate}
