@@ -157,3 +157,18 @@ def test_emotion_in_ta_and_summary(client):
     s = c.post("/summary/consult", json={"conversation_id": "e1", "history": h + [{"agent": "불편을 드려 죄송합니다 바로 확인해 드리겠습니다"}, {"customer": "덕분에 해결됐네요 정말 감사합니다"}]}).json()
     em = s["emotion"]
     assert len(em["trend"]) == 2 and em["neg"] is True and em["end"] == "만족"
+
+
+def test_kms_draft(client, make_client):
+    h = [{"customer": "비밀번호가 잠겼어요"}, {"agent": "본인 확인 후 초기화해 드리겠습니다"}]
+    j = client.post("/kms/draft", json={"conversations": [h, h], "kms_refs": [2]}).json()
+    assert j["status"] == "ok" and j["title"].startswith("비밀번호") and j["answer"]
+    assert client.post("/kms/draft", json={"conversations": []}).status_code == 400
+    assert make_client(NoLlm()).post("/kms/draft", json={"conversations": [h]}).json()["status"] == "fallback"
+
+
+def test_mask_spoken_numbers():
+    from wisen_engine.engine import mask
+    assert "1234567" not in mask("900101 다시 1234567") and "5678" not in mask("카드 1234, 5678, 9012, 3456")
+    assert mask("일이삼사 오육칠팔 구공일이 삼사오육이요").startswith("********")
+    assert mask("이 일이 사실이면 취소할게요") == "이 일이 사실이면 취소할게요"

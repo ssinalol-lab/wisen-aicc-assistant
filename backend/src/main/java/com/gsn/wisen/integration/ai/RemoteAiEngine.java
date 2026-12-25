@@ -56,6 +56,9 @@ public class RemoteAiEngine implements Engine {
     /** 엔진이 백엔드 KMS·상담유형·업무용어 전체를 다시 읽게 한다 (바뀐 청크만 재임베딩). */
     public void syncAll() { index.post().uri("/kms/sync").retrieve().toBodilessEntity(); }
 
+    /** 신규 지식 후보 초안. 배치에서만 부르므로 QA 채점과 같은 긴 시간 제한을 쓴다. */
+    public DraftResponse draft(DraftRequest r) { return post(qa, "/kms/draft", r, DraftResponse.class, null); }
+
     /** 엔진 색인에서 KMS 한 건 삭제 (엔진에 없으면 404 → 무시). */
     public void deleteKms(int n) {
         index.delete().uri("/kms/" + n).retrieve().onStatus(s -> s.value() == 404, (req, res) -> {}).onStatus(HttpStatusCode::is4xxClientError, (req, res) -> { throw error(res.getStatusCode().value(), res.getBody().readAllBytes(), null); }).toBodilessEntity();

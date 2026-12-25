@@ -76,6 +76,13 @@ class QaScoreRequest(_M):
     model: Optional[str] = None
 
 
+class DraftRequest(_M):
+    conversations: Optional[list[list[dict]]] = None
+    type_code: Optional[str] = None
+    kms_refs: Optional[list[int]] = None
+    model: Optional[str] = None
+
+
 class SearchRequest(_M):
     query: Optional[str] = None
     top_k: Optional[int] = 3

@@ -20,7 +20,7 @@ from . import errors as E
 from .clients import make_embedder, make_llm
 from .config import Settings
 from .engine import Engine
-from .models import (AnswerRequest, IndexRequest, QaScoreRequest, RecommendRequest, SearchRequest, SummaryRequest, TaRequest)
+from .models import (AnswerRequest, IndexRequest, DraftRequest, QaScoreRequest, RecommendRequest, SearchRequest, SummaryRequest, TaRequest)
 from .store import KnowledgeStore
 
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -108,6 +108,11 @@ def create_app(settings: Settings | None = None, llm=None, embedder=None, source
     @app.post("/kms/search", dependencies=dep)
     def search(r: SearchRequest):
         return eng.search(r)
+
+    @app.post("/kms/draft", dependencies=dep)
+    def draft(r: DraftRequest):
+        """신규 지식 후보 초안 (배치용). 등록은 백엔드에서 관리자가 승인할 때만 한다."""
+        return eng.draft(r)
 
     @app.post("/kms/index", dependencies=dep, status_code=202)
     def index(r: IndexRequest | None = None):

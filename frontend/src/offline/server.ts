@@ -329,6 +329,20 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
   if (p === '/system/engines' && method === 'GET' && TR.chosen()) { const r = get(p), j = { ...(r?.[1] || {}) }, c = TR.cfg(); j.stt = { mode: 'transcribe', label: 'Amazon Transcribe', region: c.region, sampleRate: c.sampleRate, customerChannel: c.customerChannel, agentChannel: c.customerChannel === 'right' ? 0 : 1, keySet: TR.active() }; return ok(j) }
   if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), sttEngine: TR.chosen() ? 'transcribe' : 'wisen', sttKey: TR.chosen() ? TR.active() : undefined, poc: { stt: !TR.chosen() && live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
+  // 신규 지식 후보: 녹화한 초안을 이 브라우저에서 고치고 승인·반려 (승인하면 이 브라우저의 지식에 등록)
+  if (p.startsWith('/admin/kms-candidates') && method !== 'GET') {
+    if (!canKm()) return err(403, '지식 관리 권한이 없습니다')
+    const c = get('/admin/kms-candidates')?.[1]; if (!c?.items) return err(404, '녹화한 지식 후보가 없습니다')
+    const put = () => local.set('* /admin/kms-candidates', c)
+    if (p.endsWith('/run')) return ok({ scanned: c.last?.scanned ?? 0, created: 0, known: c.items.length })
+    const mm = p.match(/^\/admin\/kms-candidates\/(\d+)(?:\/(approve|reject))?$/), e = mm && c.items.find((x: any) => x.id === Number(mm[1]))
+    if (!e) return err(404, '지식 후보가 없습니다'); if (e.status !== 'draft') return err(400, '이미 처리한 후보입니다')
+    if (mm![2] !== 'reject') { if (body?.title !== undefined) { if (!String(body.title).trim() || !String(body.answer || '').trim()) return err(400, '질문과 답변을 입력하세요'); Object.assign(e, { title: String(body.title).trim(), answer: body.answer, code: body.code, kind: body.kind || 'faq' }) } }
+    const done = (st: string) => Object.assign(e, { status: st, reviewer: meName(), reviewedAt: new Date().toISOString() })
+    if (mm![2] === 'approve') { const r = await handle('POST', new URL(url.origin + '/api/v1/kms'), { title: e.title, answer: e.answer, code: e.code, kind: e.kind }); if (!r.ok) return r; e.kmsNo = (await r.json()).n; done('approved'); put(); return ok({ ok: true, kmsNo: e.kmsNo }) }
+    if (mm![2] === 'reject') { done('rejected'); e.note = String(body?.note || '') }
+    put(); return ok({ ok: true })
+  }
   // 지식·상담유형 추가·수정·삭제와 BMT 원본 복구 (이 브라우저에서만 반영, 원본은 녹화본)
   if (p === '/kms/baseline' && method === 'GET') return ok(baselineDiff())
   if (p === '/kms:restore-baseline' && method === 'POST') { const d = baselineDiff(); local.delete('* /kms'); local.delete('* /consult-types'); termCache = null; return ok({ ok: true, restored: d }) }

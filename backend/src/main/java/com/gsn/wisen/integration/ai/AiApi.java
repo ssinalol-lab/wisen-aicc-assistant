@@ -59,6 +59,10 @@ public final class AiApi {
     public record QaScoreResponse(String conversation_id, List<ItemScore> items, double total, int confidence, String comment, String status, long elapsed_ms, Timing timing) {}
 
     // POST /kms/search
+    /** 신규 지식 후보 초안 (배치). conversations = 비슷한 문의 상담 최대 3건 */
+    public record DraftRequest(List<List<Map<String, String>>> conversations, String type_code, List<Integer> kms_refs, String model) {}
+    public record DraftResponse(String title, String answer, String status, Long elapsed_ms) {}
+
     public record SearchRequest(String query, Integer top_k, String model) {}
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Related(int kms_no, String relation, String note) {}

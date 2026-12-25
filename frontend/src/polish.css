@@ -489,3 +489,6 @@ tr.clk{cursor:pointer}
 .chat .meta .hear:hover,.chat .meta .hear:focus-visible{background:var(--acc);color:#fff}.chat .meta .hear small{margin-left:3px;font-size:10px}
 .chat .m.pl .bub{box-shadow:0 0 0 2px var(--ok)}.chat .m.fd .bub{outline:2px dashed var(--warn);outline-offset:2px}
 .txF{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px}.txF input{flex:1;min-width:0;height:30px;box-sizing:border-box}
+
+/* 신규 지식 후보 */
+.kcL{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:13px}

@@ -97,7 +97,7 @@ class Engine:
         self.emo = EmotionClassifier(store.emb)
         self.jobs: dict[str, dict] = {}
         self.jobs_lock = threading.Lock()
-        self.graphs = {k: self._graph(v) for k, v in {"answer": self._chk_answer, "summary": self._chk_summary, "qa": self._chk_qa, "index": self._chk_index, "relation": self._chk_rel}.items()}
+        self.graphs = {k: self._graph(v) for k, v in {"answer": self._chk_answer, "summary": self._chk_summary, "qa": self._chk_qa, "index": self._chk_index, "draft": self._chk_draft, "relation": self._chk_rel}.items()}
 
     # ---------- LangGraph: generate → check ----------
     def _graph(self, check):
@@ -136,6 +136,10 @@ class Engine:
     @staticmethod
     def _chk_qa(o: dict | None) -> dict | None:
         return o if o and isinstance(o.get("items"), list) else None
+
+    @staticmethod
+    def _chk_draft(o: dict | None) -> dict | None:
+        return o if o and all(isinstance(o.get(k), str) and o[k].strip() for k in ("title", "answer")) else None
 
     @staticmethod
     def _chk_index(o: dict | None) -> dict | None:
@@ -330,6 +334,18 @@ class Engine:
         else:
             out["agent"] = None
         return out
+
+    # ---------- 신규 지식 후보 초안 (배치, 관리자가 승인해야 등록) ----------
+    def draft(self, r) -> dict:
+        t0 = time.monotonic()
+        convs = [L for L in (lines_of(h) for h in (r.conversations or [])[:3]) if L]
+        if not convs:
+            raise E.required("conversations", None)
+        docs = [self._doc(n, None) for n in (r.kms_refs or [])[:3]]
+        ty = self.kb.type_by_code(r.type_code) if r.type_code else None
+        st = self._run("draft", "draft", P.SYS_DRAFT, P.draft([[(x, mask(t)) for x, t in L] for L in convs], ty.path if ty else None, [(d.n, d.title, d.answer) for d in docs]), 700, self.s.qa_timeout, r.model)
+        o = st.get("out") if st.get("ok") else None
+        return {"title": T.cut(o["title"].strip(), 200) if o else "", "answer": T.cut(o["answer"].strip(), 4000) if o else "", "status": OK if o else FALLBACK, "elapsed_ms": ms(t0)}
 
     # ---------- 5. AI QA 채점 ----------
     def qa_score(self, r: QaScoreRequest) -> dict:
