@@ -19,7 +19,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk', 'chat', 'hist'])
+const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk', 'chat', 'hist', 'sim'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -51,6 +51,9 @@ export default function Console({ me }: { me: Me }) {
   const L = useLayout(me.id, hasInput, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
   // 고객 이전 상담: 본인확인이 끝난 뒤에만 (그 전에는 부르지 않는다)
   const verified = !!snap?.customer?.includes('본인확인')
+  // 고객이 말할 때마다 다시 찾는다 (통화 중 분석과 따로, 카드를 켰을 때만)
+  const custN = (snap?.segments || []).filter((x) => x.r === 'c').length
+  const { data: simC } = useQuery({ queryKey: ['sim', snap?.callId, custN, snap?.analysis?.classification?.selected?.code || snap?.analysis?.classification?.code], queryFn: () => api<SimCase[]>(`/calls/${snap!.callId}/similar-cases`), enabled: !!snap?.callId && custN > 0 && !hid(L.lay, 'sim'), placeholderData: (p, q) => (q?.queryKey[1] === snap?.callId ? p : undefined) })
   const { data: hist } = useQuery({ queryKey: ['hist', snap?.callId], queryFn: () => api<any>(`/calls/${snap!.callId}/history`), enabled: !!snap?.callId && verified && !hid(L.lay, 'hist'), staleTime: 60_000 })
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
@@ -218,6 +221,11 @@ export default function Console({ me }: { me: Me }) {
           <Block id="hist" className="card xc histC" sig={verified ? String((hist?.items || []).length) : ''}>
             <h2><HIc n="clock" />고객 이전 상담 <span className="sub">{verified ? snap.customer.replace(' (본인확인)', '') + ' · 본인확인 완료' : '본인확인 뒤 표시'}</span></h2>
             <HistCard key={id} verified={verified} data={hist} cur={cls?.small || ''} />
+          </Block>)
+      case 'sim': return (
+          <Block id="sim" className="card xc simC" sig={(simC || []).map((x) => x.callId).join(',')}>
+            <h2><HIc n="book" />유사 상담 사례 <span className="sub">비슷한 지난 통화의 처리</span></h2>
+            <SimCard list={simC} started={custN > 0} />
           </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
@@ -694,6 +702,25 @@ function NoticeBar({ list, onOpen }: { list: any[]; onOpen: (n: any) => void }) 
     </div>
   </>
 }
+interface SimCase { callId: string; date: string; title: string; type: string; similarity: number; why: string[]; inquiry: string; action: string; result: string }
+/** 비슷한 지난 통화 3건. 누르면 처리 내용과 결과 */
+function SimCard({ list, started }: { list?: SimCase[]; started: boolean }) {
+  const [open, setOpen] = useState<string | null>(null)
+  if (!started) return <p className="empty">고객이 문의를 말하면 비슷한 지난 통화를 찾아 어떻게 처리했는지 보여 줍니다.</p>
+  if (!list) return <p className="empty">찾는 중…</p>
+  if (!list.length) return <p className="empty">비슷한 지난 상담을 찾지 못했습니다.</p>
+  return <div className="histB">
+    <ul className="histL simL">{list.map((x) => <li key={x.callId} className={open === x.callId ? 'on' : ''}>
+      <button type="button" onClick={() => setOpen(open === x.callId ? null : x.callId)} aria-expanded={open === x.callId}>
+        <span className="d"><b>{x.similarity}%</b><br /><span className="mute">{x.date.slice(2).replace(/-/g, '.')}</span></span>
+        <span className="b"><b>{x.type || x.title}</b><span className="q">{x.inquiry}</span><span className="r">{x.why.join(' · ')}</span></span>
+      </button>
+      {open === x.callId && <dl><dt>처리</dt><dd>{x.action || '-'}</dd><dt>결과</dt><dd>{x.result || '-'}</dd></dl>}
+    </li>)}</ul>
+    <p className="note">품질 기준을 통과한 통화에서만 찾고, 개인정보는 마스킹해 보여 줍니다.</p>
+  </div>
+}
+
 /** 고객 이전 상담 (최근 순). 같은 유형이 최근 30일에 있으면 반복 문의로 알린다. 누르면 처리 내용까지 */
 function HistCard({ verified, data, cur }: { verified: boolean; data: any; cur: string }) {
   const [open, setOpen] = useState<number | null>(null)

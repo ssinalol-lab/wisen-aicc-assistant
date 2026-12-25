@@ -9,6 +9,7 @@ import * as TR from './transcribe'
 import * as AS from './assist'
 import * as DICT from './dict'
 import * as OPS from './ops'
+import * as SIM from './similar'
 type Ev = { type: string; callId: string; seq: number; data: any }
 type Rec = { scenarioId: string; variant: string; speed: number; snap0: any; events: [number, Ev][]; ccap: any }
 type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<string, string> }; calls: Rec[] }
@@ -121,6 +122,8 @@ class Sim {
   }
 }
 const sims = new Map<string, Sim>()
+let pastC: ReturnType<typeof SIM.past> | null = null
+const pastCases = () => (pastC ??= SIM.past(D.calls, rawGet('/qa/results?full=true', 'M0101')?.[1] || rawGet('/qa/results', 'M0101')?.[1] || []))
 
 // ---------------- 추천 이력 (이 브라우저 메모리) ----------------
 const KINDS: Record<string, string> = { doc: '업무지식', faq: 'FAQ', script: '스크립트', nba: '다음 할 일' }
@@ -221,6 +224,7 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     const s = sims.get(m[1]), rest = m[2]
     if (!s) return err(404, '통화가 없습니다 (단독 HTML 데모는 새로고침하면 통화가 초기화됩니다)')
     if (rest === '/snapshot') return ok(clone(s.snap))
+    if (rest === '/similar-cases') return ok(SIM.find(s.snap.segments, s.chosen || s.snap.analysis?.classification, pastCases(), termList()))
     if (rest === ':play') { s.play(body?.speed ?? 2); return ok({ ok: true }) }
     if (rest === ':pause') { s.pause(); return ok({ ok: true }) }
     if (rest === ':step') { s.step(); return ok({ ok: true }) }
