@@ -342,12 +342,15 @@ public class CallService {
 
     /** 스크립트 추천·Next Best Action(룰 기반)을 붙이고, 처음 나온 추천을 이력에 남긴다. */
     @SuppressWarnings("unchecked")
-    private void assist(Session s, Map<String, Object> a) {
+    private void assist(Session s, Map<String, Object> a) { assist(s, a, true); }
+    /** 상담유형에 맞는 스크립트·다음 할 일(NBA)을 다시 고른다. log=false 면 추천 이력에 다시 남기지 않는다 (통화 종료 후 최종 유형 반영). */
+    private void assist(Session s, Map<String, Object> a, boolean log) {
         String code = effCode(s, a);
         boolean neg = false;
         for (int i = s.segments.size() - 1; i >= 0; i--) { var g = s.segments.get(i); if ("c".equals(g.get("r")) && g.get("sent") != null) { neg = "neg".equals(g.get("sent")); break; } }
         var sc = assist.scripts(code, s.lines, s.agentName, neg); var nb = assist.nba(code, s.lines, neg);
         a.put("scripts", sc); a.put("nba", nb);
+        if (!log) return;
         assist.logShown(s.id, s.agentId, code, "doc", (List<Map<String, Object>>) a.getOrDefault("recommendations", List.of()));
         assist.logShown(s.id, s.agentId, code, "faq", (List<Map<String, Object>>) a.getOrDefault("faq", List.of()));
         assist.logShown(s.id, s.agentId, code, "script", sc);
@@ -571,7 +574,9 @@ public class CallService {
         c.put("candidates", cs);
         if (s.autoAlt != null) c.put("alt", s.autoAlt);
         if (s.chosenType != null) c.put("selected", s.chosenType);
-        Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("classification", c); s.analysis = a; send(s, "analysis", a);
+        Map<String, Object> a = new LinkedHashMap<>(s.analysis); a.put("classification", c);
+        assist(s, a, false); // 최종 유형의 다음 할 일·스크립트로 (통화 중 마지막 분류와 다를 수 있다)
+        s.analysis = a; send(s, "analysis", a);
     }
 
     private static Map<String, Object> typeMap(TypeCode t, int conf) {

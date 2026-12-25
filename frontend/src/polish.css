@@ -180,7 +180,7 @@ header.top .sys.warn::before{background:#f79009}
 /* ---- 상담 화면 블록 배치 ([화면 편집]) ---- */
 .mainB{display:flex;flex-direction:column;gap:12px;flex:1 1 0;min-height:0;position:relative}
 /* TA 분석을 크기 고정하면 KMS 검색이 남는 높이를 채운다 */
-#wcon .wcol:has(>.taC.fixh)>.card.kmsC:not(.fixh){flex:1 1 auto}
+#wcon .wcol:has(>.taC.fixh)>.card.kmsC:not(.fixh){flex:1 1 0}
 .wcol>.card.inpB{flex:0 0 auto;padding:0;border:0;background:none;box-shadow:none}
 /* 크기 고정: 높이 그대로, 넘치면 블록 안 스크롤 (제목 줄은 위에 남김) */
 .card.fixh{overflow:auto;scrollbar-gutter:stable;padding-top:0}
@@ -217,3 +217,10 @@ header.top .sys.warn::before{background:#f79009}
 .mainB>.blkBar{margin:0}
 /* 블록을 많이 모은 칸은 잘리지 않고 칸 안에서 스크롤 */
 #wcon .wcol{overflow-y:auto;overflow-x:hidden}
+/* 블록이 내용 때문에 눌리거나 밀리지 않게: 고정이 아닌 블록도 최소 높이, 응답시간·처리 이력은 줄지 않음 */
+#wcon .wcol>.card.logC{flex-shrink:0;min-height:46px}
+#wcon .wcol>.card.kmsC{min-height:160px}
+#wcon .wcol>.card.nxt:not(.fixh){min-height:120px}
+#wcon .wcol>.card.taC:not(.fixh){min-height:180px}
+/* 다음 할 일 제목 띠가 오른쪽 끝까지 닿게 */
+.card.fixh.nxt.hot{scrollbar-gutter:auto}
