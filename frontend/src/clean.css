@@ -112,3 +112,16 @@
 #wC .mtabs button[aria-selected=true] .ic{color:var(--acc)}
 :root:not([data-theme=dark]) #wcon :is(.cands li:not(.on) .rk,.cands .soft.sm){color:#4f5d70}
 :root:not([data-theme=dark]) #wcon :is(.cands li.on .nm small,.cands li.on .ok,.qr .soft.sm){color:var(--accD)}
+/* 크기 조절 손잡이: 굵은 빗금 대신 상용 프로그램처럼 오른쪽 아래 작은 점 6개 (누르는 자리는 16px 그대로) */
+#wcon .wslot>.blkR{right:5px;bottom:5px;width:16px;height:16px;border-radius:0;background:none!important;
+  --d:radial-gradient(circle,var(--faint) 1.1px,transparent 1.5px);
+  background-image:var(--d),var(--d),var(--d),var(--d),var(--d),var(--d)!important;
+  background-size:4px 4px!important;background-repeat:no-repeat!important;
+  background-position:12px 12px,8px 12px,4px 12px,12px 8px,8px 8px,12px 4px!important}
+#wcon .wslot:not(.blkE)>.blkR{opacity:.55}
+#wcon .wslot:not(.blkE):hover>.blkR{opacity:.9}
+#wcon .wslot>.blkR:hover{--d:radial-gradient(circle,var(--acc) 1.2px,transparent 1.6px);opacity:1}
+/* 카드 모서리를 조금 덜 둥글게 (14px → 10px) */
+#wcon .wcol>.card,#wC .mainB>.card{border-radius:10px}
+#wC .mainB>.card{border-top-left-radius:0}
+#wC .mtabs button{border-radius:8px 8px 0 0}
