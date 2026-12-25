@@ -27,7 +27,12 @@ public class CallController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "통화 상태 전체 (재연결 복구용)", description = "권한: 로그인")
     @GetMapping("/{id}/snapshot")
-    public Map<String, Object> snapshot(@PathVariable String id) { return calls.snapshot(calls.get(id)); }
+    public Map<String, Object> snapshot(@PathVariable String id) {
+        var m = calls.snapshot(calls.get(id));
+        // 상담사에게는 AI QA 결과(점수)를 내보내지 않는다. 결과는 QA 담당·관리자가 품질 관리에서 본다
+        var me = acc.me(); if (me != null && "agent".equals(me.role())) { m = new java.util.LinkedHashMap<>(m); m.put("qa", null); }
+        return m;
+    }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "시나리오 재생 시작 (speed 1·2·4·0=즉시)", description = "권한: console")
     @PostMapping("/{id}:play")

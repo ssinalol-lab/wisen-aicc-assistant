@@ -605,7 +605,8 @@ function QaNow({ snap }: { snap: Snapshot }) {
 function LiveChecks({ snap }: { snap: Snapshot }) {
   const all = snap.analysis?.checks || [], items = all.filter((x) => !x.post)
   if (!items.length) return <p className="empty">통화가 시작되면 첫인사·공감 표현·본인 확인·금지어·끝인사를 했는지 자동으로 확인합니다.</p>
-  const lb = (x: typeof items[number]) => x.ban ? (x.st === 'bad' ? ['bad', '주의'] : ['done', '지킴']) : ({ done: ['done', '완료'], part: ['part', '일부'], miss: ['miss', '빠짐'], now: ['now', '아직'], bad: ['bad', '주의'] } as const)[x.st]
+  const end = snap.ended || !!snap.summary
+  const lb = (x: typeof items[number]) => end && x.st === 'now' ? ['miss', '빠짐'] as const : x.ban ? (x.st === 'bad' ? ['bad', '주의'] : ['done', '지킴']) : ({ done: ['done', '완료'], part: ['part', '일부'], miss: ['miss', '빠짐'], now: ['now', '아직'], bad: ['bad', '주의'] } as const)[x.st]
   const go = (ev: number[]) => {
     const i = ev[0]; if (i === undefined) return
     const el = document.querySelector<HTMLElement>(`#wcon .s-tx .m[data-i="${i}"]`) || document.querySelectorAll<HTMLElement>('#wcon .s-tx .m')[i]

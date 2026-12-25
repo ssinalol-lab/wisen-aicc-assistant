@@ -348,7 +348,7 @@ public class CallService {
             String st = x.pend() ? "now" : x.flag() ? "bad" : x.sc() != null && x.sc() >= x.w() ? "done" : x.sc() != null && x.sc() > 0 ? "part" : "miss";
             Map<String, Object> o = new LinkedHashMap<>();
             o.put("id", x.id()); o.put("n", x.n()); o.put("a", x.a()); o.put("st", st); o.put("why", x.pend() ? "" : x.why()); o.put("ev", x.ev());
-            o.put("crit", x.crit()); o.put("pend", x.pend()); o.put("post", Set.of("kms", "cond", "ipcc").contains(m)); o.put("ban", "kw_ban".equals(m));
+            o.put("crit", x.crit()); o.put("pend", x.pend()); o.put("post", Set.of("kms", "cond", "ipcc").contains(m)); o.put("ban", "kw_ban".equals(m) || "pii".equals(m));
             out.add(o);
         }
         return out;

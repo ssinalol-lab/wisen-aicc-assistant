@@ -42,7 +42,8 @@ public class QaScorer {
             switch (I.m()) {
                 case "ipcc" -> why = "IPCC 통계로 별도 산출";
                 case "kw_all" -> {
-                    if (live && "last".equals(I.s())) pend = true;
+                    // 끝인사(마지막 발화): 통화 중에는 표현이 다 나오면 완료, 아니면 아직 (종료 후 확정)
+                    if (live && "last".equals(I.s()) && !(!pool.isEmpty() && gs.stream().allMatch(g -> pool.stream().anyMatch(l -> g.matcher(l.t()).find())))) pend = true;
                     else if (pool.isEmpty()) { pend = live; sc = 0; why = "상담사 발화 없음"; }
                     else {
                         List<String> miss = new ArrayList<>(); int m = 0;
