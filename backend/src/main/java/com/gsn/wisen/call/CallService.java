@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 @Service
 public class CallService {
     private static final Logger log = LoggerFactory.getLogger(CallService.class);
-    private static final Pattern CUST_NAME = Pattern.compile("^([가-힣]{2,3})(?:이고요|이요)?,?\\s*\\d{6}");
+    private static final Pattern CUST_NAME = Pattern.compile("^([가-힣]{2,3})(?:이고요|이요)?,?\\s*(\\d{6})");
 
     private final SearchEngine engine; private final QaScorer scorer; private final QaService qa; private final Summarizer summarizer;
     private final Scenarios scenarios; private final CallRepo repo; private final SimpMessagingTemplate ws; private final ObjectMapper json;
@@ -49,6 +49,9 @@ public class CallService {
         this.ws = ws; this.json = json; this.accounts = accounts; this.audit = audit; this.kc = kc;
     }
 
+    private com.gsn.wisen.customer.CustomerHistory history;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHistory(com.gsn.wisen.customer.CustomerHistory h) { this.history = h; }
     private com.gsn.wisen.ops.RiskService risk;
     @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy
     public void setRisk(com.gsn.wisen.ops.RiskService r) { this.risk = r; }
@@ -69,6 +72,8 @@ public class CallService {
         /** 상담 메모 (개인정보 마스킹 후 저장) */
         public volatile String memo = "";
         public volatile long endedAt;
+        /** 본인확인 뒤 고객 키 (이름|생년월일 SHA-256, 원문은 남기지 않음) */
+        public volatile String custKey;
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
         /** 통화 종료 때 통화 전체로 정한 자동 유형(1·2순위). 상담사 선택을 되돌리면 이것으로 돌아간다 */
@@ -198,7 +203,7 @@ public class CallService {
         if (s.startedAt == 0) { begin(s); status(s, "통화 중"); }
         var mk = Text.mask(l.t());
         s.lines.add(l);
-        if ("c".equals(l.r()) && "-".equals(s.customer)) { Matcher m = CUST_NAME.matcher(l.t()); if (m.find()) { String nm = m.group(1); s.customer = nm.charAt(0) + "*" + nm.substring(2) + " (본인확인)"; } }
+        if ("c".equals(l.r()) && "-".equals(s.customer)) { Matcher m = CUST_NAME.matcher(l.t()); if (m.find()) { String nm = m.group(1); s.customer = nm.charAt(0) + "*" + nm.substring(2) + " (본인확인)"; s.custKey = com.gsn.wisen.customer.CustomerHistory.key(nm, m.group(2)); } }
         long el = (System.currentTimeMillis() - s.startedAt) / 1000;
         Map<String, Object> seg = new LinkedHashMap<>();
         seg.put("idx", s.lines.size() - 1); seg.put("r", l.r()); seg.put("t", mk.text()); seg.put("maskCount", mk.count());
@@ -859,6 +864,7 @@ public class CallService {
         s.summary.put("edited", edited || Boolean.TRUE.equals(s.summary.get("edited"))); s.summary.put("confirmed", true);
         if (!s.memo.isBlank()) s.summary.put("memo", s.memo);
         repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); });
+        if (s.custKey != null && history != null) try { history.record(s.custKey, s.id, s.summary, s.agentName); } catch (Exception ex) { /* 이력 저장 실패가 확정을 막지 않게 */ }
         audit.log(s.agentId, "call", "요약 확정" + (edited ? " (상담사 수정)" : "") + ": " + s.id);
         return ccapPreview(s);
     }

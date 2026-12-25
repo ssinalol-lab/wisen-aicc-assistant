@@ -18,7 +18,7 @@ public class NoticeController {
     private final Accounts acc; private final JdbcTemplate db; private final Audit audit;
     public NoticeController(Accounts acc, JdbcTemplate db, Audit audit) { this.acc = acc; this.db = db; this.audit = audit; }
 
-    static OffsetDateTime odt(Object o) { return o == null ? null : o instanceof OffsetDateTime x ? x : o instanceof Timestamp t ? t.toInstant().atOffset(java.time.ZoneOffset.ofHours(9)) : OffsetDateTime.parse(o.toString()); }
+    public static OffsetDateTime odt(Object o) { return o == null ? null : o instanceof OffsetDateTime x ? x : o instanceof Timestamp t ? t.toInstant().atOffset(java.time.ZoneOffset.ofHours(9)) : OffsetDateTime.parse(o.toString()); }
     private static Map<String, Object> row(Map<String, Object> r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", ((Number) r.get("id")).longValue()); m.put("title", r.get("title")); m.put("body", r.get("body")); m.put("urgent", Boolean.TRUE.equals(r.get("urgent")));

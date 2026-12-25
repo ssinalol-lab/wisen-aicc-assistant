@@ -18,7 +18,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk', 'chat'])
+const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk', 'chat', 'hist'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -48,6 +48,9 @@ export default function Console({ me }: { me: Me }) {
   const markSeen = (ids: number[]) => { const n = [...new Set([...ntSeen, ...ids])]; setSeenN(n); try { localStorage.setItem(seenKey, JSON.stringify(n)) } catch { /* 무시 */ } }
   const [ntc, setNtc] = useState<any | null>(null)
   const L = useLayout(me.id, hasInput, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
+  // 고객 이전 상담: 본인확인이 끝난 뒤에만 (그 전에는 부르지 않는다)
+  const verified = !!snap?.customer?.includes('본인확인')
+  const { data: hist } = useQuery({ queryKey: ['hist', snap?.callId], queryFn: () => api<any>(`/calls/${snap!.callId}/history`), enabled: !!snap?.callId && verified && !hid(L.lay, 'hist'), staleTime: 60_000 })
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
   const load = async (id: string, v = vr) => {
@@ -208,6 +211,11 @@ export default function Console({ me }: { me: Me }) {
           <Block id="chat" className="card xc chatC" sig={(chat || []).filter((m) => m.side === 'coach').map((m) => m.id).join(',')}>
             <h2><HIc n="msg" />팀장 문의 채팅 <span className="sub">고객에게는 보이지 않음</span></h2>
             <ChatCard callId={id} list={chat || []} mine="agent" open={!hid(L.lay, 'chat') && !L.lay.b.chat?.min} say={say} />
+          </Block>)
+      case 'hist': return (
+          <Block id="hist" className="card xc histC" sig={verified ? String((hist?.items || []).length) : ''}>
+            <h2><HIc n="clock" />고객 이전 상담 <span className="sub">{verified ? snap.customer.replace(' (본인확인)', '') + ' · 본인확인 완료' : '본인확인 뒤 표시'}</span></h2>
+            <HistCard verified={verified} data={hist} cur={cls?.small || ''} />
           </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
@@ -683,6 +691,29 @@ function NoticeBar({ list, onOpen }: { list: any[]; onOpen: (n: any) => void }) 
     </div>
   </>
 }
+/** 고객 이전 상담 (최근 순). 같은 유형이 최근 30일에 있으면 반복 문의로 알린다. 누르면 처리 내용까지 */
+function HistCard({ verified, data, cur }: { verified: boolean; data: any; cur: string }) {
+  const [open, setOpen] = useState<number | null>(null)
+  if (!verified) return <p className="empty">고객 본인확인이 끝나면 이 고객의 이전 상담(날짜, 유형, 요약, 처리 결과)을 보여 줍니다.</p>
+  if (!data) return <p className="empty">불러오는 중…</p>
+  const items: any[] = data.items || []
+  if (!items.length) return <p className="empty">이 고객의 이전 상담 기록이 없습니다.</p>
+  const month = Date.now() - 30 * 864e5
+  const rep = cur ? items.filter((x) => x.type?.small === cur && Date.parse(x.at) >= month).length : 0
+  const d = (v: string) => { const t = new Date(v); return `${t.getFullYear() % 100}.${String(t.getMonth() + 1).padStart(2, '0')}.${String(t.getDate()).padStart(2, '0')}` }
+  return <div className="histB">
+    {rep > 0 && <p className="histW"><Ic n="alert" />최근 30일 같은 유형({cur}) 문의 {rep}회 · 반복 문의입니다</p>}
+    <ul className="histL">{items.map((x, i) => <li key={x.id ?? i} className={open === i ? 'on' : ''}>
+      <button type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
+        <span className="d">{d(x.at)}<br /><span className="mute">{x.channel}</span></span>
+        <span className="b"><b>{x.type?.small || '-'}</b>{x.sample && <span className="badge">예시</span>}<span className="q">{x.inquiry}</span>{x.result && <span className="r">→ {x.result}</span>}</span>
+      </button>
+      {open === i && <dl><dt>문의</dt><dd>{x.inquiry}</dd><dt>처리</dt><dd>{x.action || '-'}</dd><dt>결과</dt><dd>{x.result || '-'}</dd><dt>상담사</dt><dd>{x.agentName || '-'} · {x.type?.large} › {x.type?.middle} › {x.type?.small}</dd></dl>}
+    </li>)}</ul>
+    <p className="note">{items.some((x) => x.sample) ? '예시는 시연용 데이터입니다. ' : ''}{data.source || ''}</p>
+  </div>
+}
+
 const ASK = ['고객이 책임자 연결을 요청합니다', '규정 밖 예외 처리가 가능한지 봐 주세요', '보상 기준 확인 부탁드립니다', '지금 통화 화면 봐 주세요']
 /** 팀장 문의 채팅 (상담사 카드 · 모니터링 화면 공용). mine = 내가 쓰는 쪽 */
 export function ChatCard({ callId, list, mine, open, say, quick = true }: { callId: string; list: any[]; mine: 'agent' | 'coach'; open: boolean; say: (m: string) => void; quick?: boolean }) {

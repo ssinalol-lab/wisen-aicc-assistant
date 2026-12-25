@@ -1,4 +1,5 @@
 // 단독 HTML: 공지·위험 알림·팀장 채팅을 이 브라우저(localStorage)에 둔다. 한 브라우저 안에서 계정을 바꿔 가며 시연한다.
+import CUST from './custHistory.json'
 type Me = { id: string; name: string; team: string; role: string; features?: string[] }
 const K = 'wisen-off-ops2'
 type Store = { seq: number; notices: any[] }
@@ -140,4 +141,13 @@ export function handleChat(method: string, p: string, body: any, me: Me, sims: S
     return sv([200, { ok: true }])
   }
   return [200, mine]
+}
+
+// ---------- 고객 이전 상담 (시연 예시 데이터, 서버 V15 와 같은 내용) ----------
+export function handleHist(p: string, sims: SimLike[]): [number, any] | null {
+  const m = p.match(/^\/calls\/([^/]+)\/history$/); if (!m) return null
+  const sim = sims.find((x) => x.id === m[1]); if (!sim) return [404, { message: '통화가 없습니다' }]
+  if (!String(sim.snap.customer || '').includes('본인확인')) return [200, { verified: false, items: [] }]
+  const items = ((CUST as any)[sim.snap.scenarioId] || []).map((x: any, i: number) => ({ id: i + 1, ...x }))
+  return [200, { verified: true, customer: sim.snap.customer, items, source: '단독 HTML 데모 (운영은 고객사 CRM 연동)' }]
 }
