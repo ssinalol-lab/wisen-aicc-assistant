@@ -132,7 +132,7 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     const ok = cand.find((c) => ov(c) < 0.15)
     return ok && ok !== d ? ok : null
   }
-  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? hid(lay, id); set((l) => { const sp = on ? freeSpot(l, id) : null; l.b[id] = { ...l.b[id], ...(sp || {}), hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
+  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? hid(lay, id); if (on && id === undo) setUndo(null); set((l) => { const sp = on ? freeSpot(l, id) : null; l.b[id] = { ...l.b[id], ...(sp || {}), hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
   /** 다른 카드에 절반 넘게 가려진 카드 */
   const covered = (ids: BlockId[]) => ids.filter((id) => {
     const a = pos(id), area = a.w * a.h; if (!area) return false
