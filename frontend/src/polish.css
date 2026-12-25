@@ -266,3 +266,8 @@ header.top .sys.warn::before{background:#f79009}
 #wcon{position:relative}
 #wcon>.editBar{position:absolute;top:0;left:0;right:0;min-height:60px;margin:0;border-radius:0;border-width:0 0 1px;z-index:60;box-sizing:border-box;padding:8px 24px;box-shadow:0 6px 16px -8px rgba(13,20,51,.25)}
 #wcon>.editBar>.mute{flex:0 1 auto;min-width:0}
+/* 다음 할 일 제목 줄: 좁으면 '절차 근거'를 숨김 (글자가 잘리지 않게) */
+.card.nxt{container:nxtc/inline-size}
+.card.nxt>h2 .r{flex-shrink:0;overflow:visible}
+@container nxtc (max-width:560px){.card.nxt>h2:has(.nbaPrev) .r{display:none}}
+@container nxtc (max-width:360px){.card.nxt>h2 .r{display:none}}

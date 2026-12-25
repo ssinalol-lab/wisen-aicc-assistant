@@ -28,8 +28,8 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     input: { ...L, y: 0.80, h: 0.20 },
     main: { ...C, y: 0, h: 1 },
     kms: { ...R, y: 0, h: 0.42 },
-    ta: { ...R, y: 0.435, h: 0.485 },
-    log: { ...R, y: 0.935, h: 0.065 },
+    ta: { ...R, y: 0.435, h: 0.475 },
+    log: { ...R, y: 0.925, h: 0.075 },
   }
 }
 const EMPTY: Layout = { v: 2, b: {} }
@@ -88,10 +88,10 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     const z = maxZ() + 1
     if (save) { setTmpZ({}); set((l) => { l.b[id] = { ...l.b[id], z }; return l }) } else setTmpZ((t) => ({ ...t, [id]: z }))
   }
-  const reset = () => { setTmpZ({}); set((l) => { const b: Layout['b'] = {}; for (const id of ALL) if (l.b[id]?.hide) b[id] = { hide: true }; return { v: 2, b } }) }
-  const resetAll = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
+  /** 처음 화면으로: 자리·크기·순서·숨김 모두 기본 */
+  const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
   const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin }
-  const isDefault = !placed(lay) && !ALL.some((x) => lay.b[x]?.z !== undefined)
+  const isDefault = !ALL.some((x) => lay.b[x])
   const hidden = ALL.filter((x) => lay.b[x]?.hide)
   const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? !!lay.b[id]?.hide; set((l) => { l.b[id] = { ...l.b[id], hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
   /** 다른 카드에 절반 넘게 가려진 카드 */
@@ -101,7 +101,7 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     for (const o of ids) if (o !== id && zOf(o) > zOf(id)) { const b = pos(o); const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 0 && h > 0) cov += w * h }
     return cov / area > 0.5
   })
-  return { ctx, lay, edit, setEdit, reset, resetAll, isDefault, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered }
+  return { ctx, lay, edit, setEdit, reset, isDefault, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered }
 }
 
 export function LayoutProvider({ ctx, children }: { ctx: Ctx; children: ReactNode }) { return <C.Provider value={ctx}>{children}</C.Provider> }
@@ -162,9 +162,13 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     }
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
-      n.classList.remove('moving'); n.style.left = n.style.top = n.style.width = n.style.height = ''
-      if (cur.x === r0.x && cur.y === r0.y && cur.w === r0.w && cur.h === r0.h) return
-      c.set((l) => { c.pin(l); l.b[id] = { ...l.b[id], x: cur.x / W, y: cur.y / H, w: Math.min(1, cur.w / W), h: Math.min(1, cur.h / H) }; return l })
+      n.classList.remove('moving')
+      const same = cur.x === r0.x && cur.y === r0.y && cur.w === r0.w && cur.h === r0.h
+      const f = same ? p : { x: cur.x / W, y: cur.y / H, w: Math.min(1, cur.w / W), h: Math.min(1, cur.h / H) }
+      // React 는 바뀌지 않은 속성을 다시 쓰지 않으므로, 끄는 동안 쓴 px 값을 최종 비율로 직접 바꿔 둔다
+      n.style.left = f.x * 100 + '%'; n.style.top = f.y * 100 + '%'; n.style.width = f.w * 100 + '%'; n.style.height = f.h * 100 + '%'
+      if (same) return
+      c.set((l) => { c.pin(l); l.b[id] = { ...l.b[id], ...f }; return l })
     }
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
   }
