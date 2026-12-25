@@ -284,7 +284,7 @@ export default function Console({ me }: { me: Me }) {
         <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
       {L.edit && <div className="editBar" role="region" aria-label="화면 편집">
-        <b>화면 편집 중</b><span className="mute">블록 이름 막대를 끌어 옮기고, 오른쪽 아래 주름을 끌어 크기를 바꿉니다. 넘치는 내용은 블록 안에서 스크롤됩니다.</span>
+        <b>화면 편집 중</b><span className="mute">블록 이름 막대를 끌어 옮기고, 오른쪽 아래 점을 끌어 크기를 바꿉니다. 넘치는 내용은 블록 안에서 스크롤됩니다.</span>
         {L.hidden.filter((x) => ids.includes(x)).length > 0 && <span className="hid">숨긴 블록 {L.hidden.filter((x) => ids.includes(x)).map((h) => <button key={h} className="sm soft" onClick={() => L.show(h)} title="다시 보이기">+ {BLOCK_NAME[h]}</button>)}</span>}
         <span className="sp" />
         {warn ? <span className="cwarn" role="alert"><b>{warn.join(', ')}</b> 블록이 다른 블록에 절반 넘게 가려져 있습니다. <button className="sm" onClick={() => setWarn(null)}>계속 편집</button> <button className="sm pri" onClick={() => done(true)}>그대로 완료</button></span> : <>
