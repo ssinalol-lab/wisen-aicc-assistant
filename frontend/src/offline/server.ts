@@ -210,7 +210,9 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   { const me: any = ([] as any[]).concat(get('/accounts')?.[1] || []).find((x: any) => x.id === user()) || rawGet('/me')?.[1] || {}
     const accs: any[] = ([] as any[]).concat(get('/accounts')?.[1] || [])
     const r = OPS.handleRisk(method, p, { ...(body || {}), __q: url.search }, { id: me.id || user(), name: me.name || '', team: me.team || '', role: me.role || '', features: me.features || [] }, [...sims.values()], (id) => accs.find((x) => x.id === id)?.team || '')
-    if (r) return r[0] === 200 ? ok(r[1]) : err(r[0], r[1].message) }
+    if (r) return r[0] === 200 ? ok(r[1]) : err(r[0], r[1].message)
+    const c = OPS.handleChat(method, p, body, { id: me.id || user(), name: me.name || '', team: me.team || '', role: me.role || '', features: me.features || [] }, [...sims.values()], (id) => accs.find((x) => x.id === id)?.team || '')
+    if (c) return c[0] === 200 ? ok(c[1]) : err(c[0], c[1].message) }
   if ((m = p.match(/^\/calls\/([^/:]+)(.*)$/))) {
     const s = sims.get(m[1]), rest = m[2]
     if (!s) return err(404, '통화가 없습니다 (단독 HTML 데모는 새로고침하면 통화가 초기화됩니다)')

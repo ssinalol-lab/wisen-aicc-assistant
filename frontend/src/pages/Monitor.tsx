@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Me, Snapshot } from '../lib/types'
 import { HIc, Ic } from '../components/Ic'
-import { TranscriptView } from './Console'
+import { ChatCard, TranscriptView } from './Console'
 
 const EMO: Record<string, [string, string]> = { neg: ['b', '부정'], pos: ['g', '긍정'], neu: ['', '중립'] }
 const hm = (v?: string | number | null) => (v ? new Date(v).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '')
@@ -15,10 +15,13 @@ export default function Monitor({ me }: { me: Me }) {
   const [sp, setSp] = useSearchParams(), cur = sp.get('call') || ''
   const { data: calls } = useQuery({ queryKey: ['monitor-calls'], queryFn: () => api<any[]>('/monitor/calls'), refetchInterval: 3000 })
   const { data: alerts } = useQuery({ queryKey: ['risk-all'], queryFn: () => api<any[]>('/risk-alerts'), refetchInterval: 4000 })
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(''), [tip, setTip] = useState('')
+  const { data: inbox } = useQuery({ queryKey: ['chat-inbox'], queryFn: () => api<any[]>('/chat/inbox'), refetchInterval: 3000 })
+  const asks = (cid: string) => (inbox || []).find((x) => x.callId === cid)?.unread || 0
   // 처음 열 때 한 번 열람 기록(감사 로그), 그 뒤로는 새로 고침만
   const [opened, setOpened] = useState('')
   useEffect(() => { if (!cur || opened === cur) return; setErr(''); api(`/monitor/calls/${cur}/view`, { method: 'POST' }).then(() => setOpened(cur)).catch((e) => setErr(e.message)) }, [cur, opened])
+  const { data: chat } = useQuery({ queryKey: ['chat', cur], queryFn: () => api<any[]>(`/calls/${cur}/chat`), enabled: !!cur && opened === cur, refetchInterval: 3000 })
   const { data: snap } = useQuery({ queryKey: ['monitor-snap', cur], queryFn: () => api<Snapshot>(`/monitor/calls/${cur}`), enabled: !!cur && opened === cur, refetchInterval: 2000 })
   const ack = async (id: number) => { try { await api(`/risk-alerts/${id}/ack`, { method: 'POST' }) } catch (e: any) { setErr(e.message) } qc.invalidateQueries({ queryKey: ['risk-all'] }); qc.invalidateQueries({ queryKey: ['risk-open'] }) }
   const open = (id: string) => setSp(id ? { call: id } : {})
@@ -44,7 +47,7 @@ export default function Monitor({ me }: { me: Me }) {
               {(calls || []).map((c) => <tr key={c.callId} className={c.callId === cur ? 'on' : ''}>
                 <td><b>{c.agentName}</b><div className="mute">{c.team}</div></td>
                 <td>{c.title}<div className="mute">{c.ended ? '통화 종료' : c.status} · {c.lines}줄</div></td>
-                <td>{c.type || <span className="mute">분류 중</span>}<div>{c.emotion && <span className={'badge ' + EMO[c.emotion]?.[0]}>{EMO[c.emotion]?.[1]}</span>}{c.openAlerts > 0 && <span className="badge b">알림 {c.openAlerts}</span>}</div></td>
+                <td>{c.type || <span className="mute">분류 중</span>}<div>{c.emotion && <span className={'badge ' + EMO[c.emotion]?.[0]}>{EMO[c.emotion]?.[1]}</span>}{c.openAlerts > 0 && <span className="badge b">알림 {c.openAlerts}</span>}{asks(c.callId) > 0 && <span className="badge p">문의 {asks(c.callId)}</span>}</div></td>
                 <td><button className="sm" onClick={() => open(c.callId)}>{c.callId === cur ? '보는 중' : '보기'}</button></td>
               </tr>)}</tbody></table>}
         </div>
@@ -63,7 +66,9 @@ export default function Monitor({ me }: { me: Me }) {
             {mine.length > 0 && <div className="monAl">{mine.map((r) => <span key={r.id} className={'badge ' + (r.ackAt ? '' : 'b')}><Ic n="alert" />{r.reason}{r.ackAt ? ' · 확인됨' : ''}</span>)}</div>}
             <div className="monTx"><TranscriptView snap={snap} partial={[]} /></div>
             {(a?.recommendations || []).length > 0 && <div className="monR"><b>상담사에게 추천된 지식</b>{(a?.recommendations || []).slice(0, 3).map((r) => <span key={r.n} className="chip">#{r.n} {r.title}</span>)}</div>}
-            <p className="note">코칭 메시지 보내기는 팀장 문의 채팅과 함께 추가됩니다.</p>
+            <div className="monChat"><h3><Ic n="msg" />상담사와 채팅 · 코칭 <span className="mute" style={{ fontWeight: 400, fontSize: 12 }}>고객에게는 가지 않습니다</span></h3>
+              <ChatCard callId={cur} list={chat || []} mine="coach" open quick={false} say={(m) => { setTip(m); setTimeout(() => setTip(''), 2500) }} /></div>
+            {tip && <p className="note">{tip}</p>}
           </>}
       </div>
     </div>

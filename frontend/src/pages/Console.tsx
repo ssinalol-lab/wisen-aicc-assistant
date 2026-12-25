@@ -18,7 +18,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk'])
+const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk', 'chat'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -41,6 +41,8 @@ export default function Console({ me }: { me: Me }) {
   const { data: notices } = useQuery({ queryKey: ['notices'], queryFn: () => api<any[]>('/notices'), refetchInterval: 15000 })
   // 이 통화의 위험 상담 알림 (상담사 [팀장 호출] + 자동 감지). 팀장이 확인하면 상태가 바뀐다
   const { data: risks } = useQuery({ queryKey: ['risk', snap?.callId], queryFn: () => api<any[]>(`/calls/${snap!.callId}/risk`), enabled: !!snap?.callId, refetchInterval: 4000 })
+  // 팀장 문의 채팅 (이 통화). 카드가 열려 있을 때만 읽음 처리, 숨겨 두면 [팀장 답변 N]으로 알린다
+  const { data: chat } = useQuery({ queryKey: ['chat', snap?.callId], queryFn: () => api<any[]>(`/calls/${snap!.callId}/chat`), enabled: !!snap?.callId, refetchInterval: 3000 })
   const seenKey = 'wisen-notice-seen:' + me.id
   const [ntSeen, setSeenN] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(seenKey) || '[]') } catch { return [] } })
   const markSeen = (ids: number[]) => { const n = [...new Set([...ntSeen, ...ids])]; setSeenN(n); try { localStorage.setItem(seenKey, JSON.stringify(n)) } catch { /* 무시 */ } }
@@ -202,6 +204,11 @@ export default function Console({ me }: { me: Me }) {
             <h2 className="c-bad"><HIc n="alert" />위험 상담 알림 <span className="sub">팀장에게 바로 알림</span></h2>
             <RiskCard callId={id} list={risks || []} ended={!!snap.ended} say={say} />
           </Block>)
+      case 'chat': return (
+          <Block id="chat" className="card xc chatC" sig={(chat || []).filter((m) => m.side === 'coach').map((m) => m.id).join(',')}>
+            <h2><HIc n="msg" />팀장 문의 채팅 <span className="sub">고객에게는 보이지 않음</span></h2>
+            <ChatCard callId={id} list={chat || []} mine="agent" open={!hid(L.lay, 'chat') && !L.lay.b.chat?.min} say={say} />
+          </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
             <div className="ptabs" role="tablist">
@@ -265,6 +272,7 @@ export default function Console({ me }: { me: Me }) {
         </div>
         <button className={'editB' + (L.edit ? ' on' : '')} aria-pressed={L.edit} onClick={() => L.edit ? done() : L.setEdit(true)} title={'블록을 옮기고 크기를 바꾸거나 숨깁니다. 화면에서 오른쪽 클릭해도 됩니다. 배치는 내 계정에 저장됩니다' + (L.hidden.length ? ' · 숨긴 블록 ' + L.hidden.length + '개' : '')}><Ic n="layers" />{L.edit ? '편집 끝내기' : '화면 편집'}{!L.edit && L.hidden.filter((x) => ids.includes(x)).length > 0 && <span className="hcnt">숨김 {L.hidden.filter((x) => ids.includes(x)).length}</span>}</button>
         {(() => { const u = (notices || []).filter((n) => n.urgent && !ntSeen.includes(n.id)); return u.length > 0 && hid(L.lay, 'notice') ? <button className="ping bad" onClick={() => { L.show('notice'); setNtc(u[0]); markSeen(u.map((x) => x.id)) }} title="숨겨 둔 공지 · 뉴스 카드에 새 긴급 공지가 있습니다">긴급 공지 {u.length}</button> : null })()}
+        {(() => { const u = (chat || []).filter((m) => m.side === 'coach' && !m.readAt).length; return u > 0 && hid(L.lay, 'chat') ? <button className="ping" onClick={() => L.show('chat')} title="숨겨 둔 팀장 문의 채팅 카드에 새 코칭 메시지가 있습니다">팀장 답변 {u}</button> : null })()}
         <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
       {L.edit && <div className="editBar" role="region" aria-label="화면 편집">
@@ -675,6 +683,28 @@ function NoticeBar({ list, onOpen }: { list: any[]; onOpen: (n: any) => void }) 
     </div>
   </>
 }
+const ASK = ['고객이 책임자 연결을 요청합니다', '규정 밖 예외 처리가 가능한지 봐 주세요', '보상 기준 확인 부탁드립니다', '지금 통화 화면 봐 주세요']
+/** 팀장 문의 채팅 (상담사 카드 · 모니터링 화면 공용). mine = 내가 쓰는 쪽 */
+export function ChatCard({ callId, list, mine, open, say, quick = true }: { callId: string; list: any[]; mine: 'agent' | 'coach'; open: boolean; say: (m: string) => void; quick?: boolean }) {
+  const [v, setV] = useState(''), [busy, setBusy] = useState(false), qc = useQueryClient(), ref = useRef<HTMLDivElement>(null)
+  const unread = list.filter((m) => m.side !== mine && !m.readAt).length
+  useEffect(() => { if (open && unread > 0) api(`/calls/${callId}/chat:read`, { method: 'POST' }).then(() => qc.invalidateQueries({ queryKey: ['chat', callId] })).catch(() => {}) }, [open, unread, callId]) // eslint-disable-line
+  useEffect(() => { ref.current?.scrollTo({ top: 1e9 }) }, [list.length])
+  const send = async (t: string) => {
+    if (!t.trim()) return; setBusy(true)
+    try { await api(`/calls/${callId}/chat`, { method: 'POST', json: { text: t } }); setV(''); qc.invalidateQueries({ queryKey: ['chat', callId] }) } catch (e: any) { say(e.message) } finally { setBusy(false) }
+  }
+  const other = mine === 'agent' ? '팀장에게' : '상담사에게'
+  return <div className="chatB">
+    <div className="chatL" ref={ref}>
+      {list.length === 0 ? <p className="note">{mine === 'agent' ? '통화 중 판단이 어려울 때 팀장에게 바로 물어보세요. 팀장은 이 통화 화면을 보면서 답합니다.' : '상담사에게 코칭 메시지를 보냅니다. 상담사 화면의 팀장 문의 채팅에만 보이고 고객에게는 가지 않습니다.'}</p>
+        : list.map((m) => <div key={m.id} className={'cm ' + (m.side === mine ? 'me' : 'you')}><div className="meta"><b>{m.fromName}</b> {m.at ? new Date(m.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : ''}{m.side === mine && m.readAt && <span className="mute"> · 읽음</span>}</div><div className="bub">{m.text}</div></div>)}
+    </div>
+    {quick && mine === 'agent' && list.length === 0 && <div className="chips">{ASK.map((q) => <button key={q} type="button" className="chip" onClick={() => send(q)} disabled={busy}>{q}</button>)}</div>}
+    <form className="box" onSubmit={(e) => { e.preventDefault(); send(v) }}><input type="text" value={v} onChange={(e) => setV(e.target.value)} placeholder={other + ' 보낼 말 (개인정보는 마스킹)'} maxLength={1000} aria-label={other + ' 보낼 말'} /><button className="pri sm" disabled={busy || !v.trim()}>보내기</button></form>
+  </div>
+}
+
 const RISK_WHY = ['폭언', '성희롱', '협박', '민원·소송', '책임자 요구', '업무 판단 필요']
 const hm = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '')
 /** 위험 상담 알림: 상담사가 이유를 골라 [팀장 호출], 고객 발화 자동 감지 건도 같은 목록에 (팀장 확인 여부 표시) */

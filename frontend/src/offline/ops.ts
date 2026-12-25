@@ -101,3 +101,33 @@ export function handleRisk(method: string, p: string, body: any, me: Me, sims: S
   }
   return out([404, { message: '없는 주소' }])
 }
+
+// ---------- 팀장 문의 채팅 (서버 ChatController 와 같은 규칙) ----------
+const KC = 'wisen-off-chat'
+type CStore = { seq: number; msgs: any[] }
+function cload(): CStore { try { const s = JSON.parse(localStorage.getItem(KC) || 'null'); if (s && Array.isArray(s.msgs)) return s } catch { /* 처음 */ } return { seq: 0, msgs: [] } }
+export function handleChat(method: string, p: string, body: any, me: Me, sims: SimLike[], teamOf: (id: string) => string): [number, any] | null {
+  let m: RegExpMatchArray | null
+  const s = cload(), sv = (v: [number, any]) => { try { localStorage.setItem(KC, JSON.stringify(s)) } catch { /* 무시 */ } return v }
+  if (p === '/chat/inbox') {
+    if (!coach(me)) return [403, { message: '권한이 없습니다 (coach)' }]
+    const by = new Map<string, any>()
+    for (const x of [...s.msgs].reverse()) { if (x.side !== 'agent' || x.readAt || (lead(me) && x.team !== me.team)) continue; const g = by.get(x.callId); if (g) g.unread++; else by.set(x.callId, { ...x, agentName: x.fromName, unread: 1 }) }
+    return [200, [...by.values()]]
+  }
+  if (!(m = p.match(/^\/calls\/([^/]+)\/chat(:read|\/unread)?$/))) return null
+  const sim = sims.find((x) => x.id === m![1]); if (!sim) return [404, { message: '통화가 없습니다' }]
+  const team = teamOf(sim.snap.agentId)
+  const side = me.id === sim.snap.agentId ? 'agent' : coach(me) && (!lead(me) || team === me.team) ? 'coach' : ''
+  if (!side) return [403, { message: '권한이 없습니다' }]
+  const mine = s.msgs.filter((x) => x.callId === sim.id), now = new Date().toISOString()
+  if (m[2] === ':read') { let n = 0; mine.forEach((x) => { if (x.side !== side && !x.readAt) { x.readAt = now; n++ } }); return sv([200, { read: n }]) }
+  if (m[2] === '/unread') return [200, { unread: mine.filter((x) => x.side !== side && !x.readAt).length }]
+  if (method === 'POST') {
+    const t = mask(String(body?.text || '').trim()).slice(0, 1000); if (!t) return [400, { message: '내용을 입력하세요' }]
+    mine.forEach((x) => { if (x.side !== side && !x.readAt) x.readAt = now })
+    s.msgs.push({ id: ++s.seq, callId: sim.id, agentId: sim.snap.agentId, team, fromId: me.id, fromName: me.name, side, text: t, at: now, readAt: null })
+    return sv([200, { ok: true }])
+  }
+  return [200, mine]
+}
