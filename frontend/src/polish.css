@@ -224,3 +224,20 @@ header.top .sys.warn::before{background:#f79009}
 #wcon .wcol>.card.taC:not(.fixh){min-height:180px}
 /* 다음 할 일 제목 띠가 오른쪽 끝까지 닿게 */
 .card.fixh.nxt.hot{scrollbar-gutter:auto}
+
+/* 통합 어드민 왼쪽 메뉴: 본문(흰 카드·밝은 회색 바탕)과 구분되는 청록 바탕, 선택 메뉴는 진한 초록 */
+.aside{background:#dcebe7;border-right-color:#c3d9d3}
+.aside .grp b{color:#4a625c}
+.aside a{color:#25383a}
+.aside a .ic{color:#5b756f}
+.aside a:hover{background:#cbe0da}
+.aside a.active,.aside a.active:hover{background:#0b7f6b;color:#fff}
+.aside a.active .ic,.aside a.active:hover .ic{color:#fff}
+.aside .ver{background:#cbe0da;color:#4a625c}
+:root[data-theme=dark] .aside{background:#10302b;border-right-color:#1f4a42}
+:root[data-theme=dark] .aside .grp b,:root[data-theme=dark] .aside .ver{color:#a9c4bd}
+:root[data-theme=dark] .aside a{color:#e3efeb}
+:root[data-theme=dark] .aside a .ic{color:#a9c4bd}
+:root[data-theme=dark] .aside a:hover,:root[data-theme=dark] .aside .ver{background:#1a4239}
+:root[data-theme=dark] .aside a.active,:root[data-theme=dark] .aside a.active:hover{background:#0b7f6b;color:#fff}
+:root[data-theme=dark] .aside a.active .ic,:root[data-theme=dark] .aside a.active:hover .ic{color:#fff}
