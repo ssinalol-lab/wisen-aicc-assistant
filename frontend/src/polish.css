@@ -311,3 +311,12 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 #wcon .s-tx .m.flash .bub{animation:kflash 1.4s ease-out}
 .card.xc>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
 .card.xc>h2 .sub{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+/* 접힌 카드 제목 줄 위치, 접기 단추가 스크롤 막대와 겹치지 않게, 좁은 TA 제목 */
+#wcon .wslot.mini>.card{padding-top:0!important;padding-bottom:0!important;display:flex;flex-direction:column;justify-content:center}
+#wcon .wslot.mini>.card>h2{position:static;padding-top:0!important;margin:0!important}
+#wcon .wslot>.blkMin{right:16px}
+#wcon .wslot>.card>h2{padding-right:38px}
+#wcon .wslot>.mainB>.mtabs{padding-right:42px}
+#wcon .wslot.mov>.mainB>.mtabs [role=tab]{cursor:pointer}
+.card.taC{container:tac/inline-size}
+@container tac (max-width:380px){.card.taC>h2 .r{display:none}}

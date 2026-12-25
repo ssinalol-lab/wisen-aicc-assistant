@@ -96,18 +96,22 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   const zOf = (id: BlockId) => tmpZ[id] ?? lay.b[id]?.z ?? ALL.indexOf(id) + 1
   const maxZ = () => Math.max(...ALL.map(zOf))
   const pin = (l: Layout) => { if (!placed(l)) for (const id of ALL) l.b[id] = { ...l.b[id], ...def[id] }; return l }
+  /** 카드를 맨 위로. 편집 중이 아니면, 그 때문에 절반 넘게 가려질 카드는 그 위에 그대로 남긴다. save 면 순서를 계정에 저장 */
   const front = (id: BlockId, save: boolean) => {
-    if (zOf(id) === maxZ() && ALL.filter((x) => zOf(x) === zOf(id)).length === 1) return
-    const z = maxZ() + 1
-    if (save) { setTmpZ({}); set((l) => { l.b[id] = { ...l.b[id], z }; return l }); return }
-    // 평소: 누른 카드를 올리되, 그 때문에 절반 넘게 가려질 작은 카드는 그 위에 그대로 남긴다
-    const t: Partial<Record<BlockId, number>> = { ...tmpZ, [id]: z }, a = pos(id); let k = z
-    for (const o of [...ALL].sort((x, y) => zOf(x) - zOf(y))) {
-      if (o === id || hid(lay, o)) continue
+    const order = ALL.filter((x) => !hid(lay, x)).sort((x, y) => zOf(x) - zOf(y)), a = pos(id)
+    const keep = new Set<BlockId>()
+    if (!edit) for (const o of order) {
+      if (o === id) continue
       const q = pos(o), w = Math.min(a.x + a.w, q.x + q.w) - Math.max(a.x, q.x), h = Math.min(a.y + a.h, q.y + q.h) - Math.max(a.y, q.y)
-      if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5) t[o] = ++k
+      if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5) keep.add(o)
     }
-    setTmpZ(t)
+    const zi = zOf(id), same = order.every((o) => o === id || (keep.has(o) ? zOf(o) > zi : zOf(o) < zi))
+    if (same && !save) return
+    if (same && save && !Object.keys(tmpZ).length) return
+    const t: Partial<Record<BlockId, number>> = { ...tmpZ }; let k = maxZ()
+    if (!same) { t[id] = ++k; for (const o of order) if (keep.has(o)) t[o] = ++k }
+    if (save) { setTmpZ({}); set((l) => { for (const [o, z] of Object.entries(t)) l.b[o as BlockId] = { ...l.b[o as BlockId], z }; return l }) }
+    else setTmpZ(t)
   }
   /** 처음 화면으로: 자리·크기·순서·숨김 모두 기본 */
   const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
@@ -174,10 +178,12 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     const n = slot.current as HTMLDivElement, can = n?.parentElement as HTMLElement; if (!n || !can) return
     if (soft) {
       const t = e.target as HTMLElement
-      if (!t.closest('h2,.mtabs,.ptabs') || t.closest('button,a,input,select,textarea,label,[role=tab],.r .badge')) return
+      if (!t.closest('h2,.mtabs,.ptabs') || (t.closest('button,a,input,select,textarea,label,.r .badge') && !t.closest('.mtabs [role=tab]'))) return
       if (getComputedStyle(n).position !== 'absolute') return
       const x1 = e.clientX, y1 = e.clientY, pe = e.nativeEvent
-      const mv0 = (ev: PointerEvent) => { if (Math.abs(ev.clientX - x1) + Math.abs(ev.clientY - y1) > 4) { off(); go(pe) } }
+      const mv0 = (ev: PointerEvent) => { if (Math.abs(ev.clientX - x1) + Math.abs(ev.clientY - y1) > 4) { off(); noClick(); go(pe) } }
+      // 끌고 난 뒤의 클릭(탭 전환 등)은 막는다
+      const noClick = () => { const k = (ev: Event) => { ev.stopPropagation(); ev.preventDefault() }; window.addEventListener('click', k, true); window.addEventListener('pointerup', () => setTimeout(() => window.removeEventListener('click', k, true), 0), { once: true }) }
       const off = () => { window.removeEventListener('pointermove', mv0); window.removeEventListener('pointerup', off) }
       window.addEventListener('pointermove', mv0); window.addEventListener('pointerup', off)
       return
@@ -219,11 +225,11 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     onPointerDownCapture={() => c.front(id, c.edit)} onPointerDown={start('m', true)}>
     {c.edit && <div className="blkBar" onPointerDown={start('m')} title="끌어서 옮기기">
       <span className="grip">⋮⋮ {BLOCK_NAME[id]}</span>
-      <button type="button" className="hideB" onPointerDown={(e) => e.stopPropagation()} onClick={toggleMin} title={mini ? '펼치기' : '제목 줄만 남기고 접기'}>{mini ? '펼치기' : '접기'}</button>
+      {id !== 'log' && <button type="button" className="hideB" onPointerDown={(e) => e.stopPropagation()} onClick={toggleMin} title={mini ? '펼치기' : '제목 줄만 남기고 접기'}>{mini ? '펼치기' : '접기'}</button>}
       {id !== 'main' && <button type="button" className="hideB" onPointerDown={(e) => e.stopPropagation()} onClick={() => c.set((l) => { l.b[id] = { ...l.b[id], hide: true }; return l })} title="이 블록 숨기기 (오른쪽 클릭 메뉴나 편집 막대에서 다시 보이기)">숨기기</button>}
     </div>}
     <div {...r2} ref={setRef} data-blk={id} className={className + ' fixh'} style={style}>{children}</div>
-    {!c.edit && <button type="button" className={'blkMin' + (dot ? ' dot' : '')} onClick={() => { toggleMin(); if (mini) c.front(id, false) }} aria-expanded={!mini} title={mini ? '원래 크기로 펼치기' : '제목 줄만 남기고 접기'} aria-label={BLOCK_NAME[id] + (mini ? ' 펼치기' : ' 접기')}>{mini ? <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg> : <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>}
+    {!c.edit && id !== 'log' && <button type="button" className={'blkMin' + (dot ? ' dot' : '')} onClick={() => { toggleMin(); if (mini) c.front(id, false) }} aria-expanded={!mini} title={mini ? '원래 크기로 펼치기' : '제목 줄만 남기고 접기'} aria-label={BLOCK_NAME[id] + (mini ? ' 펼치기' : ' 접기')}>{mini ? <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg> : <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>}
     {movable && !mini && <div className="blkR" onPointerDown={start('r')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
   </div>
 }
