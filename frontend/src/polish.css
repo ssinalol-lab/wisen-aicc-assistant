@@ -176,3 +176,44 @@ header.top .whoB>span:not(.av){white-space:nowrap}
 .badge.cf{border-radius:8px;white-space:normal;max-width:100%;display:inline-block;line-height:1.4;padding-top:3px;padding-bottom:3px;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
 /* STT 엔진 키 없음: 상태 점을 주황으로 */
 header.top .sys.warn::before{background:#f79009}
+
+/* ---- 상담 화면 블록 배치 ([화면 편집]) ---- */
+.mainB{display:flex;flex-direction:column;gap:12px;flex:1 1 0;min-height:0;position:relative}
+/* TA 분석을 크기 고정하면 KMS 검색이 남는 높이를 채운다 */
+#wcon .wcol:has(>.taC.fixh)>.card.kmsC:not(.fixh){flex:1 1 auto}
+.wcol>.card.inpB{flex:0 0 auto;padding:0;border:0;background:none;box-shadow:none}
+/* 크기 고정: 높이 그대로, 넘치면 블록 안 스크롤 (제목 줄은 위에 남김) */
+.card.fixh{overflow:auto;scrollbar-gutter:stable;padding-top:0}
+.card.fixh>h2{position:sticky;top:0;z-index:2;background:inherit;padding-top:12px;margin-top:0}
+.card.fixh.nxt.hot>h2{background:var(--soft)}
+/* 칸이 비면 접고 나머지 칸이 넓어진다 */
+.wcols.noL>#wL,.wcols.noR>#wR{display:none}
+.wcols.noL{grid-template-columns:minmax(0,1fr) 16px minmax(0,var(--wR,520px))}
+.wcols.noR{grid-template-columns:minmax(0,var(--wL,340px)) 16px minmax(0,1fr)}
+.wcols.noL.noR{grid-template-columns:minmax(0,1fr)}
+/* 편집 모드 */
+#wcon .wbar .editB{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#wcon .wbar .editB.on{background:var(--co);color:#fff;border-color:var(--co)}
+.editBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 16px 0;padding:8px 14px;border-radius:12px;background:var(--soft);border:1px dashed var(--co);font-size:13px}
+.editBar .sp{flex:1}
+.editBar .hid{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.wcol.editing{outline:1px dashed var(--line2);outline-offset:2px;border-radius:12px;min-height:80px}
+.wcol.editing.dropEnd{box-shadow:inset 0 -4px 0 var(--co)}
+.blkE{position:relative;outline:2px dashed color-mix(in srgb,var(--co) 55%,transparent);outline-offset:-2px}
+.blkE.dragging{opacity:.45}
+.blkE.dropB{box-shadow:0 -4px 0 var(--co)}
+.blkE.dropA{box-shadow:0 4px 0 var(--co)}
+.blkBar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;margin:0 -4px 6px;padding:5px 8px;border-radius:8px;background:var(--co);color:#fff;font-size:12.5px;font-weight:600}
+.card.fixh>.blkBar{margin-top:8px}
+.blkBar .grip{cursor:grab;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+.blkBar .grip.lock{cursor:default;opacity:.85}
+.blkBar .fx{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.blkBar .fx .sw{width:30px;height:18px}.blkBar .fx .sw::after{width:14px;height:14px}.blkBar .fx .sw:checked::after{left:14px}
+.blkBar .fx .sw:checked{background:#fff3}
+.blkBar .hideB{all:unset;cursor:pointer;padding:1px 8px;border-radius:6px;background:#ffffff26;white-space:nowrap}
+.blkBar .hideB:hover{background:#ffffff40}
+.blkH{position:sticky;bottom:-12px;left:0;right:0;height:8px;margin:6px -12px -12px;cursor:ns-resize;background:var(--co);opacity:.35;z-index:5;border-radius:0 0 10px 10px}
+.blkH:hover{opacity:1}
+.mainB>.blkBar{margin:0}
+/* 블록을 많이 모은 칸은 잘리지 않고 칸 안에서 스크롤 */
+#wcon .wcol{overflow-y:auto;overflow-x:hidden}

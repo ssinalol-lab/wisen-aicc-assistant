@@ -295,6 +295,11 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     const rows = [...recLogs].reverse().concat(([] as any[]).concat(Array.isArray(get('/assist/recommend-logs?limit=300')?.[1]) ? get('/assist/recommend-logs?limit=300')![1] : []))
     return ok(rows.filter((e: any) => (!ag || e.agentId === ag) && (!kd || e.kind === kd) && (!cd || String(e.typeCode || '').startsWith(cd)) && (ad == null || ad === '' || String(e.adopted) === ad)).slice(0, lim))
   }
+  // 사용자별 화면 설정 (상담 화면 블록 배치): 단독 HTML 은 이 브라우저에 사용자별로
+  { const m = p.match(/^\/me\/prefs\/([a-z-]+)$/); if (m) { const k = 'wisen-pref:' + user() + ':' + m[1]
+    if (method === 'GET') { try { return ok(JSON.parse(localStorage.getItem(k) || 'null')) } catch { return ok(null) } }
+    if (method === 'PUT') { localStorage.setItem(k, JSON.stringify(body)); return ok(body) }
+    if (method === 'DELETE') { localStorage.removeItem(k); return ok({ ok: true }) } } }
   // 엔진 연동 설정: 이 브라우저에만 저장, 브라우저가 POC 서버를 직접 부른다
   if (p === '/admin/engine-link' && method === 'GET') return ok({ ...live.view(), transcribe: TR.view() })
   if (p === '/admin/engine-link' && method === 'PUT') { try { const ch = TR.save(body); const r = live.save(body, user()); return ok({ ...r, transcribe: TR.view(), changed: [...ch, ...(r.changed || [])] }) } catch (e: any) { return err(400, e.message) } }

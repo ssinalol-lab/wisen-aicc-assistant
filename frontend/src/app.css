@@ -91,7 +91,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 
 /* 상담지원 3단: 1) STT 대화록 2) Agent Assist 탭(종료 후 AI Summary·AI QA) 3) TA 분석 */
 .wtick .sp{flex:1}
-#wL>.card.tx{min-height:240px}
+.wcol>.card.tx{min-height:200px}
 #wL .txn{margin:6px 0 0;font-size:12px}
 #wL .inpd{flex:0 0 auto;padding:10px 14px}
 #wL .inpd>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--mute)}
@@ -105,16 +105,16 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .mtabs button b{font-size:11.5px;background:var(--co);color:#fff;border-radius:99px;padding:0 7px;line-height:18px}
 .mtabs button small{font-size:11px;font-weight:600;color:var(--faint);background:var(--soft);border-radius:99px;padding:1px 7px}
 .mtabs button small.w{color:var(--warn);background:var(--warnS)}.mtabs button small.g{color:var(--ok);background:var(--okS)}
-#wC>.card.grow{min-height:240px}
+#wC .mainB>.card.grow{min-height:240px}
 /* 3열: TA 카드는 줄이고 KMS 검색 카드 높이를 지킨다 */
 #wR{overflow-y:auto;overflow-x:hidden}
 #wR>.card:first-child{flex:0 0 auto}
 #wR>.card.grow{min-height:300px}
-#wR .cls .path{font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#wR .cls .path em{margin:0 5px}
-#wR .taR .kws{display:flex;flex-wrap:wrap;gap:4px}
-#wR .taR .kws .chip{font-size:12px;padding:1px 8px;margin:0}
-#wR .taR{margin-top:8px;padding-top:8px;gap:4px 8px}
+.taC .cls .path{font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.taC .cls .path em{margin:0 5px}
+.taC .taR .kws{display:flex;flex-wrap:wrap;gap:4px}
+.taC .taR .kws .chip{font-size:12px;padding:1px 8px;margin:0}
+.taC .taR{margin-top:8px;padding-top:8px;gap:4px 8px}
 .cls .clsH .lnk.r{margin-left:auto}
 
 /* 상담유형 후보 2개 + 상담사 확정 */
@@ -143,12 +143,12 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 .tsel button:hover,.tsel button:focus-visible{background:var(--soft)}
 .tsel b{display:block;font-size:13px}.tsel small{color:var(--faint);font-size:11.5px}
 /* 다음 할 일: 높이를 줄여 추천 지식 칸을 넓게 */
-#wC>.card.nxt{padding-top:10px;padding-bottom:10px}
-#wC>.card.nxt>h2{margin-bottom:6px}
-#wC>.card.nxt .nba{padding:6px 10px}
-#wC>.card.nxt .nba p{font-size:14px}
-#wC>.card.nxt .steps{margin-top:4px;max-height:104px;overflow:auto}
-#wC>.card.nxt .steps li{padding:2px 8px;font-size:13px}
+#wC .mainB>.card.nxt{padding-top:10px;padding-bottom:10px}
+#wC .mainB>.card.nxt>h2{margin-bottom:6px}
+#wC .mainB>.card.nxt .nba{padding:6px 10px}
+#wC .mainB>.card.nxt .nba p{font-size:14px}
+#wC .mainB>.card.nxt .steps{margin-top:4px;max-height:104px;overflow:auto}
+#wC .mainB>.card.nxt .steps li{padding:2px 8px;font-size:13px}
 /* AI QA 탭: 통화 1건 AutoQA 항목별 결과 */
 .aqa .aqaM{margin:4px 0 0;font-size:12.5px;color:var(--mute)}
 .aqa .aqaR{margin:8px 0 0;padding:6px 10px;border-radius:8px;background:var(--warnS);color:var(--warn);font-size:12.5px;font-weight:600}
@@ -200,7 +200,7 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 /* 3열 KMS 검색: 입력창·목록이 카드 폭에 맞게 */
 #wR>.card.grow>.scroll{padding-right:2px;overflow-x:hidden}
 #wR>.card.grow input[type=text]{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
-#wR .kr{min-width:0}#wR .kr li{overflow-wrap:anywhere}
+.wcol .kr{min-width:0}.wcol .kr li{overflow-wrap:anywhere}
 .chat .m{max-width:86%}
 .wbar .scn.rsp select{max-width:150px}
 /* 상담 지원: 추천 지식이 최대한 보이도록 위아래 여백 압축 */
@@ -210,8 +210,8 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 #wcon .wtick{padding:3px 24px;min-height:0}
 #wcon :is(.wtick,.wbar) .rec .ib,#wcon .wtick button{min-height:0;height:28px}
 #wC .mtabs button{padding-top:6px;padding-bottom:6px;min-height:0}
-#wC>.card.recc{padding:10px 10px 10px 12px}
-#wC>.card.recc>.scroll{padding-right:4px}
+#wC .mainB>.card.recc{padding:10px 10px 10px 12px}
+#wC .mainB>.card.recc>.scroll{padding-right:4px}
 #wC .recs,#wC .reclist{gap:8px}
 #wC .kc2{padding:10px 12px;gap:5px}
 #wC .kc2 .hd .tt{font-size:14px}
@@ -222,14 +222,14 @@ body.rsv,body.rsv *{cursor:row-resize!important;user-select:none}
 #wC .kc2 .rawb{all:unset;cursor:pointer;font-size:12px;color:var(--mute);white-space:nowrap;padding:2px 4px;border-radius:5px}
 #wC .kc2 .rawb:hover,#wC .kc2 .rawb:focus-visible{background:var(--soft);color:var(--acc)}
 #wC .kc2 pre.raw{white-space:pre-wrap;font:inherit;font-size:12.5px;background:var(--sub);padding:8px 10px;border-radius:8px;max-height:220px;overflow:auto;margin:0}
-#wC>.card.nxt{padding:8px 14px}
-#wC>.card.nxt>h2{margin-bottom:4px;font-size:13.5px}
-#wC>.card.nxt>h2::before{flex-basis:20px;height:20px}
-#wC>.card.nxt .stg{margin-left:6px;font-size:12px}
-#wC>.card.nxt .nba{padding:5px 10px}
-#wC>.card.nxt .nba p{font-size:13.5px}
-#wC>.card.nxt .steps{max-height:78px}
-#wC>.card.grow{min-height:200px}
+#wC .mainB>.card.nxt{padding:8px 14px}
+#wC .mainB>.card.nxt>h2{margin-bottom:4px;font-size:13.5px}
+#wC .mainB>.card.nxt>h2::before{flex-basis:20px;height:20px}
+#wC .mainB>.card.nxt .stg{margin-left:6px;font-size:12px}
+#wC .mainB>.card.nxt .nba{padding:5px 10px}
+#wC .mainB>.card.nxt .nba p{font-size:13.5px}
+#wC .mainB>.card.nxt .steps{max-height:78px}
+#wC .mainB>.card.grow{min-height:200px}
 @media(max-width:1500px){.wbar .scn>span{display:none}.wbar .scn{padding-left:8px}.wbar .scn select{max-width:170px}.wbar .scn.rsp select{max-width:120px}}
 .wbar .scn{flex:0 0 auto}.wbar .scn select{min-width:96px}
 .wbar .info{min-width:0;flex:0 1 auto;overflow:hidden}
@@ -391,8 +391,8 @@ a.doclink .ext{font-size:10.5px;opacity:.7}
 .nbal.cmp li{font-size:13px}
 .cat{flex:0 0 auto;font-size:11px;font-weight:800;border-radius:5px;padding:1px 6px;background:var(--sub2);color:var(--ink2)}
 .cat.c1{background:var(--bluS);color:var(--blu)}.cat.c2{background:var(--okS);color:var(--ok)}.cat.c3{background:var(--purS);color:var(--pur)}.cat.c4{background:var(--badS);color:var(--bad)}.cat.c5{background:var(--sub2);color:var(--ink2)}
-#wC>.card.nxt .nbal{margin-bottom:5px}
-#wC>.card.nxt>h2 small.rb{font-weight:600;font-size:11.5px;margin-left:4px}
+#wC .mainB>.card.nxt .nbal{margin-bottom:5px}
+#wC .mainB>.card.nxt>h2 small.rb{font-weight:600;font-size:11.5px;margin-left:4px}
 .emb .enba{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .emb .enba h4{margin:0 0 4px;font-size:13px}
 .emb .erecs{display:flex;flex-direction:column;min-height:0}
@@ -425,9 +425,9 @@ label.chk2{display:flex!important;flex-direction:row!important;align-items:cente
 .badge.b{background:var(--bluS);color:var(--blu)}
 @media (max-width:1200px){.rstat .g2c{grid-template-columns:1fr}}
 #wC .kc2 .ft .src .tmatch,.emb .kc2 .ft .src .tmatch{color:var(--ok);font-weight:700;font-size:11.5px;margin-right:6px}
-#wC>.card.nxt .nbal li{padding:1px 4px;font-size:13px}
-#wC>.card.nxt .nbal li .chk{width:20px;height:20px;font-size:11px}
-#wC>.card.nxt .nba{margin-top:2px}
+#wC .mainB>.card.nxt .nbal li{padding:1px 4px;font-size:13px}
+#wC .mainB>.card.nxt .nbal li .chk{width:20px;height:20px;font-size:11px}
+#wC .mainB>.card.nxt .nba{margin-top:2px}
 .form label.chk2{flex-direction:row;align-items:center;gap:6px}
 .form label.chk2 input{width:auto;min-height:0}
 .rstat .hbr{grid-template-columns:minmax(0,46%) 1fr 48px}
@@ -488,7 +488,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC .mtabs button[aria-selected=true] .tl{color:rgba(255,255,255,.85)}
 #wC .mtabs button[aria-selected=true] small{background:rgba(255,255,255,.2);color:#fff}
 #wC .mtabs+.card{border-top-left-radius:0;border-top-right-radius:0}
-#wC>.card.recc{flex:1 1 60%;min-height:0}
+#wC .mainB>.card.recc{flex:1 1 60%;min-height:0}
 .wcol>.card.kmsC{flex:0 0 36%;min-height:180px;display:flex;flex-direction:column;padding:10px 12px}
 .wcol>.card.kmsC>h2{margin-bottom:6px}
 .wcol>.card.kmsC .scroll{flex:1;min-height:0;overflow-y:auto}
@@ -518,10 +518,10 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wcol>.card.nxt.hot .nba .tag{font-weight:800}
 .wcol>.card.nxt.hot .nba p{font-size:15px;font-weight:600;line-height:1.55}
 .wcol>.card.nxt.hot .steps{max-height:130px;overflow:auto}
-#wR>.card:not(.nxt):not(.logC):not(.kmsC){flex:1 1 auto;min-height:38%;overflow:auto}
-#wR>.card.logC{flex:0 1 auto;max-height:22%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-#wR>.card.logC .scroll{flex:1;min-height:0;overflow:auto}
-#wR>.card.logC .scroll{max-height:160px}
+.wcol>.card.taC{flex:1 1 auto;min-height:38%;overflow:auto}
+.wcol>.card.logC{flex:0 1 auto;max-height:22%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.wcol>.card.logC .scroll{flex:1;min-height:0;overflow:auto}
+.wcol>.card.logC .scroll{max-height:160px}
 /* 통화 바 정지 버튼은 빨간색 */
 .wbar .demoPlay.bad{color:var(--bad);border-color:var(--bad)}
 /* 탭을 오가도 지난 추천이 남도록 숨겨만 둔다 */
@@ -534,28 +534,28 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wcol>.card.nxt.hot .nbal li .cat{flex:0 0 auto;font-size:11px;padding:1px 5px}
 @media(max-width:1600px),(max-height:900px){
   .wcol>.card.nxt.hot{padding:10px 12px;max-height:58%}
-  #wR>.card:not(.nxt):not(.logC):not(.kmsC){min-height:28%}
+  .wcol>.card.taC{min-height:28%}
   .wcol>.card.nxt.hot>h2{font-size:15px;margin-bottom:6px}
   .wcol>.card.nxt.hot>h2 .badge.live,.wcol>.card.nxt.hot>h2 .r .badge{display:none}
   .wcol>.card.nxt.hot .nba p{font-size:14px}
   .wcol>.card.nxt.hot .nbal li{font-size:13.5px;padding:3px 2px}
   .wcol>.card.nxt.hot .nbal li .chk{width:20px;height:20px;font-size:11px}
-  #wR>.card.logC{max-height:16%}
+  .wcol>.card.logC{max-height:16%}
 }
 /* 다음 할 일: 눌려 줄어들지 않게, 추천 답변 표는 글 위로 (글 폭 확보) */
 .wcol>.card.nxt.hot{flex-shrink:0}
 .wcol>.card.nxt.hot>.nba{flex-direction:column;align-items:flex-start;gap:4px}
 .wcol>.card.nxt.hot>.nba .tag{align-self:flex-start}
-#wR>.card.logC.shut{padding-top:4px;padding-bottom:4px}
-#wR>.card.logC .ptabs{align-items:center}#wR>.card.logC .logT{margin-left:auto;font-size:12px}
+.wcol>.card.logC.shut{padding-top:4px;padding-bottom:4px}
+.wcol>.card.logC .ptabs{align-items:center}.wcol>.card.logC .logT{margin-left:auto;font-size:12px}
 .wcol>.card.nxt.hot .nba p .lnk.more{font-size:12.5px;font-weight:700;margin-left:4px;white-space:nowrap}
 .wcol>.card.nxt.hot .nba p .lnk.more.exc{color:var(--bad)}
 .same .sameL{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
 .same summary small{font-weight:500;color:var(--faint);margin-left:4px}
 .sameB{white-space:pre-line;font-size:13px;line-height:1.55;padding:8px 12px;margin:3px 0 4px;border:1px solid var(--line2);border-radius:8px;background:var(--card);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 /* 주 탭과 내용 창을 붙여 한 덩어리로 */
-#wC>.mtabs{margin-bottom:-12px;position:relative;z-index:1}
-#wC>.card.grow{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+#wC .mainB>.mtabs{margin-bottom:-12px;position:relative;z-index:1}
+#wC .mainB>.card.grow{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
 .sameB .sameT{max-height:320px;overflow-y:auto;width:100%}
 .wcol>.card.kmsC .scroll>input[type=text]{position:sticky;top:0;z-index:2;box-shadow:0 -10px 0 var(--card)}
 /* 대화록 고객 말풍선 → KMS 검색 */
@@ -569,9 +569,9 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 .wcol .kmsC .kr.hits>li:nth-child(2){background:var(--soft);border-radius:8px;padding-left:8px;padding-right:8px}
 /* 응답시간·처리 이력을 펼치면 TA 분석 위로 덮어 크게 (접으면 원래 자리) */
 #wR{position:relative}
-#wR>.card.logC:not(.shut){position:absolute;left:0;right:0;bottom:0;height:auto;max-height:62%;z-index:6;box-shadow:0 -8px 24px -6px rgba(13,20,51,.28)}
-:root[data-theme=dark] #wR>.card.logC:not(.shut){box-shadow:0 -8px 24px -6px rgba(0,0,0,.6)}
-#wR>.card.logC:not(.shut) .scroll{max-height:none}
+.wcol>.card.logC:not(.shut){position:absolute;left:0;right:0;bottom:0;height:auto;max-height:62%;z-index:6;box-shadow:0 -8px 24px -6px rgba(13,20,51,.28)}
+:root[data-theme=dark] .wcol>.card.logC:not(.shut){box-shadow:0 -8px 24px -6px rgba(0,0,0,.6)}
+.wcol>.card.logC:not(.shut) .scroll{max-height:none}
 /* 대화록 키워드 강조 끄기 (마스킹 표시는 유지) */
 .chat.nokw .bub u{text-decoration:none;color:inherit;font-weight:inherit}
 .kwT{min-height:0;height:24px;padding:0 8px;font-size:11.5px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--sub);color:var(--mute);margin-right:6px}
@@ -609,18 +609,18 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wL>.card.tx{flex:1 1 0;min-height:200px}
 #wL>.card.nxt.hot{flex:0 1 auto;max-height:35%;overflow:auto}
 #wL>.card.nxt.hot>.nba{position:sticky;top:-12px;z-index:2}
-#wC>.card.recc{flex:1 1 0}
+#wC .mainB>.card.recc{flex:1 1 0}
 #wR>.card.kmsC{flex:1 1 0;min-height:200px;display:flex;flex-direction:column;padding:10px 12px;overflow:hidden}
 #wR>.card.kmsC .scroll{flex:1;min-height:0;overflow-y:auto}
-#wR>.card:not(.nxt):not(.logC):not(.kmsC){flex:0 1 auto;min-height:0;max-height:42%}
+.wcol>.card.taC{flex:0 1 auto;min-height:0;max-height:42%}
 #wR .kmsC .kr li .t{font-size:13.5px}
 .kopen{font-size:12.5px;font-weight:700}
-#wC>.card.kread{display:flex;flex-direction:column;min-height:0;flex:1 1 0}
-#wC>.card.kread .scroll{flex:1;min-height:0;overflow-y:auto;padding-right:6px}
-#wC>.card.kread .kt{font-size:17px;margin:2px 0 4px}
-#wC>.card.kread .kpath{font-size:12.5px;margin:0 0 8px}
-#wC>.card.kread .kev{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14px;margin:0 0 10px}
-#wC>.card.kread .kans{white-space:pre-line;font-size:14.5px;line-height:1.65}
+#wC .mainB>.card.kread{display:flex;flex-direction:column;min-height:0;flex:1 1 0}
+#wC .mainB>.card.kread .scroll{flex:1;min-height:0;overflow-y:auto;padding-right:6px}
+#wC .mainB>.card.kread .kt{font-size:17px;margin:2px 0 4px}
+#wC .mainB>.card.kread .kpath{font-size:12.5px;margin:0 0 8px}
+#wC .mainB>.card.kread .kev{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14px;margin:0 0 10px}
+#wC .mainB>.card.kread .kans{white-space:pre-line;font-size:14.5px;line-height:1.65}
 /* STT 말풍선 간격 좁힘(글자 크기는 그대로) */
 #wL .chat{gap:8px}
 #wL .chat .bub{padding:7px 12px;line-height:1.45}
@@ -667,7 +667,7 @@ html.ai-busy, html.ai-busy body, html.ai-busy *:not(input):not(textarea) { curso
 #wC .qr .qt{font-size:15px}
 #wC .qr .qb{font-size:15px}
 #wC .kc2 .ft{font-size:13px}
-#wC .sameB,#wC>.card.kread .kans{font-size:15px}
+#wC .sameB,#wC .mainB>.card.kread .kans{font-size:15px}
 /* 어드민 목록: 노트북 폭에서는 문구 열을 넓게(덜 중요한 열은 편집 칸에서 보이므로 숨김) */
 @media (max-width:1600px){
   .lt.tScr th:nth-child(5),.lt.tScr td:nth-child(5),.lt.tNba th:nth-child(5),.lt.tNba td:nth-child(5),

@@ -12,6 +12,7 @@ import { DocBadges, StatusBadge } from '../components/Badges'
 import { Splitter } from '../components/Split'
 import { RecordingBar, type RecState } from '../components/Recording'
 import { HIc, Ic } from '../components/Ic'
+import { Block, Col, LayoutProvider, useLayout, BLOCK_NAME, type BlockId } from '../components/Blocks'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -31,6 +32,7 @@ export default function Console({ me }: { me: Me }) {
   useCallStream(snap?.callId)
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2400) }
+  const L = useLayout(me.id, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
   const load = async (id: string, v = vr) => {
@@ -98,6 +100,97 @@ export default function Console({ me }: { me: Me }) {
   const shown = snap.ended ? clock : snap.startedAt ? clock : 0
   const steps = a.nextAction?.steps || []
 
+  // 화면 블록 ([화면 편집]으로 옮기고 크기 고정·숨기기). 숨긴 블록도 데이터는 계속 받아 다시 켜면 바로 보인다.
+  const blk = (bid: BlockId) => {
+    switch (bid) {
+      case 'tx': return (
+          <Block id="tx" className="card grow tx">
+            <h2 className="c-bad"><HIc n="mic" />STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
+            <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
+            <p className="note txn">고객 말을 누르면 KMS 검색 · 점선 말풍선은 인식 중</p>
+          </Block>)
+      case 'nxt': return (
+          <Block id="nxt" className="card nxt hot" sig={(a.nextAction?.text || '') + '|' + (a.nba || []).length}>
+            <h2 className="ai"><HIc n="spark" />다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
+            <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
+            {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
+          </Block>)
+      case 'input': return <>
+          {scn === 'NEW' && !snap.summary ? <Block id="input" className="card inpB"><InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} /></Block> : null}
+      </>
+      case 'main': return (
+          <Block id="main" className="mainB">
+          <div className="mtabs" role="tablist" aria-label="상담 지원 단계">
+            <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist</button>
+            <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
+            {!isAgent && <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : snap.qaOff && !snap.qa ? snap.qaOff : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : snap.qaOff && !snap.qa ? <small className="w">채점 안 함</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>}
+          </div>
+          {<>
+            {main === 'assist' && kmsDoc && <div className="card grow kread">
+              <h2><HIc n="book" />KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
+              <div className="scroll">
+                <h3 className="kt">{kmsDoc.title}</h3>
+                <p className="mute kpath">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
+                {kmsDoc.evidence && <p className="kev"><Mark s={kmsDoc.evidence} words={qWords} /></p>}
+                <div className="kans">{kmsDoc.answer}</div>
+                <p><DocLink n={kmsDoc.n} title={kmsDoc.title} callId={id} kind="doc" label={`#${kmsDoc.n} 원문 열기`} /></p>
+              </div>
+            </div>}
+            <div className="card grow recc" hidden={main !== 'assist' || !!kmsDoc}>
+              <AssistTabs a={a} callId={id} say={say} docs={<div className="recs">
+                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} mid={<QuickRows a={a} callId={id} say={say} />} />
+                <SameType code={cls?.selected?.code || cls?.code} skip={recs[0]?.n} callId={id} words={qWords} />
+              </div>} />
+            </div>
+          </>}
+          {main === 'sum' && <div className="card grow">
+            <h2 className="ai"><HIc n="file" />AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
+            <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
+          </div>}
+          {main === 'qa' && !isAgent && <div className="card grow qac">
+            <h2 className="c-ok"><HIc n="clip" />AI QA · 평가 결과 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '채점 중'}</span></h2>
+            <div className="scroll"><QaNow snap={snap} /></div>
+          </div>}
+          </Block>)
+      case 'kms': return (
+          <Block id="kms" className="card kmsC">
+            <h2><HIc n="search" />KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
+            <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} onOpen={setKmsDoc} />
+          </Block>)
+      case 'ta': return (
+          <Block id="ta" className="card taC" sig={cls?.code || ''}>
+            <h2 className="ai"><HIc n="spark" />TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
+            {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
+            {(a.ta || kw.length > 0) && <dl className="taR">
+              {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
+                <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={a.ta!.trendNames?.[i] || EMO[x]} />)}</div></dd>
+              {(a.ta.fromStt || a.ta.byEngine) && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: {a.ta.fromStt ? 'Contact Lens 극성' : ''}{a.ta.fromStt && a.ta.byEngine ? ' + ' : ''}{a.ta.byEngine ? 'AI 엔진 세부 감정 (BGE-M3)' : ''}</dd></>}
+              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
+              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
+            </dl>}
+          </Block>)
+      case 'log': return (
+          <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef}>
+            <div className="ptabs" role="tablist">
+              <button role="tab" aria-selected={logOpen && tab === 't'} onClick={() => { setTab('t'); setLogOpen(true) }}>응답시간</button>
+              <button role="tab" aria-selected={logOpen && tab === 'a'} onClick={() => { setTab('a'); setLogOpen(true) }}>처리 이력</button>
+              <button className="lnk logT" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>{logOpen ? '접기 ▴' : '펼치기 ▾'}</button>
+            </div>
+                        {logOpen && tab === 't' && <div className="scroll">{snap.timings.length ? <>
+              <p className="mute" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{teleSum(snap.timings)}</p>
+              {snap.timings.slice(-10).map((r, i) => {
+                const max = Math.max(...snap.timings.slice(-10).map((x) => Math.max(x.v, x.g)))
+                return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
+              })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
+              <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다. BMT 당일에는 WiseN AICC(STT·sLLM) 구간별 지연이 같은 자리에 표시됩니다.</p></div>}
+            {logOpen && tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
+          </Block>)
+    }
+  }
+  const vis = (c: number) => L.lay.cols[c].some((x) => !L.lay.b[x]?.hide && (x !== 'input' || (scn === 'NEW' && !snap.summary)))
+  const noL = !vis(0) && !L.edit, noR = !vis(2) && !L.edit
+
   return (
     <main id="wcon" ref={conRef}>
       <section className="wbar" aria-label="실시간 통화">
@@ -138,101 +231,28 @@ export default function Console({ me }: { me: Me }) {
             <div className="dRow"><b>STT 입력원</b><span className="stsrc">{snap.source}</span></div>
           </div>
         </div>
+        <button className={'editB' + (L.edit ? ' on' : '')} aria-pressed={L.edit} onClick={() => L.setEdit(!L.edit)} title="블록을 옮기고 크기를 바꾸거나 숨깁니다. 배치는 내 계정에 저장됩니다"><Ic n="layers" />{L.edit ? '편집 끝내기' : '화면 편집'}</button>
         <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
+      {L.edit && <div className="editBar" role="region" aria-label="화면 편집">
+        <b>화면 편집 중</b><span className="mute">블록 이름을 끌어 옮기고, 아래 손잡이로 높이를 바꿉니다. 크기 고정을 켜면 넘치는 내용은 블록 안에서 스크롤됩니다.</span>
+        {L.hidden.length > 0 && <span className="hid">숨긴 블록 {L.hidden.map((h) => <button key={h} className="sm soft" onClick={() => L.show(h)} title="다시 보이기">+ {BLOCK_NAME[h]}</button>)}</span>}
+        <span className="sp" />
+        <button className="sm" onClick={() => L.fixAll(!L.allFixed)}>{L.allFixed ? '모두 크기 고정 풀기' : '모두 크기 고정'}</button>
+        <button className="sm" disabled={L.isDefault} onClick={() => L.reset()}>기본 배치로</button>
+        <button className="sm pri" onClick={() => L.setEdit(false)}>완료</button>
+      </div>}
 
 
-      <div className="wcols">
-        {/* 1단: STT 대화록 (인식률 확인용으로 항상 보임) */}
-        <section className="wcol" id="wL" ref={lRef}>
-          <div className="card grow tx">
-            <h2 className="c-bad"><HIc n="mic" />STT 대화록 <span className="sub">고객·상담사 화자 분리</span>{live && <span className="badge live">LIVE</span>}<span className="r"><KwToggle /> {snap.segments.length}줄</span></h2>
-            <TranscriptView snap={snap} partial={partial} onPick={(q, label, idx) => setKmsSeed({ q, label, idx, k: Date.now() })} picked={kmsSeed?.idx} />
-            <p className="note txn">고객 말을 누르면 KMS 검색 · 점선 말풍선은 인식 중</p>
-          </div>
-          <div className="card nxt hot">
-            <h2 className="ai"><HIc n="spark" />다음 할 일 <span className="badge live">실시간</span> {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
-            {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
-            <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
-            {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
-          </div>
-          {/* '새 통화 (직접 입력)' 에서만: 고객·상담사 발화를 직접 넣어 실시간 TA·추천·감정을 시험 (대본 시나리오에서는 화면을 차지하지 않게 숨김) */}
-          {scn === 'NEW' && !snap.summary && <InputCard snap={snap} onPaste={() => setDlg('paste')} onSpec={() => setDlg('spec')} say={say} />}
-        </section>
-
-        <Splitter target={conRef} cssVar="--wL" side="l" ratio measure={lRef} def={0.3} min={300} max={1100} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />
-
-        {/* 2단: 통화 중 Agent Assist, 통화 종료 후 AI Summary · AI QA 탭 활성 */}
-        <section className="wcol" id="wC">
-          <div className="mtabs" role="tablist" aria-label="상담 지원 단계">
-            <button role="tab" aria-selected={main === 'assist'} onClick={() => setMain('assist')}>Agent Assist</button>
-            <button role="tab" aria-selected={main === 'sum'} disabled={!sumReady} onClick={() => open('sum')} title={!after ? '통화가 끝나면 요약합니다' : !sumReady ? 'AI 가 요약하는 중입니다' : ''} className={sumReady && !seen.sum && main !== 'sum' ? 'fresh' : ''}>AI Summary{!after ? <small>통화 종료 후</small> : !sumReady ? <small className="ing">요약 중</small> : !seen.sum && main !== 'sum' ? <small className="nw">완료</small> : !snap.summary!.confirmed ? <small className="w">초안</small> : <small className="g">확정</small>}</button>
-            {!isAgent && <button role="tab" aria-selected={main === 'qa'} disabled={!qaReady} onClick={() => open('qa')} title={!after ? '통화가 끝나면 채점합니다' : snap.qaOff && !snap.qa ? snap.qaOff : !qaReady ? 'AutoQA 가 평가기준으로 채점하는 중입니다' : ''} className={qaReady && !seen.qa && main !== 'qa' ? 'fresh' : ''}>AI QA{!after ? <small>통화 종료 후</small> : snap.qaOff && !snap.qa ? <small className="w">채점 안 함</small> : !qaReady ? <small className="ing">채점 중</small> : !seen.qa && main !== 'qa' ? <small className="nw">완료 · {(snap.qa as any).total ?? ''}점</small> : <small className="g">{(snap.qa as any).total ?? ''}점</small>}</button>}
-          </div>
-          {<>
-            {main === 'assist' && kmsDoc && <div className="card grow kread">
-              <h2><HIc n="book" />KMS 지식 <span className="sub">#{kmsDoc.n}</span><span className="r"><button className="soft sm" onClick={() => setKmsDoc(null)}>닫고 추천 보기</button></span></h2>
-              <div className="scroll">
-                <h3 className="kt">{kmsDoc.title}</h3>
-                <p className="mute kpath">{[kmsDoc.path, kmsDoc.channel].filter(Boolean).join(' · ')}</p>
-                {kmsDoc.evidence && <p className="kev"><Mark s={kmsDoc.evidence} words={qWords} /></p>}
-                <div className="kans">{kmsDoc.answer}</div>
-                <p><DocLink n={kmsDoc.n} title={kmsDoc.title} callId={id} kind="doc" label={`#${kmsDoc.n} 원문 열기`} /></p>
-              </div>
-            </div>}
-            <div className="card grow recc" hidden={main !== 'assist' || !!kmsDoc}>
-              <AssistTabs a={a} callId={id} say={say} docs={<div className="recs">
-                <RecList recs={recs} callId={id} words={qWords} say={say} typeCode={cls?.selected?.code || cls?.code} mid={<QuickRows a={a} callId={id} say={say} />} />
-                <SameType code={cls?.selected?.code || cls?.code} skip={recs[0]?.n} callId={id} words={qWords} />
-              </div>} />
-            </div>
-          </>}
-          {main === 'sum' && <div className="card grow">
-            <h2 className="ai"><HIc n="file" />AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
-            <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
-          </div>}
-          {main === 'qa' && !isAgent && <div className="card grow qac">
-            <h2 className="c-ok"><HIc n="clip" />AI QA · 평가 결과 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '채점 중'}</span></h2>
-            <div className="scroll"><QaNow snap={snap} /></div>
-          </div>}
-        </section>
-
-        <Splitter target={conRef} cssVar="--wR" side="r" ratio measure={rRef} def={0.235} min={280} max={900} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />
-
-        {/* 3단: TA 분석 · 상담유형 분류 + KMS 검색·응답시간·처리 이력 */}
-        <section className="wcol" id="wR" ref={rRef}>
-          <div className="card kmsC">
-            <h2><HIc n="search" />KMS 검색 <span className="sub">상담 중 직접 찾기</span></h2>
-            <KmsSearch code={cls?.code} seed={kmsSeed} onClear={() => setKmsSeed(null)} callId={id} onOpen={setKmsDoc} />
-          </div>
-          <div className="card">
-            <h2 className="ai"><HIc n="spark" />TA 분석 · 상담유형 분류 <span className="r">{(a as any).engine?.mode === 'poc' && (a as any).engine.ta && <span className={'badge ' + ((a as any).engine.ta.matched ? 'g' : 'w')} title="POC 연동 서버 /v1/classify">POC 분류 {ms((a as any).engine.ta.ms)}</span>} {a.timing ? 'TA ' + ms(a.timing.taMs) : ''}</span></h2>
-            {cls ? <ClsBox cls={cls} kw={kw} callId={id} say={say} /> : <p className="empty">고객 발화가 들어오면 발주사 상담유형 코드로 분류하고 키워드·감정·의도를 분석합니다.</p>}
-            {(a.ta || kw.length > 0) && <dl className="taR">
-              {a.ta && <><dt>고객 감정</dt><dd><span className={'emo ' + a.ta.emotion}><i />{a.ta.emo || EMO[a.ta.emotion]}{a.ta.emo && a.ta.emoLv ? ' ' + '●'.repeat(a.ta.emoLv) : ''}</span>{a.ta.agentEmo && <span className="mute" style={{ fontSize: 12.5 }}> · 상담사 {a.ta.agentEmo}</span>}{a.ta.negCount > 0 && a.ta.emotion !== 'neg' && <span className="mute" style={{ fontSize: 12.5 }}> · 통화 중 불만 {a.ta.negCount}회 → 해소</span>}
-                <div className="emoT" aria-label="고객 발화별 감정 흐름">{a.ta.trend.map((x, i) => <i key={i} className={x} title={a.ta!.trendNames?.[i] || EMO[x]} />)}</div></dd>
-              {(a.ta.fromStt || a.ta.byEngine) && <><dt /><dd className="mute" style={{ fontSize: 12 }}>감정값: {a.ta.fromStt ? 'Contact Lens 극성' : ''}{a.ta.fromStt && a.ta.byEngine ? ' + ' : ''}{a.ta.byEngine ? 'AI 엔진 세부 감정 (BGE-M3)' : ''}</dd></>}
-              <dt>문의 의도</dt><dd>{a.ta.intents.length ? a.ta.intents.map((x) => <span key={x} className="chip">{x}</span>) : <span className="mute">해당 의도 없음</span>}</dd></>}
-              <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
-            </dl>}
-          </div>
-          <div className={'card logC' + (logOpen ? '' : ' shut')} ref={logRef}>
-            <div className="ptabs" role="tablist">
-              <button role="tab" aria-selected={logOpen && tab === 't'} onClick={() => { setTab('t'); setLogOpen(true) }}>응답시간</button>
-              <button role="tab" aria-selected={logOpen && tab === 'a'} onClick={() => { setTab('a'); setLogOpen(true) }}>처리 이력</button>
-              <button className="lnk logT" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>{logOpen ? '접기 ▴' : '펼치기 ▾'}</button>
-            </div>
-                        {logOpen && tab === 't' && <div className="scroll">{snap.timings.length ? <>
-              <p className="mute" style={{ fontSize: 12.5, margin: '0 0 6px' }}>{teleSum(snap.timings)}</p>
-              {snap.timings.slice(-10).map((r, i) => {
-                const max = Math.max(...snap.timings.slice(-10).map((x) => Math.max(x.v, x.g)))
-                return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
-              })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
-              <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다. BMT 당일에는 WiseN AICC(STT·sLLM) 구간별 지연이 같은 자리에 표시됩니다.</p></div>}
-            {logOpen && tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
-          </div>
-        </section>
+      <LayoutProvider ctx={L.ctx}>
+      <div className={'wcols' + (noL ? ' noL' : '') + (noR ? ' noR' : '')}>
+        <Col i={0} className="wcol" id="wL" ref0={lRef} render={blk} />
+        {!noL && <Splitter target={conRef} cssVar="--wL" side="l" ratio measure={lRef} def={0.3} min={300} max={1100} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />}
+        <Col i={1} className="wcol" id="wC" render={blk} />
+        {!noR && <Splitter target={conRef} cssVar="--wR" side="r" ratio measure={rRef} def={0.235} min={280} max={900} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />}
+        <Col i={2} className="wcol" id="wR" ref0={rRef} render={blk} />
       </div>
+      </LayoutProvider>
 
       {dlg === 'paste' && <PasteDialog callId={id} onClose={() => setDlg(null)} say={say} speed={speed} />}
       {dlg === 'ccap' && <CcapDialog callId={id} onClose={() => setDlg(null)} />}
