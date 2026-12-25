@@ -349,7 +349,13 @@ public class CallService {
         boolean neg = false;
         for (int i = s.segments.size() - 1; i >= 0; i--) { var g = s.segments.get(i); if ("c".equals(g.get("r")) && g.get("sent") != null) { neg = "neg".equals(g.get("sent")); break; } }
         var sc = assist.scripts(code, s.lines, s.agentName, neg); var nb = assist.nba(code, s.lines, neg);
-        a.put("scripts", sc); a.put("nba", nb);
+        a.put("scripts", sc);
+        // 새 유형에 등록된 할 일이 없으면 직전 목록을 '이전 유형 기준'으로 남긴다 (분류가 잠시 흔들려도 목록이 비지 않게)
+        Map<String, Object> prev = a.containsKey("nbaCode") || s.analysis == null ? a : s.analysis; // 내장 분석은 새 맵이라 직전 값은 세션에서
+        if (nb.isEmpty() && prev.get("nba") instanceof List<?> old && !old.isEmpty() && prev.get("nbaCode") instanceof String oc && !oc.isEmpty() && !oc.equals(code)) {
+            a.put("nba", old); a.put("nbaCode", oc);
+            a.put("nbaPrev", Map.of("code", oc, "name", Optional.ofNullable(engine.type(oc)).map(t -> t.s()).orElse(oc)));
+        } else { a.put("nba", nb); a.put("nbaCode", code == null ? "" : code); a.remove("nbaPrev"); }
         if (!log) return;
         assist.logShown(s.id, s.agentId, code, "doc", (List<Map<String, Object>>) a.getOrDefault("recommendations", List.of()));
         assist.logShown(s.id, s.agentId, code, "faq", (List<Map<String, Object>>) a.getOrDefault("faq", List.of()));

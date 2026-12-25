@@ -241,3 +241,5 @@ header.top .sys.warn::before{background:#f79009}
 :root[data-theme=dark] .aside a:hover,:root[data-theme=dark] .aside .ver{background:#1a4239}
 :root[data-theme=dark] .aside a.active,:root[data-theme=dark] .aside a.active:hover{background:#0b7f6b;color:#fff}
 :root[data-theme=dark] .aside a.active .ic,:root[data-theme=dark] .aside a.active:hover .ic{color:#fff}
+/* 다음 할 일: 지금 유형에 할 일이 없어 직전 유형 목록을 보일 때 */
+.nbaPrev{margin-left:6px;font-size:11.5px;font-weight:600;color:var(--warn);background:var(--warnS);border-radius:6px;padding:1px 7px;white-space:nowrap;flex:0 0 auto}
