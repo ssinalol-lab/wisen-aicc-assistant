@@ -752,9 +752,8 @@ function RiskCard({ callId, list, ended, say }: { callId: string; list: any[]; e
   const last = list[0]
   return <div className="riskB">
     {last && <p className={'riskLast' + (last.ackAt ? ' ack' : '')} title={last.reason + (last.text ? ' · ' + last.text : '')}><span className="st">{last.ackAt ? `${last.ackBy} 확인` : '확인 대기'}</span><span className="rs"><b>{last.kind === 'call' ? '호출' : '자동'}</b> {last.reason}</span></p>}
-    <div className="box"><input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)" title="한 줄 메모, 개인정보는 마스킹" maxLength={200} aria-label="호출 메모" />
+    <div className="box"><select value={why} onChange={(e) => setWhy(e.target.value)} aria-label="호출 이유" title="호출 이유"><option value="">이유</option>{RISK_WHY.map((w) => <option key={w} value={w}>{w}</option>)}</select><input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)" title="한 줄 메모, 개인정보는 마스킹" maxLength={200} aria-label="호출 메모" />
       <button className="bad sm" onClick={send} disabled={busy || ended} title={ended ? '통화가 끝났습니다' : '팀장·관리자 화면에 바로 알림'}><Ic n="alert" />팀장 호출</button></div>
-    <div className="chips" role="group" aria-label="호출 이유">{RISK_WHY.map((w) => <button key={w} type="button" className={'chip' + (why === w ? ' on' : '')} aria-pressed={why === w} onClick={() => setWhy(why === w ? '' : w)}>{w}</button>)}</div>
     {list.length === 0 ? <p className="note">고객 발화에서 폭언·협박·민원 위험 표현이나 강한 불만이 이어지면 자동으로 팀장에게 알립니다.</p>
       : <ul className="riskL riskS">{list.map((r) => <li key={r.id} className={r.ackAt ? 'ack' : ''}>
         <span className={'badge ' + (r.kind === 'call' ? 'b' : 'w')}>{r.kind === 'call' ? '호출' : '자동'}</span>

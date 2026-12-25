@@ -373,7 +373,9 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 .card.riskC{display:flex;flex-direction:column}
 .riskB{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
 .riskB>*{flex-shrink:0}
-.riskB>.riskS,.riskB>.note{flex:1 1 auto;min-height:0;overflow:auto}
+.riskB>.riskS,.riskB>.note{flex:1 1 auto;min-height:70px;overflow:auto}
+.riskB .box select{flex:0 1 92px;min-width:64px}
+.riskLast .st{flex-shrink:0}
 .riskB .chips{display:flex;flex-wrap:wrap;gap:4px}
 .riskB .chips .chip{padding:2px 8px;font-size:12px}
 .riskB .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);font-size:12.5px;padding:3px 9px;border-radius:999px}
