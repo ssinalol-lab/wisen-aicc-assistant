@@ -4,6 +4,7 @@ import { useThemeValue } from '../lib/theme'
 import { useQuery } from '@tanstack/react-query'
 import { api, currentUserId } from '../lib/api'
 import type { Snapshot } from '../lib/types'
+import { follow, usePlayer } from '../lib/player'
 
 /** 녹취 파일 넣기: 파일 열기·끌어다 놓기·URL → 파형·재생 → 백엔드가 STT WebSocket 으로 실시간 송출 (IF-06). */
 type Clip = { name: string; dur: number; ch: number; rate: number; peaks: number[][]; blob?: Blob; url?: string; src?: string; pair?: { tx: File; rx: File } }
@@ -146,6 +147,7 @@ export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Sna
       const r = await fetch(`/api/v1/calls/${s.callId}/recording`, { method: 'POST', body: fd, headers: { 'X-User-Id': currentUserId() } })
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || r.statusText)
       const info = await r.json()
+      usePlayer.setState({ callId: s.callId, el: clip.url ? audio.current : null, ready: false, cur: null, only: null })
       if (!clip.dur && info.seconds) setClip({ ...clip, dur: info.seconds })
       const el = audio.current; if (el && clip.url) { el.currentTime = 0; el.playbackRate = speed; el.muted = muted; el.play().catch(() => {}) }
       setPlaying(true)
@@ -173,7 +175,20 @@ export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Sna
   }, [rec?.state]) // eslint-disable-line
   // 송출은 끝났는데 소리가 남아 있으면(버퍼 차이) 소리 끝까지 시간을 따라간다
   useEffect(() => { const el = audio.current; if (!el) return; const tu = () => { if (!playing && !el.paused) setT(el.currentTime) }; el.addEventListener('timeupdate', tu); return () => el.removeEventListener('timeupdate', tu) }, [playing, clip])
-  useEffect(() => { if (audio.current) audio.current.muted = muted }, [muted])
+  useEffect(() => { if (audio.current) audio.current.muted = muted; usePlayer.setState({ base: muted }) }, [muted])
+  // 송출이 끝난 뒤에는 대화록 문장을 눌러 그 구간을 듣는다. 다른 녹취를 열면 연결을 끊는다
+  const segs = useRef(snap.segments); segs.current = snap.segments
+  useEffect(() => { usePlayer.setState({ ready: rec?.state === 'done' && !playing && !!clip?.url, ...(playing ? { cur: null, only: null } : {}) }) }, [rec?.state, playing, clip?.url])
+  useEffect(() => () => usePlayer.setState({ callId: '', el: null, ready: false, cur: null, only: null }), [clip?.url])
+  useEffect(() => {
+    const el = audio.current; if (!el) return
+    let raf = 0
+    const run = () => { if (usePlayer.getState().ready && usePlayer.getState().el === el) follow(segs.current); if (!el.paused) raf = requestAnimationFrame(run) }
+    const on = () => { cancelAnimationFrame(raf); run() }
+    const off = () => { cancelAnimationFrame(raf); if (usePlayer.getState().el === el) usePlayer.setState({ cur: null, only: null }); el.muted = usePlayer.getState().base }
+    el.addEventListener('play', on); el.addEventListener('pause', off); el.addEventListener('ended', off)
+    return () => { cancelAnimationFrame(raf); el.removeEventListener('play', on); el.removeEventListener('pause', off); el.removeEventListener('ended', off) }
+  }, [clip?.url])
 
   useEffect(() => {
     const c = cv.current; if (!c || !clip) return
@@ -234,7 +249,7 @@ export function RecordingBar({ snap, fresh, say, onRec, onDropped }: { snap: Sna
         {clip.pair && <span className="badge g" title={`tx = 상담사 (${clip.pair.tx.name}), rx = 고객 (${clip.pair.rx.name}) · 8kHz 16-bit raw PCM`}>화자별 tx·rx</span>}
         {(clip.pair || (clip.blob && clip.ch >= 2)) && <button className="lnk" onClick={swapPair} disabled={live || !!busy} title="상담사·고객이 반대로 나오면 두 채널을 맞바꿉니다">상담사↔고객</button>}
         {clip.ch === 1 && <span className="badge w" title="모노 녹취는 고객·상담사를 나눌 수 없어 모두 고객 발화로 처리합니다. 상담사 발화가 없으면 AI QA 채점을 할 수 없습니다. 좌우 채널이 나뉜 스테레오 녹취를 쓰세요.">모노 · 화자 구분 불가</span>}
-        <canvas ref={cv} className="mw" onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; audio.current.currentTime = x; setT(x); audio.current.play() }}
+        <canvas ref={cv} className="mw" onClick={(e) => { if (!seekable || !audio.current) return; const r = e.currentTarget.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * clip.dur; usePlayer.setState({ only: null }); audio.current.playbackRate = 1; audio.current.currentTime = x; setT(x); audio.current.play() }}
           title={clip.peaks.length > 1 ? `위: ${agentCh === 0 ? '상담사' : '고객'} · 아래: ${agentCh === 0 ? '고객' : '상담사'}${seekable ? ' · 눌러서 미리 듣기' : ''}` : seekable ? '눌러서 미리 듣기' : undefined} />
         <span className="tm">{fmt(t)}/{clip.dur ? fmt(clip.dur) : '–'}</span>
         {live

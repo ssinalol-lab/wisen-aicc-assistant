@@ -1,5 +1,7 @@
 export interface Me { id: string; name: string; team: string; role: string; roleName: string; features: string[] }
-export interface Segment { idx: number; r: 'c' | 'a'; t: string; maskCount: number; terms: string[]; at: string; src: string; sent?: string | null }
+export interface Segment { idx: number; r: 'c' | 'a'; t: string; maskCount: number; terms: string[]; at: string; src: string; sent?: string | null
+  /** 녹취 안에서 이 문장의 시작·끝 (ms). 대본·직접 입력에는 없다 */
+  audioMs?: { start: number; end: number } }
 export interface TypeRef { code: string; large: string; middle: string; small: string; confidence?: number }
 export interface Rec {
   n: number; title: string; answer: string; path: string; code: string; channel: string; conflict: string; date: string

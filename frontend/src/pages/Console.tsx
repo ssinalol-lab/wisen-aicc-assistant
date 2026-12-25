@@ -11,6 +11,7 @@ import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
 import { RecordingBar, type RecState } from '../components/Recording'
 import { RiskGauge } from '../components/RiskGauge'
+import { playSeg, span, usePlayer } from '../lib/player'
 import { HIc, Ic } from '../components/Ic'
 import { Block, Canvas, LayoutMenu, LayoutProvider, useLayout, ALL, BLOCK_NAME, hid, DEF_HIDE, type BlockId } from '../components/Blocks'
 
@@ -383,14 +384,26 @@ export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapsh
   }
   const [kwOn] = useSttKw()
   const ref = useRef<HTMLDivElement>(null)
+  // 구간 듣기: 녹취 송출이 끝나고 이 화면에 그 녹취가 열려 있을 때만 (모니터링·별도 창에는 녹취가 없다)
+  const pl = usePlayer(), hear = !!onPick && pl.ready && pl.callId === snap.callId
+  useEffect(() => { if (pl.cur != null && pl.only == null) ref.current?.querySelector(`[data-i="${pl.cur}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [pl.cur, pl.only])
+  const [fq, setFq] = useState(''), [fi, setFi] = useState(-1)
+  useEffect(() => { setFq(''); setFi(-1) }, [snap.callId])
+  const flat = (t: string) => t.replace(/\s+/g, '').toLowerCase()
+  const hits = hear && fq.trim() ? snap.segments.filter((x) => flat(x.t).includes(flat(fq))).map((x) => x.idx) : []
+  const go = (d: number) => { if (!hits.length) return; const n = (fi + d + hits.length) % hits.length; setFi(n); const g = snap.segments.find((x) => x.idx === hits[n]); ref.current?.querySelector(`[data-i="${hits[n]}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (g && span(g)) playSeg(g) }
   useEffect(() => { ref.current?.scrollTo({ top: 1e9, behavior: 'smooth' }) }, [snap.segments.length, partial])
   const who = (r: string) => (r === 'c' ? '고객' : '상담사' + (snap.agentName ? ' ' + snap.agentName : ''))
   return (
+    <>{hear && <form className="txF" onSubmit={(e) => { e.preventDefault(); go(1) }}>
+      <input type="search" value={fq} onChange={(e) => { setFq(e.target.value); setFi(-1) }} placeholder="대화에서 찾아 듣기" aria-label="대화에서 찾아 듣기" />
+      {fq.trim() && <span className="mute">{hits.length ? `${fi < 0 ? '' : fi + 1 + '/'}${hits.length}건` : '없음'}</span>}
+      <button className="sm" disabled={!hits.length}>다음 듣기</button></form>}
     <div className={'scroll chat' + (kwOn ? '' : ' nokw')} ref={ref}>
       {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 개인정보는 마스킹해서 보여 줍니다.</p>}
-      {snap.segments.map((l) => <div key={l.idx} data-i={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
+      {snap.segments.map((l) => <div key={l.idx} data-i={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '') + (pl.cur === l.idx && hear ? ' pl' : '') + (hits.includes(l.idx) ? ' fd' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{hear && span(l) && <button type="button" className="hear" onClick={() => playSeg(l)} aria-label={pl.only === l.idx ? '멈추기' : '이 문장 듣기'} title={pl.only === l.idx ? '멈추기' : l.maskCount > 0 ? '이 문장 듣기 (개인정보가 있어 소리를 끕니다)' : '이 문장 듣기'}>{pl.only === l.idx ? '■' : '▶'}{l.maskCount > 0 && <small>묵음</small>}</button>}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
       {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
-    </div>
+    </div></>
   )
 }
 
