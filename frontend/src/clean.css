@@ -62,3 +62,11 @@
 #wcon .cands li.on{border-width:1px;padding:4px 8px;box-shadow:none;border-color:var(--soft2)}
 #wC .mtabs{border-bottom-width:1px;border-bottom-color:var(--line)}
 #root header.top .sys{margin-right:4px}
+/* 시험 결과 반영: 글자 대비 4.5:1 이상, NEW 표시도 청록, 하위 메뉴가 있는 팀장 화면은 그 높이만큼 뺀다 */
+#wcon .wbar>button.bad:not(.ping){background:#b42318;border-color:#b42318}
+#wcon .wbar>button.bad:not(.ping):hover:not(:disabled){background:#912018;border-color:#912018}
+#wC .kc2 .badge.new{background:var(--soft);color:var(--accD)}
+#wC .recs .kc2.top :is(.doclink,.lnk,button.ghost,.tmatch){color:var(--accD)}
+#wcon .cands li.on :is(.nm,.rk,b){color:var(--accD)}
+:root[data-theme=dark] #wcon :is(.mtabs button small.nw,button.pri){background:#066356;border-color:#066356;color:#fff}
+#sub+#wcon{height:calc(100vh - 60px - 43px)}
