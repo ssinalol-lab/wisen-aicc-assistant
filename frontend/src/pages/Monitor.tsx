@@ -46,7 +46,7 @@ export default function Monitor({ me }: { me: Me }) {
             : <table className="lt monT"><thead><tr><th>상담사</th><th>통화</th><th>상담유형 · 감정</th><th /></tr></thead><tbody>
               {(calls || []).map((c) => <tr key={c.callId} className={c.callId === cur ? 'on' : ''}>
                 <td><b>{c.agentName}</b><div className="mute">{c.team}</div></td>
-                <td>{c.title}<div className="mute">{c.ended ? '통화 종료' : c.status} · {c.lines}줄</div></td>
+                <td>{c.title}<div className="mute">{c.ended ? '통화 종료' : c.startedAt ? c.status : '대화 시작 전'} · {c.lines}줄</div></td>
                 <td>{c.type || <span className="mute">분류 중</span>}<div>{c.emotion && <span className={'badge ' + EMO[c.emotion]?.[0]}>{EMO[c.emotion]?.[1]}</span>}{c.openAlerts > 0 && <span className="badge b">알림 {c.openAlerts}</span>}{asks(c.callId) > 0 && <span className="badge p">문의 {asks(c.callId)}</span>}</div></td>
                 <td><button className="sm" onClick={() => open(c.callId)}>{c.callId === cur ? '보는 중' : '보기'}</button></td>
               </tr>)}</tbody></table>}

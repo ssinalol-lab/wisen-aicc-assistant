@@ -129,7 +129,7 @@ export default function Console({ me }: { me: Me }) {
           </Block>)
       case 'nxt': return (
           <Block id="nxt" className="card nxt hot" sig={(a.nextAction?.text || '') + '|' + (a.nba || []).length}>
-            <h2 className="ai"><HIc n="spark" />다음 할 일 <span className="badge live">실시간</span>{(a as any).nbaPrev && (a.nba || []).length > 0 && <span className="nbaPrev" title={'지금 상담유형에는 등록된 할 일이 없어 직전 유형(' + (a as any).nbaPrev.name + ')의 목록을 보여 줍니다'}>이전 유형 기준</span>} {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title="WiseN AI 엔진 서버 응답 상태">AI 엔진 {['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean).join('·')}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
+            <h2 className="ai"><HIc n="spark" />다음 할 일 <span className="badge live">실시간</span>{(a as any).nbaPrev && (a.nba || []).length > 0 && <span className="nbaPrev" title={'지금 상담유형에는 등록된 할 일이 없어 직전 유형(' + (a as any).nbaPrev.name + ')의 목록을 보여 줍니다'}>이전 유형 기준</span>} {steps.length > 0 && <button className="lnk stg" aria-expanded={stepsOpen} onClick={() => toggleSteps()}>{stepsOpen ? '절차 접기' : `절차 ${steps.length}단계 보기`}</button>}<span className="r">{(a as any).engine && (a as any).engine.mode !== 'poc' && <span className={'badge ' + (Object.values((a as any).engine).some((x: any) => x?.status === 'fallback') ? 'w' : 'g')} title={'WiseN AI 엔진 응답 상태 · ' + ['ta', 'recommend', 'answer'].filter((k) => (a as any).engine[k]?.status).map((k) => ({ ta: '분석', recommend: '추천', answer: '답변' } as any)[k] + ' ' + ({ ok: '정상', partial: '일부', fallback: '규칙 대체' } as any)[(a as any).engine[k].status]).join(', ')}>AI 엔진 {(() => { const v = ['ta', 'recommend', 'answer'].map((k) => (a as any).engine[k]?.status).filter(Boolean); return v.every((x) => x === 'ok') ? '정상' : v.some((x) => x === 'fallback') ? '일부 규칙 대체' : '일부 응답' })()}</span>} {a.nextAction ? `절차 근거 #${a.nextAction.sourceKmsNo}` : ''}</span></h2>
             {a.nextAction?.text?.trim() && <div className="nba"><span className="tag">{(a.nextAction as any).answer ? '추천 답변' : '지금 안내'}</span><ShortText text={a.nextAction.text} /></div>}
             <NbaList nba={a.nba || []} callId={id} hideEmpty={!!cls} />
             {a.nextAction && steps.length > 0 && stepsOpen && <ol className="steps">{steps.map((s, i) => <li key={i} className={i === 0 ? 'now' : ''}><i>{i + 1}</i><span>{s}</span></li>)}</ol>}
@@ -215,7 +215,7 @@ export default function Console({ me }: { me: Me }) {
       case 'hist': return (
           <Block id="hist" className="card xc histC" sig={verified ? String((hist?.items || []).length) : ''}>
             <h2><HIc n="clock" />고객 이전 상담 <span className="sub">{verified ? snap.customer.replace(' (본인확인)', '') + ' · 본인확인 완료' : '본인확인 뒤 표시'}</span></h2>
-            <HistCard verified={verified} data={hist} cur={cls?.small || ''} />
+            <HistCard key={id} verified={verified} data={hist} cur={cls?.small || ''} />
           </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
@@ -698,11 +698,14 @@ function HistCard({ verified, data, cur }: { verified: boolean; data: any; cur: 
   if (!data) return <p className="empty">불러오는 중…</p>
   const items: any[] = data.items || []
   if (!items.length) return <p className="empty">이 고객의 이전 상담 기록이 없습니다.</p>
-  const month = Date.now() - 30 * 864e5
-  const rep = cur ? items.filter((x) => x.type?.small === cur && Date.parse(x.at) >= month).length : 0
+  // 반복 문의: 최근 30일에 같은 소분류가 2건 이상이면 이력이 뜨자마자, 아니면 지금 상담유형과 같은 건이 있을 때 (통화 중 분류가 바뀌어도 놓치지 않게)
+  const month = Date.now() - 30 * 864e5, recent = items.filter((x) => Date.parse(x.at) >= month && x.type?.small)
+  const cnt: Record<string, number> = {}; recent.forEach((x) => { cnt[x.type.small] = (cnt[x.type.small] || 0) + 1 })
+  const top = Object.entries(cnt).sort((p, q) => q[1] - p[1])[0]
+  const [repT, rep] = top && top[1] >= 2 ? top : cur && cnt[cur] ? [cur, cnt[cur]] : ['', 0]
   const d = (v: string) => { const t = new Date(v); return `${t.getFullYear() % 100}.${String(t.getMonth() + 1).padStart(2, '0')}.${String(t.getDate()).padStart(2, '0')}` }
   return <div className="histB">
-    {rep > 0 && <p className="histW"><Ic n="alert" />최근 30일 같은 유형({cur}) 문의 {rep}회 · 반복 문의입니다</p>}
+    {rep > 0 && <p className="histW"><Ic n="alert" />최근 30일 같은 유형({repT}) 문의 {rep}회 · 반복 문의입니다</p>}
     <ul className="histL">{items.map((x, i) => <li key={x.id ?? i} className={open === i ? 'on' : ''}>
       <button type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i}>
         <span className="d">{d(x.at)}<br /><span className="mute">{x.channel}</span></span>

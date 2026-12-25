@@ -55,20 +55,24 @@ public class LiveOpsController {
         var me = acc.require("coach"); long now = System.currentTimeMillis();
         Map<String, Long> open = new HashMap<>();
         for (var a : risk.scoped(me, true, 500)) open.merge(String.valueOf(a.get("callId")), 1L, Long::sum);
+        // 읽지 않은 상담사 문의 (대화가 시작되기 전 통화라도 목록에 넣는다)
+        Map<String, Long> asks = new HashMap<>();
+        for (var r : db.queryForList("SELECT call_id, COUNT(*) AS n FROM chat_msg WHERE side = 'agent' AND read_at IS NULL GROUP BY call_id")) asks.put(String.valueOf(r.get("call_id")), ((Number) r.get("n")).longValue());
         List<Map<String, Object>> out = new ArrayList<>();
         for (var s : calls.all()) {
-            if (s.startedAt == 0 || !mine(me, s.agentId) || (s.ended && now - s.endedAt > 600_000)) continue;
+            long ask = asks.getOrDefault(s.id, 0L);
+            if ((s.startedAt == 0 && ask == 0) || !mine(me, s.agentId) || (s.ended && now - s.endedAt > 600_000 && ask == 0)) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("callId", s.id); m.put("agentId", s.agentId); m.put("agentName", s.agentName); m.put("team", acc.byId(s.agentId).map(Accounts.Account::team).orElse(""));
             m.put("status", s.status); m.put("ended", s.ended); m.put("startedAt", s.startedAt); m.put("customer", s.customer); m.put("title", s.title); m.put("lines", s.segments.size());
             var a = s.analysis; Object cls = a == null ? null : a.get("classification");
             m.put("type", cls instanceof Map<?, ?> c ? c.get("small") : null);
             Object ta = a == null ? null : a.get("ta"); m.put("emotion", ta instanceof Map<?, ?> t ? t.get("emotion") : null);
-            m.put("openAlerts", open.getOrDefault(s.id, 0L));
+            m.put("openAlerts", open.getOrDefault(s.id, 0L)); m.put("asks", ask);
             out.add(m);
         }
-        // 진행 중인 통화 먼저, 그 안에서 확인 안 한 알림이 많은 순, 최근 순
-        out.sort(Comparator.comparing((Map<String, Object> m) -> Boolean.TRUE.equals(m.get("ended")) ? 1 : 0).thenComparing(m -> -((Long) m.get("openAlerts"))).thenComparing(m -> -((Number) m.get("startedAt")).longValue()));
+        // 읽지 않은 문의가 있는 통화 먼저, 다음은 진행 중인 통화, 그 안에서 확인 안 한 알림이 많은 순, 최근 순
+        out.sort(Comparator.comparing((Map<String, Object> m) -> ((Long) m.get("asks")) > 0 ? 0 : 1).thenComparing(m -> Boolean.TRUE.equals(m.get("ended")) ? 1 : 0).thenComparing(m -> -((Long) m.get("openAlerts"))).thenComparing(m -> -((Number) m.get("startedAt")).longValue()));
         return out;
     }
 
