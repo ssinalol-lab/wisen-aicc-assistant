@@ -15,6 +15,13 @@ public class CallController {
     private final CallService calls; private final KnowledgeService ks; private final Accounts acc; private final com.gsn.wisen.integration.stt.SttStreamer stt;
     public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt, com.gsn.wisen.assist.AssistService assist) { this.assist = assist; this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
 
+    /** 통화 내용을 바꾸는 요청은 그 통화의 담당 상담사(또는 관리자)만 */
+    private CallService.Session own(String id) {
+        var me = acc.require("console"); var s = calls.get(id);
+        if (!me.id().equals(s.agentId) && !"admin".equals(me.role())) throw com.gsn.wisen.common.ApiException.forbidden();
+        return s;
+    }
+
     public record CreateInput(String scenarioId, java.util.List<String> variants) {}
     public record PlayInput(Integer speed) {}
     public record UtteranceInput(String r, String t) {}
@@ -62,17 +69,17 @@ public class CallController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "상담유형 상담사 지정 (code=null 이면 AI 자동으로 되돌림)", description = "권한: console. 추천 지식·다음 할 일을 그 유형으로 다시 계산하고, 통화 종료 후면 요약·CCAP 의 상담유형을 바꾼다")
     @PutMapping("/{id}/classification")
-    public Map<String, Object> classification(@PathVariable String id, @RequestBody TypeInput in) { acc.require("console"); return calls.chooseType(calls.get(id), in.code()); }
+    public Map<String, Object> classification(@PathVariable String id, @RequestBody TypeInput in) { return calls.chooseType(own(id), in.code()); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "AI Summary 확정 (상담사 수정본)", description = "권한: console")
     @PutMapping("/{id}/summary")
-    public Map<String, Object> summary(@PathVariable String id, @RequestBody CallService.SummaryInput in) { return calls.confirmSummary(calls.get(id), in); }
+    public Map<String, Object> summary(@PathVariable String id, @RequestBody CallService.SummaryInput in) { return calls.confirmSummary(own(id), in); }
 
     public record MemoInput(String text) {}
 
     @io.swagger.v3.oas.annotations.Operation(summary = "상담 메모 저장 (개인정보 마스킹 후 보관, 요약 확정 시 상담 기록에 포함)", description = "권한: console")
     @PutMapping("/{id}/memo")
-    public Map<String, Object> memo(@PathVariable String id, @RequestBody MemoInput in) { acc.require("console"); return calls.saveMemo(calls.get(id), in.text()); }
+    public Map<String, Object> memo(@PathVariable String id, @RequestBody MemoInput in) { return calls.saveMemo(own(id), in.text()); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "CCAP 저장 데이터 미리보기", description = "권한: console")
     @GetMapping("/{id}/ccap-preview")

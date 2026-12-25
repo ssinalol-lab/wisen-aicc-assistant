@@ -1,11 +1,11 @@
 // 단독 HTML: 공지·위험 알림·팀장 채팅을 이 브라우저(localStorage)에 둔다. 한 브라우저 안에서 계정을 바꿔 가며 시연한다.
 type Me = { id: string; name: string; team: string; role: string; features?: string[] }
-const K = 'wisen-off-ops'
+const K = 'wisen-off-ops2'
 type Store = { seq: number; notices: any[] }
 const SEED: any[] = [
-  { id: 1, title: '연말 복지포인트 소멸 문의 증가', body: '12/31 복지포인트 소멸 안내 문의가 늘고 있습니다. 소멸 예정 포인트는 마이페이지 > 포인트에서 확인 가능하며, 기간 연장은 불가합니다. 고객사별 정책이 다른 경우 KMS #57을 참고해 주세요.', urgent: false, team: null, startsAt: '2026-12-01T00:00:00+09:00', endsAt: '2027-01-31T23:59:00+09:00', authorName: '박정우', createdAt: '2026-12-24T09:00:00+09:00' },
-  { id: 2, title: '택배사 배송 지연 (일부 지역)', body: '폭설로 강원·충북 일부 지역 배송이 1~2일 늦어지고 있습니다. 출고지연 보상과 다르니, 이미 출고된 주문은 택배사 지연으로 안내해 주세요.', urgent: true, team: null, startsAt: '2026-12-20T00:00:00+09:00', endsAt: '2027-01-10T23:59:00+09:00', authorName: '박정우', createdAt: '2026-12-25T08:30:00+09:00' },
-  { id: 3, title: '복지몰 1팀 오후 교육 안내', body: '오늘 16:00~16:30 신규 FAQ 교육이 있습니다. 교육 시간에는 팀장이 콜을 대신 받습니다.', urgent: false, team: '복지몰 1팀', startsAt: '2026-12-01T00:00:00+09:00', endsAt: '2027-01-31T23:59:00+09:00', authorName: '김도윤', createdAt: '2026-12-25T09:10:00+09:00' },
+  { id: 1, title: '(예시) 연말 복지포인트 소멸 문의 증가', body: '12/31 복지포인트 소멸 안내 문의가 늘고 있습니다. 소멸 예정 포인트는 고객이 이용하는 복지몰의 포인트 메뉴에서 확인하도록 안내하고, 고객사별 정책은 추천 지식에서 확인해 주세요.', urgent: false, team: null, startsAt: '2026-12-01T00:00:00+09:00', endsAt: '2027-01-31T23:59:00+09:00', authorName: '박정우', createdAt: '2026-12-24T09:00:00+09:00' },
+  { id: 2, title: '(예시) 택배사 배송 지연 (일부 지역)', body: '폭설로 강원·충북 일부 지역 배송이 1~2일 늦어지고 있습니다. 출고지연 보상과 다르니, 이미 출고된 주문은 택배사 지연으로 안내해 주세요.', urgent: true, team: null, startsAt: '2026-12-20T00:00:00+09:00', endsAt: '2027-01-10T23:59:00+09:00', authorName: '박정우', createdAt: '2026-12-25T08:30:00+09:00' },
+  { id: 3, title: '(예시) 복지몰 1팀 오후 교육 안내', body: '평일 16:00~16:30 신규 FAQ 교육이 있습니다. 교육 시간에는 팀장이 콜을 대신 받습니다.', urgent: false, team: '복지몰 1팀', startsAt: '2026-12-01T00:00:00+09:00', endsAt: '2027-01-31T23:59:00+09:00', authorName: '김도윤', createdAt: '2026-12-25T09:10:00+09:00' },
 ]
 export function load(): Store { try { const s = JSON.parse(localStorage.getItem(K) || 'null'); if (s && Array.isArray(s.notices)) return s } catch { /* 처음 */ } return { seq: 10, notices: structuredClone(SEED) } }
 export function save(s: Store) { try { localStorage.setItem(K, JSON.stringify(s)) } catch { /* 무시 */ } }

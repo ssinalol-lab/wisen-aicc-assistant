@@ -34,7 +34,7 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     kms: { ...R, y: 0, h: 0.42 },
     ta: { ...R, y: 0.435, h: 0.475 },
     log: { ...R, y: 0.925, h: 0.075 },
-    // 새로 켜는 카드: 가운데 위쪽에 조금씩 비켜서 (서로 똑같은 자리에 포개지지 않게)
+    // 새로 켜는 카드: 가운데 위쪽에 조금씩 비켜서 (서로 똑같은 자리에 포개지지 않게). 공지 바는 늘 다른 카드 위 (한 줄이라 가려지면 못 읽음)
     chk: { x: 0.53, y: 0.40, w: 0.23, h: 0.58 },
     memo: { x: 0.31, y: 0.56, w: 0.22, h: 0.42 },
     hist: { x: 0.50, y: 0.44, w: 0.26, h: 0.54 },
@@ -163,7 +163,7 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
   useEffect(() => { if (el.current && sig !== undefined) el.current.scrollTop = 0 }, [sig])
   const setRef = (n: HTMLDivElement | null) => { el.current = n; if (typeof ref0 === 'function') ref0(n); else if (ref0) ref0.current = n }
   const mini0 = !!c.lay.b[id]?.min
-  const ss: CSSProperties = { left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, ...(mini0 ? {} : { height: `${p.h * 100}%`, minHeight: MIN_H[id] ?? 100 }), zIndex: lift ? 900 : mini0 ? 600 + c.z(id) : c.z(id), minWidth: MIN_W[id] ?? 200 }
+  const ss: CSSProperties = { left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, ...(mini0 ? {} : { height: `${p.h * 100}%`, minHeight: MIN_H[id] ?? 100 }), zIndex: lift ? 900 : mini0 || id === 'notice' ? 600 + c.z(id) : c.z(id), minWidth: MIN_W[id] ?? 200 }
 
   // 끌기: mode 'm' 옮기기, 'r' 크기 (오른쪽 아래)
   const b = c.lay.b[id], mini = !!b?.min, movable = c.edit || !c.lay.lock

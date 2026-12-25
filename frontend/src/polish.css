@@ -357,7 +357,8 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 .ntcF{border:0;padding:0;margin:0;display:grid;gap:6px}
 .ntcF input[type=text],.ntcF textarea,.ntcF select{width:100%;box-sizing:border-box}
 .ntcF .ck{display:flex;align-items:center;gap:6px;margin:4px 0}
-.ntcF .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ntcF .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ntcF .row2 input{width:100%;min-width:0;box-sizing:border-box}
 .card.ntcC{flex-direction:row!important;align-items:center;gap:12px;padding-top:0!important;padding-bottom:0!important}
 .card.ntcC>h2{flex:0 0 auto;margin:0!important;padding:0 0!important;position:static!important;padding-right:0!important}
 .card.ntcC>.ntcT,.card.ntcC>.ntcE0{flex:1;min-width:0;margin-right:32px}

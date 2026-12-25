@@ -25,7 +25,8 @@ export default function Notices({ me }: { me: Me }) {
       setMsg('저장했습니다. 상담 화면 공지 바에 바로 보입니다'); setEdit(null); qc.invalidateQueries({ queryKey: ['admin-notices'] }); qc.invalidateQueries({ queryKey: ['notices'] })
     } catch (e: any) { setMsg(e.message) }
   }
-  const del = async () => { try { await api(`/admin/notices/${edit.id}`, { method: 'DELETE' }); setMsg('삭제했습니다'); setEdit(null); qc.invalidateQueries({ queryKey: ['admin-notices'] }); qc.invalidateQueries({ queryKey: ['notices'] }) } catch (e: any) { setMsg(e.message) } }
+  const [sure, setSure] = useState(false)
+  const del = async () => { setSure(false); try { await api(`/admin/notices/${edit.id}`, { method: 'DELETE' }); setMsg('삭제했습니다'); setEdit(null); qc.invalidateQueries({ queryKey: ['admin-notices'] }); qc.invalidateQueries({ queryKey: ['notices'] }) } catch (e: any) { setMsg(e.message) } }
   const rows = list || []
   return <>
     <HeadActions><span className="badge p">{rows.length}건</span><button onClick={() => { setEdit(blank()); setMsg('') }}><Ic n="plus" />공지 등록</button></HeadActions>
@@ -51,7 +52,7 @@ export default function Notices({ me }: { me: Me }) {
           <div className="row2"><div><label>시작</label><input type="datetime-local" value={edit.startsAt} onChange={(e) => setEdit({ ...edit, startsAt: e.target.value })} /></div>
             <div><label>끝</label><input type="datetime-local" value={edit.endsAt} onChange={(e) => setEdit({ ...edit, endsAt: e.target.value })} /></div></div>
         </fieldset>
-        <div className="row">{(!edit.id || edit.editable !== false) && <button className="pri" onClick={save}>저장</button>}{edit.id && edit.editable !== false && <button className="bad" onClick={del}>삭제</button>}<button onClick={() => setEdit(null)}>닫기</button></div>
+        <div className="row">{(!edit.id || edit.editable !== false) && <button className="pri" onClick={save}>저장</button>}{edit.id && edit.editable !== false && (sure ? <><span className="mute" style={{ alignSelf: 'center' }}>이 공지를 지울까요?</span><button className="bad" onClick={del}>삭제 확인</button><button onClick={() => setSure(false)}>취소</button></> : <button className="bad" onClick={() => setSure(true)}>삭제</button>)}<button onClick={() => setEdit(null)}>닫기</button></div>
       </div>}
     </div>
   </>
