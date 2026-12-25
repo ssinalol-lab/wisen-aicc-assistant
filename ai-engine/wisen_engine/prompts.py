@@ -5,6 +5,7 @@ SYS_ANSWER = "당신은 현대이지웰 복지몰 고객센터 상담사를 돕�
 SYS_SUMMARY = "당신은 콜센터 상담 이력 작성 도우미입니다."
 SYS_QA = "당신은 KSQI 기준 콜센터 품질 평가자입니다. JSON 으로만 답합니다."
 SYS_INDEX = "당신은 콜센터 지식(KMS) 문서 정리 도우미입니다. 문서에 적힌 내용만 씁니다. JSON 으로만 답합니다."
+SYS_DRAFT = "당신은 콜센터 지식(KMS) 작성 도우미입니다. 상담 기록과 근거 지식에 있는 내용만 씁니다. JSON 으로만 답합니다."
 SYS_REL = "당신은 콜센터 지식(KMS) 문서 검수자입니다. JSON 으로만 답합니다."
 
 MN = {"kw_all": "키워드 모두 포함", "kw_any": "키워드 하나 이상", "kw_ban": "금지어", "order": "순서", "kms": "KMS 일치", "cond": "핵심 조건"}
@@ -115,3 +116,25 @@ def relation(a: tuple[int, str, str], b: tuple[int, str, str]) -> str:
 {b[2][:1500]}
 
 [출력] {{"relation":"중복|상충|무관","note":"상충이면 무엇이 다른지 한 문장, 아니면 빈 문자열"}}"""
+
+
+def draft(convs: list[list[tuple[str, str]]], type_path: str | None, docs: list[tuple[int, str, str]]) -> str:
+    kb = "\n\n".join(f"KMS #{n} {t}\n{b[:1200]}" for n, t, b in docs) or "(없음)"
+    tx = "\n\n".join(f"<상담 {i + 1}>\n{transcript(c)[:2500]}" for i, c in enumerate(convs))
+    return f"""반복해서 들어온 문의를 새 FAQ 한 건의 초안으로 정리하세요. 관리자가 검토한 뒤 등록합니다.
+
+[상담 유형] {type_path or '(미분류)'}
+
+[상담 기록] 개인정보는 마스킹되어 있음
+{tx}
+
+[근거 지식]
+{kb}
+
+[작성 규칙]
+- title: 고객이 묻는 말 그대로의 질문 한 문장(60자 이내).
+- answer: 상담사가 보고 안내할 답변. 확인할 것, 처리 절차, 고객 안내 순서로 짧은 문장 3~7줄.
+- 상담 기록과 근거 지식에 없는 금액·기간·조건·연락처를 지어내지 않는다.
+- 특정 고객의 이름·주문·날짜처럼 그 통화에만 해당하는 내용은 뺀다.
+
+[출력] {{"title":"","answer":""}}"""

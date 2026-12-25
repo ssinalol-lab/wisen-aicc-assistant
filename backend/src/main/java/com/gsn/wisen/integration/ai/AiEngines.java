@@ -62,6 +62,12 @@ public class AiEngines {
     /** KMS 변경을 AI 엔진 서버 색인에 반영: 바뀐 문서는 /kms/index (force), 지운 문서는 DELETE /kms/{n}. 내장 엔진은 KnowledgeService.reindex 가 이미 반영. */
     public void syncAll() { if (remote instanceof RemoteAiEngine r) r.syncAll(); }
 
+    /** 신규 지식 후보 초안을 sLLM 으로 만든다. 내장 모드이거나 실패하면 null (부르는 쪽이 규칙 초안을 쓴다). */
+    public DraftResponse draft(DraftRequest q) {
+        if (!(remote instanceof RemoteAiEngine r) || !breaker.allow()) return null;
+        try { var x = r.draft(q); return x == null || !"ok".equals(x.status()) ? null : x; } catch (RuntimeException e) { return null; }
+    }
+
     public IndexAccepted kmsChanged(List<Integer> changed, List<Integer> deleted) {
         if (remote == null) return null;
         if (remote instanceof RemoteAiEngine r) for (int n : deleted) r.deleteKms(n);

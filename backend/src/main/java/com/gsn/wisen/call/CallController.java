@@ -12,6 +12,9 @@ import java.util.Map;
 @RequestMapping("/api/v1/calls")
 public class CallController {
     private final com.gsn.wisen.assist.AssistService assist;
+    private SimilarCases similar;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setSimilar(SimilarCases x) { this.similar = x; }
     private final CallService calls; private final KnowledgeService ks; private final Accounts acc; private final com.gsn.wisen.integration.stt.SttStreamer stt;
     public CallController(CallService calls, KnowledgeService ks, Accounts acc, com.gsn.wisen.integration.stt.SttStreamer stt, com.gsn.wisen.assist.AssistService assist) { this.assist = assist; this.calls = calls; this.ks = ks; this.acc = acc; this.stt = stt; }
 
@@ -91,5 +94,15 @@ public class CallController {
         var r = ks.vote(in.kmsNo(), in.vote(), acc.me().id());
         for (String k : java.util.List.of("doc", "faq")) assist.event(id, k, String.valueOf(in.kmsNo()), "vote", in.vote()); // 추천 이력에도 남긴다
         return r;
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "유사 상담 사례 (비슷한 지난 통화의 문의·처리·결과)", description = "권한: console (담당 상담사). 최대 3건, 마스킹된 내용만")
+    @GetMapping("/{id}/similar-cases")
+    public java.util.List<SimilarCases.Item> similarCases(@PathVariable String id) {
+        var s = own(id); java.util.List<com.gsn.wisen.engine.Model.Line> ls;
+        synchronized (calls) { ls = new java.util.ArrayList<>(s.lines); }
+        Object cls = s.analysis == null ? null : s.analysis.get("classification");
+        Object code = s.chosenType != null ? s.chosenType.get("code") : cls instanceof Map<?, ?> c ? c.get("code") : null;
+        return similar.find(id, ls, code == null ? null : String.valueOf(code), 3);
     }
 }

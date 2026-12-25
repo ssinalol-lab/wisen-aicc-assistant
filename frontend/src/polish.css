@@ -472,3 +472,25 @@ tr.clk{cursor:pointer}
 .riskLast.ack{background:var(--okS)}
 .riskLast b{color:var(--bad);margin-right:2px}
 .riskLast.ack b{color:var(--ok)}
+
+/* 민원 위험도 */
+.rkG{display:grid;gap:6px;margin:0 0 10px;font-size:13px}.rkE{margin:0 0 10px;font-size:13px}
+.rkH{display:flex;align-items:center;gap:8px}.rkN{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-left:auto}
+.rkB{position:relative;height:8px;border-radius:4px;background:var(--soft)}
+.rkB i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ok);transition:width .3s}
+.rkG.warn .rkB i{background:var(--warn,#f79009)}.rkG.high .rkB i{background:var(--bad)}
+.rkB u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.45}
+.rkR{list-style:none;margin:0;padding:0;display:grid;gap:3px}.rkR li{display:flex;justify-content:space-between;gap:8px}.rkR b{font-variant-numeric:tabular-nums}
+.rk2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.rkF{display:grid;gap:8px}.rkF label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px}.rkF label>span{min-width:0}.rkF input,.rkF select{width:120px;flex-shrink:0;box-sizing:border-box}.rkF small{display:block;font-size:12px}
+
+/* 문장 구간 듣기 */
+.chat .meta .hear{all:unset;box-sizing:border-box;cursor:pointer;font-size:10px;line-height:1;padding:4px 7px;border-radius:10px;background:var(--soft);color:var(--acc)}
+.chat .meta .hear:hover,.chat .meta .hear:focus-visible{background:var(--acc);color:#fff}.chat .meta .hear small{margin-left:3px;font-size:10px}
+.chat .m.pl .bub{box-shadow:0 0 0 2px var(--ok)}.chat .m.fd .bub{outline:2px dashed var(--warn);outline-offset:2px}
+.txF{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px}.txF input{flex:1;min-width:0;height:30px;box-sizing:border-box}
+
+/* 신규 지식 후보 */
+.kcL{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:13px}
+.monV .rkG{margin:0;gap:4px;flex:none}.monV .rkR{display:flex;flex-wrap:wrap;gap:2px 16px}.monV .rkR li{gap:5px}
+.rkS .row button{flex:0 0 auto;min-width:88px}.rkS .note{margin-bottom:12px}

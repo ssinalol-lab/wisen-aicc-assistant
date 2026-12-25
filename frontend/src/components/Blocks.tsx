@@ -9,18 +9,18 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
  * - 겹치기를 허용하고 누르거나 옮긴 카드가 맨 위로 온다 (평소에 누른 것은 저장하지 않음).
  * - 화면 어디서나 오른쪽 클릭 → 블록 보이기·숨기기 메뉴. 배치는 상담사 계정에 저장한다.
  */
-export type BlockId = 'tx' | 'nxt' | 'input' | 'main' | 'kms' | 'ta' | 'log' | 'chk' | 'memo' | 'hist' | 'notice' | 'risk' | 'chat'
-export const BLOCK_NAME: Record<BlockId, string> = { tx: 'STT 대화록', nxt: '다음 할 일', input: '발화 직접 입력', main: 'Agent Assist', kms: 'KMS 검색', ta: 'TA 분석 · 상담유형 분류', log: '응답시간 · 처리 이력', chk: '필수 안내 체크리스트', memo: '상담 메모', hist: '고객 이전 상담', notice: '공지 · 뉴스', risk: '위험 상담 알림', chat: '팀장 문의 채팅' }
+export type BlockId = 'tx' | 'nxt' | 'input' | 'main' | 'kms' | 'ta' | 'log' | 'chk' | 'memo' | 'hist' | 'notice' | 'risk' | 'chat' | 'sim'
+export const BLOCK_NAME: Record<BlockId, string> = { tx: 'STT 대화록', nxt: '다음 할 일', input: '발화 직접 입력', main: 'Agent Assist', kms: 'KMS 검색', ta: 'TA 분석 · 상담유형 분류', log: '응답시간 · 처리 이력', chk: '필수 안내 체크리스트', memo: '상담 메모', hist: '고객 이전 상담', notice: '공지 · 뉴스', risk: '위험 상담 알림', chat: '팀장 문의 채팅', sim: '유사 상담 사례' }
 type Pos = { x: number; y: number; w: number; h: number }
 type Blk = Partial<Pos> & { z?: number; hide?: boolean; min?: boolean }
 export type Layout = { v: 2; b: Partial<Record<BlockId, Blk>>; lock?: boolean }
-export const ALL: BlockId[] = ['tx', 'nxt', 'input', 'main', 'kms', 'ta', 'log', 'chk', 'memo', 'hist', 'notice', 'risk', 'chat']
+export const ALL: BlockId[] = ['tx', 'nxt', 'input', 'main', 'kms', 'ta', 'log', 'chk', 'memo', 'hist', 'notice', 'risk', 'chat', 'sim']
 /** 처음에는 숨겨 두는 카드 (오른쪽 클릭 메뉴에서 켬) */
-export const DEF_HIDE = new Set<BlockId>(['chk', 'memo', 'hist', 'notice', 'risk', 'chat'])
+export const DEF_HIDE = new Set<BlockId>(['chk', 'memo', 'hist', 'notice', 'risk', 'chat', 'sim'])
 /** 숨김 여부: 저장값이 없으면 기본 숨김 목록을 따른다 */
 export const hid = (l: Layout, id: BlockId) => l.b[id]?.hide ?? DEF_HIDE.has(id)
 const MIN_W: Partial<Record<BlockId, number>> = { main: 360, tx: 240 }
-const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260, chk: 120, memo: 120, hist: 140, notice: 44, risk: 100, chat: 180 }
+const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260, chk: 120, memo: 120, hist: 140, notice: 44, risk: 100, chat: 180, sim: 140 }
 const GAP = 12, SNAP = 8
 
 /** 기본 배치 (세 칸 모습). 발화 직접 입력 카드가 있으면 왼쪽을 나눈다. */
@@ -41,6 +41,7 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     notice: { x: 0.297, y: 0.90, w: 0.468, h: 0.075 },
     risk: { x: 0.31, y: 0.60, w: 0.22, h: 0.38 },
     chat: { x: 0.52, y: 0.06, w: 0.24, h: 0.52 },
+    sim: { x: 0.54, y: 0.34, w: 0.22, h: 0.44 },
   }
 }
 const EMPTY: Layout = { v: 2, b: {} }

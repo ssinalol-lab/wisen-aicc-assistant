@@ -68,6 +68,7 @@ public class LiveOpsController {
             var a = s.analysis; Object cls = a == null ? null : a.get("classification");
             m.put("type", cls instanceof Map<?, ?> c ? c.get("small") : null);
             Object ta = a == null ? null : a.get("ta"); m.put("emotion", ta instanceof Map<?, ?> t ? t.get("emotion") : null);
+            m.put("risk", ta instanceof Map<?, ?> t ? t.get("risk") : null);
             m.put("openAlerts", open.getOrDefault(s.id, 0L)); m.put("asks", ask);
             out.add(m);
         }
@@ -98,7 +99,7 @@ public class LiveOpsController {
     @GetMapping("/admin/risk-rules")
     public List<Map<String, Object>> rules() { acc.require("coach"); risk.reload(); return risk.rules(); }
 
-    public record RuleInput(String name, String keywords, String excludes, Boolean active, Integer sortNo) {}
+    public record RuleInput(String name, String keywords, String excludes, Boolean active, Integer sortNo, Integer weight) {}
     /** 감지 단어는 모든 팀에 같이 적용되므로 QA 담당·관리자만 고친다 (팀장은 보기만) */
     private Accounts.Account editor() { var me = acc.require("coach"); if ("lead".equals(me.role())) throw ApiException.bad("감지 단어는 모든 팀에 적용되어 QA 담당·관리자만 고칠 수 있습니다"); return me; }
     private static String words(String v) { return v == null ? "" : String.join("|", Arrays.stream(v.split("[|\\n,]")).map(String::trim).filter(x -> !x.isEmpty()).distinct().toList()); }
@@ -108,9 +109,9 @@ public class LiveOpsController {
     public Map<String, Object> saveRule(@PathVariable long id, @RequestBody RuleInput in) {
         var me = editor();
         if (in.name() == null || in.name().isBlank() || in.keywords() == null || in.keywords().isBlank()) throw ApiException.bad("이유와 단어를 입력하세요");
-        String kw = words(in.keywords()), ex = words(in.excludes());
-        if (id > 0) db.update("UPDATE risk_rule SET name=?, keywords=?, excludes=?, active=?, sort_no=? WHERE id=?", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo(), id);
-        else db.update("INSERT INTO risk_rule (name, keywords, excludes, active, sort_no) VALUES (?,?,?,?,?)", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo());
+        String kw = words(in.keywords()), ex = words(in.excludes()); int w = in.weight() == null ? 30 : range("위험도 점수", in.weight(), 0, 100);
+        if (id > 0) db.update("UPDATE risk_rule SET name=?, keywords=?, excludes=?, active=?, sort_no=?, weight=? WHERE id=?", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo(), w, id);
+        else db.update("INSERT INTO risk_rule (name, keywords, excludes, active, sort_no, weight) VALUES (?,?,?,?,?,?)", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo(), w);
         risk.reload(); audit.log(me.id(), "risk", "위험 감지 단어 저장: " + in.name());
         return Map.of("ok", true);
     }
@@ -118,4 +119,34 @@ public class LiveOpsController {
     @io.swagger.v3.oas.annotations.Operation(summary = "위험 감지 단어 삭제", description = "권한: coach")
     @DeleteMapping("/admin/risk-rules/{id}")
     public Map<String, Object> delRule(@PathVariable long id) { var me = editor(); db.update("DELETE FROM risk_rule WHERE id = ?", id); risk.reload(); audit.log(me.id(), "risk", "위험 감지 단어 삭제: " + id); return Map.of("ok", true); }
+
+    // ---------- 민원 위험도 가중치·임계값 ----------
+    private static int range(String name, Integer v, int lo, int hi) { if (v == null || v < lo || v > hi) throw ApiException.bad(name + "은(는) " + lo + "~" + hi + " 사이로 입력하세요"); return v; }
+    private static RiskScore.Setting check(RiskScore.Setting x) {
+        range("부정 발화 점수", x.negPoint(), 0, 100); range("부정 감정 상한", x.negCap(), 0, 100); range("연속 횟수", x.streakN(), 2, 10); range("연속 점수", x.streakPoint(), 0, 100); range("반복 점수", x.repeatPoint(), 0, 100);
+        range("주의 기준", x.warnAt(), 1, 100); range("위험 기준", x.highAt(), 1, 100);
+        if (x.warnAt() >= x.highAt()) throw ApiException.bad("주의 기준은 위험 기준보다 낮아야 합니다");
+        if (!Set.of("warn", "high", "off").contains(String.valueOf(x.alertLevel()))) throw ApiException.bad("알림 단계를 고르세요");
+        return x;
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "민원 위험도 설정 (가중치·임계값)", description = "권한: coach")
+    @GetMapping("/admin/risk-setting")
+    public RiskScore.Setting setting() { acc.require("coach"); risk.reload(); return risk.setting(); }
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "민원 위험도 설정 저장", description = "권한: coach (팀장은 보기만). 다음 고객 발화부터 바로 적용")
+    @PutMapping("/admin/risk-setting")
+    public RiskScore.Setting saveSetting(@RequestBody RiskScore.Setting in) { var me = editor(); risk.saveSetting(check(in), me.id()); return risk.setting(); }
+
+    /** 예시 고객 발화로 저장한 설정의 점수를 미리 본다. 감정은 문장 규칙으로만 본다 */
+    public record RiskTestInput(List<String> texts) {}
+    @io.swagger.v3.oas.annotations.Operation(summary = "민원 위험도 시험 (저장 안 함)", description = "권한: coach. 고객 발화를 차례로 넣으면 점수·단계·이유")
+    @PostMapping("/admin/risk-setting/test")
+    public RiskScore.Result testScore(@RequestBody RiskTestInput in) {
+        acc.require("coach");
+        List<String> ts = in.texts() == null ? List.of() : in.texts().stream().filter(x -> x != null && !x.isBlank()).limit(50).toList();
+        if (ts.isEmpty()) throw ApiException.bad("고객 발화를 입력하세요");
+        List<RiskScore.Utt> us = new ArrayList<>(); for (String t : ts) us.add(new RiskScore.Utt(us.size(), t, CallService.sentOf(t), null));
+        return risk.score(us);
+    }
 }

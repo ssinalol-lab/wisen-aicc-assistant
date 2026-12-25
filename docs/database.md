@@ -17,6 +17,9 @@
 | `V6__keyword_mask.sql` | 키워드 관리 `keyword`(업무용어 50·제외어 38)와 개인정보 마스킹 규칙 `mask_rule`(고객사 Q23 대상 포함 10개) |
 
 | `V7__kms_baseline.sql` | BMT 원본 스냅숏 `kms_baseline`(지식 139건)·`consult_type_baseline`(상담유형 135개). V1~V6 적용 직후 상태를 복사해 두고, "BMT 원본으로 복구"(`POST /api/v1/kms:restore-baseline`)가 이 표로 `kms_doc`·`consult_type` 을 되돌림. 앱은 읽기만 함 |
+| `V17__mask_spoken_numbers.sql` | 마스킹 규칙 보강: 한글로 받아쓴 번호·생년월일, 쉼표로 끊은 카드번호, "다시"로 이은 주민번호, 띄어 말한 여권·계좌. 관리자가 고친 규칙은 건드리지 않음 |
+| `V18__risk_score.sql` | 민원 위험도: `risk_rule.weight`(감지 이유별 가중치), `risk_setting`(부정 감정·연속 가산점, 주의·위험 기준, 1행) |
+| `V19__kms_candidate.sql` | 신규 지식 후보 `kms_candidate`(배치 초안, 관리자 승인·반려) |
 
 스키마를 바꿀 때는 이미 적용된 파일을 고치지 말고 `V8__설명.sql`처럼 새 파일을 추가합니다.
 
@@ -39,6 +42,8 @@
 | Agent Assist 추천 | `assist_script` | 등록 상담 스크립트: codes(유형 코드 접두어, 쉼표·비우면 모든 유형), stage(open·verify·empathy·guide·hold·close), title, body(`{상담사}` 치환), keywords(\| 구분), kms_no(근거 지식), sort_no, active |
 | | `nba_rule` | 다음 할 일 룰: codes, cond(always·keyword·neg), keywords, action, category(확인·처리·안내·이관·후속), kms_no, priority(작을수록 먼저), active |
 | | `recommend_log` | 추천 이력: call_id, agent_id, shown_at, call_date, kind(doc·faq·script·nba), ref, title, doc_no·doc_title·evidence(근거), type_code, rnk, score, clicked·adopted·vote(+시각), seed(시연용 시드). (call_id, kind, ref) 유일 |
+| 민원 위험 | `risk_setting` | 위험도 계산 설정 1행. 점수는 저장하지 않고 통화 중에 계산(`ops/RiskScore`) |
+| 지식 후보 | `kms_candidate` | 배치가 만든 지식 초안. 승인하면 `kms_doc` 에 등록하고 번호를 남김 |
 | 시연 시나리오 | `scenario`, `scenario_line`, `scenario_phrase` | 상담 화면에서 재생하는 대본. 통합 어드민 > 지식 관리 > 시연 시나리오에서 녹취 전사를 붙여 넣어 추가·편집 |
 | 통화·QA | `call_record` | 통화 전사, 요약, AI 채점 원본, 확정 채점, 2차 검수·이의 |
 | | `rubric_set`, `rubric_version` | 평가기준 세트(팀별 적용)와 버전 이력 |

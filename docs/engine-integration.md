@@ -41,7 +41,7 @@ AI 엔진 서버 안의 구성(vLLM Gemma 계열 sLLM, BGE-M3 임베딩, Qdrant 
 | STT 연결 | 연결 시작 → CALLSTART result=true | 1초 | "STT 연결·CALLSTART (상담사/고객)" |
 | 엔진 단계별 | 각 응답의 `elapsed_ms` | TA 1초, 추천 1.5초, 답변 2.5초 | "엔진 TA·지식 추천·답변 생성 #n", analysis 이벤트 `engine` |
 | 발화 확정 → 추천 표시 | T2 → T5, T2 → T6 | 평균 3초 (RFP PER-004) | "발화 확정 → 출처·절차 표시 / 추천 답변 표시 #n" |
-| 통화 종료 → 요약 | 종료 → T7 | 5초 (RFP PER-004) | "통화 종료 → 요약" |
+| 통화 종료 → 요약 | 종료 → T7 | 3초 (RFP PER-004는 5초) | "통화 종료 → 요약" |
 
 ## 2. A. STT 실시간 스트리밍
 

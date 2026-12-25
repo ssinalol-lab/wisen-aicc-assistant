@@ -23,6 +23,8 @@ def handler(task, system, user):
         return {"items": [{"id": "greet", "sc": 4.7, "why": "인사함", "ev": [0, 0, 99]}, {"id": "close", "sc": 9, "why": "끝인사", "ev": [3]}], "conf": 88, "comment": "양호"}
     if task == "index":
         return {"steps": ["본인 확인", "초기화"], "base_date": "2026-11-01"}
+    if task == "draft":
+        return {"title": "비밀번호가 잠겼을 때 어떻게 하나요?", "answer": "본인 확인 후 오류 횟수를 초기화합니다."}
     if task == "relation":
         return {"relation": "중복", "note": ""}
     return None

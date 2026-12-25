@@ -44,7 +44,7 @@ export const useCall = create<CallState>((set, get) => ({
         if (a.timing) next.timings = [...s.timings, { k: `발화 #${s.segments.length} 분류`, v: a.timing.taMs, g: 3000 }, { k: `발화 #${s.segments.length} 지식 추천`, v: a.timing.assistMs, g: 3000 }] as Timing[]
         break
       }
-      case 'summary_draft': next.summary = e.data as Summary; next.timings = [...s.timings, { k: '통화 종료 → 요약', v: e.data.ms, g: 5000 }]; lg('AI Summary 생성'); break
+      case 'summary_draft': next.summary = e.data as Summary; next.timings = [...s.timings, { k: '통화 종료 → 요약', v: e.data.ms, g: 3000 }]; lg('AI Summary 생성'); break
       case 'qa_ready': { // 서버는 채점이 끝났다는 것만 알린다. 점수는 권한에 맞춰 snapshot 으로 (상담사에게는 없음)
         const d = e.data as any
         next.timings = [...s.timings, { k: d.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: d.ms || 0, g: d.engine === 'llm' ? 30000 : 3000 }]

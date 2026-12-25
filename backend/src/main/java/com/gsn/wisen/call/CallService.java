@@ -69,6 +69,8 @@ public class CallService {
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
         /** 마지막으로 나온 유형 규칙 할 일과 그 유형 (0건일 때 유지용) */
         volatile List<Map<String, Object>> nbaKeep; volatile String nbaKeepCode = "";
+        /** 이 통화에서 지금까지 알린 가장 높은 민원 위험도 단계 (0 보통, 1 주의, 2 위험) */
+        volatile int riskRank;
         /** 상담 메모 (개인정보 마스킹 후 저장) */
         public volatile String memo = "";
         public volatile long endedAt;
@@ -611,7 +613,23 @@ public class CallService {
         var lastA = s.segments.stream().filter(x -> "a".equals(x.get("r")) && x.get("emo") != null).reduce((x, y) -> y).orElse(null);
         if (lastA != null) m.put("agentEmo", lastA.get("emo"));
         m.put("byEngine", s.segments.stream().anyMatch(x -> x.get("emo") != null));
+        var rk = riskOf(s); if (rk != null) m.put("risk", rk);
         return m;
+    }
+
+    /** 민원 위험도 (고객 발화·감정 전체로 매번 다시 계산). 통화 중에 단계가 처음 오르면 팀장에게 알린다 */
+    private com.gsn.wisen.ops.RiskScore.Result riskOf(Session s) {
+        if (risk == null) return null;
+        try {
+            List<com.gsn.wisen.ops.RiskScore.Utt> us = s.segments.stream().filter(g -> "c".equals(g.get("r")) && g.get("suspect") == null)
+                    .map(g -> new com.gsn.wisen.ops.RiskScore.Utt(((Number) g.get("idx")).intValue(), String.valueOf(g.get("t")), (String) g.get("sent"), g.get("emoLv") instanceof Number n ? n.intValue() : null)).toList();
+            var r = risk.score(us); int rank = com.gsn.wisen.ops.RiskScore.rank(r.level());
+            if (!s.ended && rank > s.riskRank) {
+                s.riskRank = rank; String sid = s.id, ag = s.agentId, an = s.agentName, tx = us.isEmpty() ? null : us.get(us.size() - 1).text();
+                Thread.startVirtualThread(() -> risk.onLevel(sid, ag, an, r, tx));
+            }
+            return r;
+        } catch (Exception e) { log.warn("위험도 계산 실패 {}: {}", s.id, e.getMessage()); return null; }
     }
 
     // ---------- 상담유형 상담사 확정 ----------
@@ -749,7 +767,7 @@ public class CallService {
         x.put("inquiry", sm.inquiry()); x.put("action", sm.action()); x.put("result", sm.result()); x.put("by", sm.by()); x.put("lateMs", ms);
         x.put("followUps", followUps(lines, r0.follow_ups()));
         if (r0.emotion() != null) x.put("emotion", mergeEmo(s, r0.emotion()));
-        s.summary = x; s.timings.add(Map.of("k", "AI 요약 늦게 도착 → 교체", "v", ms, "g", 5000));
+        s.summary = x; s.timings.add(Map.of("k", "AI 요약 늦게 도착 → 교체", "v", ms, "g", 3000));
         send(s, "summary_draft", s.summary); saveSummary(s);
     }
 
@@ -783,6 +801,7 @@ public class CallService {
         finalizeType(s, false); // TA 분석 카드도 요약과 같은 최종 유형으로
         s.summary.put("followUps", followUps(lines, engFu));
         s.summary.put("emotion", mergeEmo(s, engEmo));
+        var rk = riskOf(s); if (rk != null) s.summary.put("risk", rk);
         s.summary.put("durationSec", s.startedAt > 0 ? (System.currentTimeMillis() - s.startedAt) / 1000 : 0);
         s.summary.put("kmsDocs", sm.recommendedKms().stream().map(engine::doc).filter(Objects::nonNull).map(d -> Map.of("n", d.n(), "title", d.t())).toList());
         s.timings.add(Map.of("k", "통화 종료 → 요약", "v", tS, "g", 3000));
