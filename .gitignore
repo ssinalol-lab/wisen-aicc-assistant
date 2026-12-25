@@ -14,3 +14,4 @@ data/
 __pycache__/
 *.whl
 frontend/dist-offline/
+/DB백업*/
