@@ -45,6 +45,12 @@ export const useCall = create<CallState>((set, get) => ({
         break
       }
       case 'summary_draft': next.summary = e.data as Summary; next.timings = [...s.timings, { k: '통화 종료 → 요약', v: e.data.ms, g: 5000 }]; lg('AI Summary 생성'); break
+      case 'qa_ready': { // 서버는 채점이 끝났다는 것만 알린다. 점수는 권한에 맞춰 snapshot 으로 (상담사에게는 없음)
+        const d = e.data as any
+        next.timings = [...s.timings, { k: d.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: d.ms || 0, g: d.engine === 'llm' ? 30000 : 3000 }]
+        import('./api').then(({ api }) => api<Snapshot>(`/calls/${s.callId}/snapshot`)).then((x) => { const c = get().snap; if (c && c.callId === x.callId) set({ snap: { ...c, qa: x.qa } }); if (x.qa) get().addLog(`AI QA ${x.qa.engine === 'llm' ? 'LLM ' : ''}채점 ${x.qa.total}점 · ${x.qa.status === 'auto' ? '자동 확정' : '2차 검수 대상'}`) }).catch(() => {})
+        break
+      }
       case 'qa_result': {
         const q = e.data as QaResult
         next.qa = q; next.timings = [...s.timings, { k: q.engine === 'llm' ? 'AI QA LLM 채점' : '통화 종료 → AI QA 채점', v: q.ms || 0, g: q.engine === 'llm' ? 30000 : 3000 }]

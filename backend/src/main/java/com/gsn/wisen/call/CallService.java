@@ -126,6 +126,13 @@ public class CallService {
         ws.convertAndSend("/topic/call/" + s.id, (Object) ev);
     }
 
+    /** AI QA 채점이 끝났다는 알림만 보낸다 (점수·항목은 없음). 통화 구독자에 상담사도 있어, 결과는 권한을 보는 snapshot 으로 따로 받는다 */
+    private void qaReady(Session s) {
+        var q = s.qa; Map<String, Object> m = new LinkedHashMap<>();
+        if (q != null) for (String k : List.of("engine", "ms", "status", "llm", "aiFailed")) if (q.get(k) != null) m.put(k, q.get(k));
+        send(s, "qa_ready", m);
+    }
+
     private void status(Session s, String st) { s.status = st; send(s, "status", Map.of("status", st, "playing", s.playing, "position", s.idx, "customer", s.customer, "source", s.src)); }
 
     // ---------- 재생 (STT replay 어댑터) ----------
@@ -791,7 +798,7 @@ public class CallService {
         e.scenarioId = s.scenarioId; e.title = s.title; e.ops = String.join(",", s.ops); e.seed = false; e.createdAt = Instant.now();
         e.linesJson = json.writeValueAsString(lines); e.summaryJson = json.writeValueAsString(s.summary);
         qa.apply(e, r); repo.save(e);
-        s.qa = qaMap(r, tQ, s.agentId); send(s, "qa_result", s.qa);
+        s.qa = qaMap(r, tQ, s.agentId); qaReady(s);
         long dur = (System.currentTimeMillis() - s.startedAt) / 1000;
         send(s, "call_ended", Map.of("durationSec", dur));
         audit.log(s.agentId, "qa", "AI QA 채점 " + r.total() + "점 · " + s.id);
@@ -802,13 +809,13 @@ public class CallService {
             QaScorer.Result L = qa.llmScore(s.id, lines, r, qa.rubricFor(s.agentId));
             if (L == null) { // AI 채점 실패: '채점 중' 으로 남지 않게 규칙 점수 확정을 알린다
                 Map<String, Object> q2 = new LinkedHashMap<>(s.qa); q2.put("llm", false); q2.put("aiFailed", lines.stream().noneMatch(l -> "a".equals(l.r())) ? "상담사 발화가 없어 AI 채점 불가 (모노 녹취는 화자를 나눌 수 없음)" : "AI 엔진 채점 실패"); s.qa = q2;
-                s.timings.add(Map.of("k", "AI QA 엔진 채점 실패 → 규칙 점수 유지", "v", (System.nanoTime() - t1) / 1e6, "g", 30000)); send(s, "qa_result", s.qa); return;
+                s.timings.add(Map.of("k", "AI QA 엔진 채점 실패 → 규칙 점수 유지", "v", (System.nanoTime() - t1) / 1e6, "g", 30000)); qaReady(s); return;
             }
             double tl = (System.nanoTime() - t1) / 1e6;
             CallEntity ce = repo.findById(s.id).orElse(null); if (ce == null) return;
             qa.apply(ce, L); repo.save(ce);
             s.qa = qaMap(L, tl, s.agentId); s.timings.add(Map.of("k", ai.remote() ? "AI QA 엔진 채점" : "AI QA LLM 채점", "v", tl, "g", 30000));
-            send(s, "qa_result", s.qa);
+            qaReady(s);
         });
     }
 
