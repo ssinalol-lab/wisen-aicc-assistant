@@ -39,7 +39,7 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     memo: { x: 0.31, y: 0.56, w: 0.22, h: 0.42 },
     hist: { x: 0.50, y: 0.44, w: 0.26, h: 0.54 },
     notice: { x: 0.302, y: 0.90, w: 0.458, h: 0.075 },
-    risk: { x: 0.33, y: 0.62, w: 0.22, h: 0.34 },
+    risk: { x: 0.33, y: 0.40, w: 0.25, h: 0.48 },
     chat: { x: 0.52, y: 0.36, w: 0.24, h: 0.62 },
   }
 }

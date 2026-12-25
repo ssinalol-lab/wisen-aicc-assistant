@@ -32,3 +32,72 @@ export function handle(method: string, p: string, body: any, me: Me): [number, a
   }
   return null
 }
+
+// ---------- 위험 상담 알림 (서버 RiskService 와 같은 규칙) ----------
+const KR = 'wisen-off-risk'
+const RULES0 = [
+  ['폭언', '씨발|시발|개새끼|병신|미친놈|미친년|꺼져|닥쳐|죽을래|또라이|지랄'], ['성희롱', '목소리 섹시|목소리가 섹시|애인 있|몇 살이에요 아가씨|만나자|데이트|사귀'],
+  ['협박', '죽여버|찾아가겠|찾아갈 거|가만 안 둬|가만두지 않|두고 보자|불 지르'], ['민원·소송', '소송|고소|변호사|소비자원|금감원|공정위|언론에|기사 내|신고할|민원 넣'],
+  ['책임자 요구', '책임자|윗사람|상급자|팀장 바꿔|팀장 연결|담당자 바꿔'],
+].map(([name, keywords], i) => ({ id: i + 1, name, keywords, active: true, sort_no: i + 1 }))
+type RStore = { seq: number; alerts: any[]; rules: any[]; scan: Record<string, number> }
+function rload(): RStore { try { const s = JSON.parse(localStorage.getItem(KR) || 'null'); if (s && Array.isArray(s.alerts)) return s } catch { /* 처음 */ } return { seq: 0, alerts: [], rules: structuredClone(RULES0), scan: {} } }
+function rsave(s: RStore) { try { localStorage.setItem(KR, JSON.stringify(s)) } catch { /* 무시 */ } }
+type SimLike = { id: string; snap: any }
+function raise(s: RStore, sim: SimLike, team: string, kind: string, reason: string, key: string, text: string | null, idx: number | null) {
+  const now = Date.now()
+  if (kind === 'auto') {
+    const old = [...s.alerts].reverse().find((a) => a.callId === sim.id && a.kind === 'auto' && String(a.reason).startsWith(key))
+    if (old && now - Date.parse(old.lastAt) < 120_000) { old.hits++; old.lastAt = new Date(now).toISOString(); old.text = text; old.segIdx = idx; old.reason = reason; return }
+  }
+  const t = new Date(now).toISOString()
+  s.alerts.push({ id: ++s.seq, callId: sim.id, agentId: sim.snap.agentId, agentName: sim.snap.agentName, team, kind, reason, text, segIdx: idx, hits: 1, createdAt: t, lastAt: t, ackBy: null, ackAt: null })
+}
+/** 재생된 고객 발화를 새로 들어온 것만 훑는다 (확정·마스킹 뒤, 인식 의심 제외) */
+function scan(s: RStore, sims: SimLike[], teamOf: (id: string) => string) {
+  for (const sim of sims) {
+    const seg = sim.snap.segments || [], from = s.scan[sim.id] || 0
+    for (let i = from; i < seg.length; i++) {
+      const g = seg[i]; if (g.r !== 'c' || g.suspect) continue
+      for (const r of s.rules) { if (!r.active) continue; const w = String(r.keywords).split('|').map((x: string) => x.trim()).find((x: string) => x && String(g.t).includes(x)); if (w) raise(s, sim, teamOf(sim.snap.agentId), 'auto', `${r.name} 감지 · '${w}'`, r.name, g.t, g.idx) }
+      const sents = seg.slice(0, i + 1).filter((x: any) => x.r === 'c' && !x.suspect && x.sent).map((x: any) => x.sent)
+      if (sents.length >= 3 && sents.slice(-3).every((x: string) => x === 'neg') && g.sent === 'neg') raise(s, sim, teamOf(sim.snap.agentId), 'auto', '심한 불만 · 부정 감정 3회 연속', '심한 불만', g.t, g.idx)
+    }
+    s.scan[sim.id] = seg.length
+  }
+}
+const mask = (t: string) => t.replace(/\d{2,3}-?\d{3,4}-?\d{4}/g, (m) => m.slice(0, 3) + '-****-' + m.slice(-4)).replace(/\d{6}-?\d{7}/g, '******-*******')
+export function handleRisk(method: string, p: string, body: any, me: Me, sims: SimLike[], teamOf: (id: string) => string): [number, any] | null {
+  const isR = p.startsWith('/risk-alerts') || p.startsWith('/monitor/') || p.startsWith('/admin/risk-rules') || /^\/calls\/[^/]+\/risk$/.test(p)
+  if (!isR) return null
+  const s = rload(); scan(s, sims, teamOf)
+  const out = (v: [number, any]) => { rsave(s); return v }
+  const no: [number, any] = [403, { message: '권한이 없습니다 (coach)' }]
+  const scoped = () => [...s.alerts].reverse().filter((a) => !lead(me) || a.team === me.team)
+  let m: RegExpMatchArray | null
+  if ((m = p.match(/^\/calls\/([^/]+)\/risk$/))) {
+    const sim = sims.find((x) => x.id === m![1]); if (!sim) return out([404, { message: '통화가 없습니다' }])
+    if (method === 'POST') { const why = String(body?.reason || '').trim(); raise(s, sim, teamOf(sim.snap.agentId), 'call', '상담사 호출' + (why ? ' · ' + why : ''), '상담사 호출', body?.note ? mask(String(body.note)) : null, null); return out([200, { ok: true }]) }
+    return out([200, [...s.alerts].reverse().filter((a) => a.callId === sim.id)])
+  }
+  if (!coach(me)) return out(no)
+  if (p === '/risk-alerts') return out([200, scoped().filter((a) => !/open=true/.test(String(body?.__q || '')) || !a.ackAt)])
+  if ((m = p.match(/^\/risk-alerts\/(\d+)\/ack$/))) { const a = s.alerts.find((x) => x.id === Number(m![1])); if (!a) return out([404, { message: '알림 없음' }]); if (lead(me) && a.team !== me.team) return out([400, { message: '다른 팀 알림입니다' }]); if (!a.ackAt) { a.ackAt = new Date().toISOString(); a.ackBy = me.name } return out([200, { ok: true }]) }
+  if (p === '/monitor/calls') {
+    const open: Record<string, number> = {}; scoped().filter((a) => !a.ackAt).forEach((a) => { open[a.callId] = (open[a.callId] || 0) + 1 })
+    return out([200, sims.filter((x) => x.snap.startedAt && (!lead(me) || teamOf(x.snap.agentId) === me.team)).map((x) => ({ callId: x.id, agentId: x.snap.agentId, agentName: x.snap.agentName, team: teamOf(x.snap.agentId), status: x.snap.status, ended: x.snap.ended, startedAt: x.snap.startedAt, customer: x.snap.customer, title: x.snap.title, lines: (x.snap.segments || []).length, type: x.snap.analysis?.classification?.small || null, emotion: x.snap.analysis?.ta?.emotion || null, openAlerts: open[x.id] || 0 })).sort((a, b) => b.openAlerts - a.openAlerts)])
+  }
+  if ((m = p.match(/^\/monitor\/calls\/([^/]+)(\/view)?$/))) { const sim = sims.find((x) => x.id === m![1]); if (!sim) return out([404, { message: '통화가 없습니다' }]); if (lead(me) && teamOf(sim.snap.agentId) !== me.team) return out([400, { message: '다른 팀 통화는 볼 수 없습니다' }]); return out([200, structuredClone(sim.snap)]) }
+  if (p === '/admin/risk-rules' && method === 'GET') return out([200, [...s.rules].sort((a, b) => a.sort_no - b.sort_no || a.id - b.id)])
+  if ((m = p.match(/^\/admin\/risk-rules\/(\d+)$/))) {
+    const id = Number(m[1])
+    if (method === 'DELETE') { s.rules = s.rules.filter((r) => r.id !== id); return out([200, { ok: true }]) }
+    if (!String(body?.name || '').trim() || !String(body?.keywords || '').trim()) return out([400, { message: '이유와 단어를 입력하세요' }])
+    const kw = [...new Set(String(body.keywords).split(/[|\n,]/).map((x) => x.trim()).filter(Boolean))].join('|')
+    const v = { name: String(body.name).trim(), keywords: kw, active: body.active !== false, sort_no: Number(body.sortNo) || 0 }
+    const cur = s.rules.find((r) => r.id === id)
+    if (cur) Object.assign(cur, v); else s.rules.push({ id: Math.max(0, ...s.rules.map((r) => r.id)) + 1, ...v })
+    return out([200, { ok: true }])
+  }
+  return out([404, { message: '없는 주소' }])
+}

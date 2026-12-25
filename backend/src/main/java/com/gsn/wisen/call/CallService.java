@@ -49,6 +49,10 @@ public class CallService {
         this.ws = ws; this.json = json; this.accounts = accounts; this.audit = audit; this.kc = kc;
     }
 
+    private com.gsn.wisen.ops.RiskService risk;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy
+    public void setRisk(com.gsn.wisen.ops.RiskService r) { this.risk = r; }
+
     public static final class Session {
         public String id, agentId, agentName, scenarioId, title, src = "시연 대본", status = "대기", customer = "-", lastCode = "";
         public int lastTop = 0, idx = 0, seq = 0, speed = 2; public boolean playing, ended, pocWarned;
@@ -64,6 +68,7 @@ public class CallService {
         volatile List<Map<String, Object>> nbaKeep; volatile String nbaKeepCode = "";
         /** 상담 메모 (개인정보 마스킹 후 저장) */
         public volatile String memo = "";
+        public volatile long endedAt;
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
         /** 통화 종료 때 통화 전체로 정한 자동 유형(1·2순위). 상담사 선택을 되돌리면 이것으로 돌아간다 */
@@ -95,6 +100,8 @@ public class CallService {
         synchronized (s) { if (s.startedAt != 0) return; s.startedAt = System.currentTimeMillis(); }
         audit.log(s.agentId, "call", "통화 시작: " + s.id + " " + s.title);
     }
+
+    public Collection<Session> all() { return sessions.values(); }
 
     public Session get(String id) { Session s = sessions.get(id); if (s == null) throw ApiException.notFound("통화 " + id); return s; }
 
@@ -200,6 +207,11 @@ public class CallService {
         if (extra != null) { extra.forEach((k, v) -> { if (!"sttSentiment".equals(k)) seg.put(k, v); }); }
         s.segments.add(seg); s.lastFinalAt = System.currentTimeMillis();
         send(s, "segment", seg);
+        if ("c".equals(l.r()) && risk != null) { // 위험 상담 자동 감지 (마스킹·인식 의심 거르기 뒤 확정 발화)
+            List<String> sents = new ArrayList<>(); for (var g : s.segments) if ("c".equals(g.get("r")) && g.get("suspect") == null && g.get("sent") != null) sents.add(String.valueOf(g.get("sent")));
+            String sid = s.id, ag = s.agentId, an = s.agentName, tx = mk.text(); int ix = s.lines.size() - 1;
+            Thread.startVirtualThread(() -> risk.onCustomer(sid, ag, an, tx, ix, sents));
+        }
         if (!"-".equals(s.customer)) send(s, "status", Map.of("status", s.status, "playing", s.playing, "position", s.idx, "customer", s.customer, "source", s.src));
         analyze(s);
     }
@@ -667,7 +679,7 @@ public class CallService {
             if (s.ended) return;
             s.playing = false; if (s.task != null) s.task.cancel(false);
             if (s.lines.isEmpty()) { status(s, "대기"); return; }
-            s.ended = true; status(s, "통화 종료");
+            s.ended = true; s.endedAt = System.currentTimeMillis(); status(s, "통화 종료");
             lines = new ArrayList<>(s.lines); refs = s.kmsRefs.stream().limit(10).toList();
         }
         // 외부 호출은 서비스 잠금 밖에서 (다른 통화의 발화 처리를 막지 않게)

@@ -18,7 +18,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk', 'memo', 'notice'])
+const READY = new Set<BlockId>(['chk', 'memo', 'notice', 'risk'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -39,6 +39,8 @@ export default function Console({ me }: { me: Me }) {
   const hasInput = scn === 'NEW' && !snap?.summary
   // 공지 · 뉴스 (팀장·관리자 등록). 카드를 숨겨 두어도 새 긴급 공지는 [화면 편집] 옆에 알린다
   const { data: notices } = useQuery({ queryKey: ['notices'], queryFn: () => api<any[]>('/notices'), refetchInterval: 15000 })
+  // 이 통화의 위험 상담 알림 (상담사 [팀장 호출] + 자동 감지). 팀장이 확인하면 상태가 바뀐다
+  const { data: risks } = useQuery({ queryKey: ['risk', snap?.callId], queryFn: () => api<any[]>(`/calls/${snap!.callId}/risk`), enabled: !!snap?.callId, refetchInterval: 4000 })
   const seenKey = 'wisen-notice-seen:' + me.id
   const [ntSeen, setSeenN] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(seenKey) || '[]') } catch { return [] } })
   const markSeen = (ids: number[]) => { const n = [...new Set([...ntSeen, ...ids])]; setSeenN(n); try { localStorage.setItem(seenKey, JSON.stringify(n)) } catch { /* 무시 */ } }
@@ -194,6 +196,11 @@ export default function Console({ me }: { me: Me }) {
       case 'notice': return (
           <Block id="notice" className="card xc ntcC" sig={(notices || []).map((n) => n.id).join(',')}>
             <NoticeBar list={notices || []} onOpen={(n) => { setNtc(n); markSeen((notices || []).map((x) => x.id)) }} />
+          </Block>)
+      case 'risk': return (
+          <Block id="risk" className="card xc riskC" sig={(risks || []).map((r) => r.id + ':' + r.hits + ':' + (r.ackAt ? 1 : 0)).join(',')}>
+            <h2 className="c-bad"><HIc n="alert" />위험 상담 알림 <span className="sub">팀장에게 바로 알림</span></h2>
+            <RiskCard callId={id} list={risks || []} ended={!!snap.ended} say={say} />
           </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
@@ -668,6 +675,29 @@ function NoticeBar({ list, onOpen }: { list: any[]; onOpen: (n: any) => void }) 
     </div>
   </>
 }
+const RISK_WHY = ['폭언', '성희롱', '협박', '민원·소송', '책임자 요구', '업무 판단 필요']
+const hm = (v?: string | null) => (v ? new Date(v).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '')
+/** 위험 상담 알림: 상담사가 이유를 골라 [팀장 호출], 고객 발화 자동 감지 건도 같은 목록에 (팀장 확인 여부 표시) */
+function RiskCard({ callId, list, ended, say }: { callId: string; list: any[]; ended: boolean; say: (m: string) => void }) {
+  const [why, setWhy] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false)
+  const qc = useQueryClient()
+  const send = async () => {
+    setBusy(true)
+    try { await api(`/calls/${callId}/risk`, { method: 'POST', json: { reason: why, note } }); setWhy(''); setNote(''); say('팀장에게 알렸습니다'); qc.invalidateQueries({ queryKey: ['risk', callId] }) } catch (e: any) { say(e.message) } finally { setBusy(false) }
+  }
+  return <div className="riskB">
+    <div className="chips" role="group" aria-label="호출 이유">{RISK_WHY.map((w) => <button key={w} type="button" className={'chip' + (why === w ? ' on' : '')} aria-pressed={why === w} onClick={() => setWhy(why === w ? '' : w)}>{w}</button>)}</div>
+    <div className="box"><input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="한 줄 메모 (선택, 개인정보는 마스킹)" maxLength={200} aria-label="호출 메모" />
+      <button className="bad sm" onClick={send} disabled={busy || ended} title={ended ? '통화가 끝났습니다' : '팀장·관리자 화면에 바로 알림'}><Ic n="alert" />팀장 호출</button></div>
+    {list.length === 0 ? <p className="note">고객 발화에서 폭언·협박·민원 위험 표현이나 강한 불만이 이어지면 자동으로 팀장에게 알립니다.</p>
+      : <ul className="riskL">{list.map((r) => <li key={r.id} className={r.ackAt ? 'ack' : ''}>
+        <span className={'badge ' + (r.kind === 'call' ? 'b' : 'w')}>{r.kind === 'call' ? '호출' : '자동'}</span>
+        <div><b>{r.reason}</b>{r.hits > 1 && <span className="mute"> · {r.hits}회</span>}{r.text && <p className="mute">{r.text}</p>}</div>
+        <span className="st">{hm(r.createdAt)}<br />{r.ackAt ? <span className="c-ok">{r.ackBy} 확인</span> : <span className="mute">확인 대기</span>}</span>
+      </li>)}</ul>}
+  </div>
+}
+
 function NoticeList({ list, pick }: { list: any[]; pick: any }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }) }, [])

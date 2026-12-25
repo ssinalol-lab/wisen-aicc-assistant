@@ -364,3 +364,52 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 .card.ntcC>.ntcT,.card.ntcC>.ntcE0{flex:1;min-width:0;margin-right:32px}
 .ntcP:not(:has(>.ntcE)){grid-template-columns:minmax(0,1fr)}
 .ntcP table td:nth-child(2){min-width:280px}
+
+/* 위험 상담 알림 카드 */
+.card.riskC{display:flex;flex-direction:column}
+.riskB{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.riskB .chips{display:flex;flex-wrap:wrap;gap:6px}
+.riskB .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);font-size:12.5px;padding:3px 9px;border-radius:999px}
+.riskB .chip.on{background:var(--badC);border-color:var(--badC);color:#fff}
+.riskB .box{display:flex;gap:6px}
+.riskB .box input{flex:1;min-width:0}
+.riskB .box button{white-space:nowrap}
+.riskB .note{margin:0;font-size:12px}
+.riskL{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.riskL li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 8px;border-radius:8px;background:var(--badS)}
+.riskL li.ack{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.riskL li p{margin:2px 0 0;font-size:12.5px;overflow-wrap:anywhere}
+.riskL .st{font-size:11.5px;text-align:right;white-space:nowrap}
+tr.clk{cursor:pointer}
+
+/* 팀장 화면: 위험 상담 알림 토스트 (어느 화면에서든 오른쪽 아래) */
+.rtoasts{position:fixed;right:18px;bottom:18px;z-index:2000;display:flex;flex-direction:column;gap:10px;width:min(360px,calc(100vw - 36px))}
+.rtoast{background:var(--card);border:1px solid var(--badL);border-left-width:1px;border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.18);padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.rtoast .h{display:flex;align-items:center;gap:6px;color:var(--bad)}
+.rtoast .h .mute{color:var(--mute);font-size:12px;margin-left:auto}
+.rtoast .x{border:0;background:none;font-size:18px;line-height:1;padding:0 2px;cursor:pointer;color:var(--mute)}
+.rtoast p{margin:0;font-size:13.5px;overflow-wrap:anywhere}
+.rtoast .q{color:var(--mute);font-size:12.5px}
+.rtoast .row{display:flex;gap:6px;margin-top:4px}
+.rtoasts .more{margin:0;text-align:right;font-size:12px;color:var(--mute)}
+
+/* 실시간 모니터링 */
+.monG{display:grid;grid-template-columns:minmax(360px,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+@media(max-width:1100px){.monG{grid-template-columns:minmax(0,1fr)}}
+.monG .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.monA{max-height:340px;overflow:auto}
+.monA li.on{box-shadow:inset 3px 0 0 var(--co)}
+.monT tr.on td{background:color-mix(in srgb,var(--co) 8%,transparent)}
+.monA .st button{margin-top:3px}
+.monT td{vertical-align:top}
+.monT .badge{margin-right:4px}
+.monV{position:sticky;top:12px;display:flex;flex-direction:column;gap:8px;min-height:420px;max-height:calc(100vh - 140px)}
+.monV h2{display:flex;align-items:center;gap:6px}
+.monI{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px}
+.monI b{color:var(--mute);font-weight:600;margin-right:4px}
+.monAl{display:flex;flex-wrap:wrap;gap:6px}
+.monAl .badge{display:inline-flex;align-items:center;gap:4px}
+.monTx{flex:1;min-height:200px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:10px}
+.monTx .scroll{flex:1;overflow:auto}
+.monR{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.monV .note{margin:0;font-size:12px}
