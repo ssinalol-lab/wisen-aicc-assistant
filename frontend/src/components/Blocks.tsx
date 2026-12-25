@@ -37,9 +37,9 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     // 새로 켜는 카드: 가운데 위쪽에 조금씩 비켜서 (서로 똑같은 자리에 포개지지 않게). 공지 바는 늘 다른 카드 위 (한 줄이라 가려지면 못 읽음)
     chk: { x: 0.53, y: 0.40, w: 0.23, h: 0.58 },
     memo: { x: 0.31, y: 0.56, w: 0.22, h: 0.42 },
-    hist: { x: 0.31, y: 0.06, w: 0.21, h: 0.48 },
+    hist: { x: 0.535, y: 0.60, w: 0.225, h: 0.38 },
     notice: { x: 0.302, y: 0.90, w: 0.458, h: 0.075 },
-    risk: { x: 0.31, y: 0.60, w: 0.30, h: 0.38 },
+    risk: { x: 0.31, y: 0.60, w: 0.22, h: 0.38 },
     chat: { x: 0.52, y: 0.06, w: 0.24, h: 0.52 },
   }
 }
@@ -118,7 +118,16 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin }
   const isDefault = !ALL.some((x) => lay.b[x]) && !lay.lock
   const hidden = ALL.filter((x) => hid(lay, x) && !DEF_HIDE.has(x))
-  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? hid(lay, id); set((l) => { l.b[id] = { ...l.b[id], hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
+  /** 새 카드를 처음 켤 때: 기본 자리가 이미 켜 둔 다른 새 카드와 겹치면 빈 자리 후보로 옮긴다 (추천 지식이 있는 가운데 위쪽은 마지막 후보) */
+  const freeSpot = (l: Layout, id: BlockId): Pos | null => {
+    if (!DEF_HIDE.has(id) || l.b[id]?.x !== undefined) return null
+    const others = ALL.filter((o) => o !== id && DEF_HIDE.has(o) && !hid(l, o)).map((o) => { const b = l.b[o]; return b && b.x !== undefined ? (b as Pos) : def[o] })
+    const ov = (a: Pos) => Math.max(0, ...others.map((b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? (w * h) / (a.w * a.h) : 0 }))
+    const d = def[id], cand: Pos[] = [d, { x: 0.31, y: 0.60, w: d.w, h: 0.38 }, { x: 0.76 - d.w, y: 0.60, w: d.w, h: 0.38 }, { x: 0.76 - d.w, y: 0.06, w: d.w, h: 0.52 }, { x: 0.31, y: 0.06, w: d.w, h: 0.48 }]
+    const ok = cand.find((c) => ov(c) < 0.15)
+    return ok && ok !== d ? ok : null
+  }
+  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? hid(lay, id); set((l) => { const sp = on ? freeSpot(l, id) : null; l.b[id] = { ...l.b[id], ...(sp || {}), hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
   /** 다른 카드에 절반 넘게 가려진 카드 */
   const covered = (ids: BlockId[]) => ids.filter((id) => {
     const a = pos(id), area = a.w * a.h; if (!area) return false
