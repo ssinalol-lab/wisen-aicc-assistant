@@ -1,3 +1,4 @@
+import { Ic } from './Ic'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useCall } from '../lib/session'
@@ -44,7 +45,7 @@ export function AssistButton({ say }: { say?: (m: string) => void }) {
   }
   return (
     <span className="asB" ref={box}>
-      <button className={'area' + (on ? ' on' : '')} aria-expanded={menu} onClick={() => setMenu(!menu)} title="CCAP 에서 여는 AI Assist 창(SSO)을 엽니다">AI Assist{on ? ' ●' : ''}</button>
+      <button className={'area tIc' + (on ? ' on' : '')} aria-expanded={menu} onClick={() => setMenu(!menu)} aria-label={'AI Assist 창' + (on ? ' (열림)' : '')} title="AI Assist 창 · CCAP 에서 여는 창(SSO)을 엽니다"><Ic n="win" /></button>
       {menu && <div className="asM" role="menu">
         <button role="menuitem" onClick={open}><b>새 창으로 열기 (자석 · SSO)</b><small>CCAP 에서 여는 모습 그대로. 이 창 오른쪽에 붙어, 창을 옮기거나 크기를 바꾸면 따라옵니다</small></button>
         <button role="menuitem" onClick={() => { setMenu(false); window.open(embedDemoUrl(), '_blank') }}><b>CCAP 연동 모형</b><small>상담 앱 모형에서 AI Assist 창을 열고 반영·복사까지 시험하는 새 탭</small></button>

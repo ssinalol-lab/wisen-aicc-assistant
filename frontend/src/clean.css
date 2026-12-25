@@ -1,0 +1,64 @@
+/* 정리안 (Figma "08 상담 지원 · 정리안", 12/25): 색은 청록 한 가지, 빨강은 통화 중·통화 종료·위험에만.
+   위 메뉴 바와 통화 바의 테두리 단추를 줄이고, 카드 제목 줄을 한 모양으로 맞춘다. 맨 마지막에 불러 앞 규칙을 덮는다. */
+
+/* ── 위 메뉴 바 ── */
+#root header.top{gap:18px}
+#root header.top .nav{gap:2px}
+#root header.top .nav button{background:none;border:0;border-radius:0;box-shadow:none;color:#b7c8c3;font-weight:600;padding:0 12px;min-height:52px;position:relative}
+#root header.top .nav button[aria-pressed=true]{color:#fff;font-weight:700;background:none}
+#root header.top .nav button[aria-pressed=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:#3cc7ad}
+#root header.top .nav button:not([aria-pressed=true]):hover{color:#fff;background:none}
+#root header.top .nav .ic{display:none}
+#root header.top .sys{background:none;border:0;padding:0;color:#b7c8c3;font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+#root header.top .sys::before{content:"";width:7px;height:7px;border-radius:50%;background:#3cc7ad;flex:none}
+#root header.top .sys.warn{color:#fbd38d}#root header.top .sys.warn::before{background:#f79009}
+/* 아이콘 단추 4개(코칭·AI Assist·도움말·다크 모드)는 같은 모양 */
+#root header.top :is(.tIc,.helpB,.themeB){width:32px;height:32px;min-height:32px;min-width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:rgba(255,255,255,.08);color:#d3e0dc;font-size:14px;font-weight:700;position:relative}
+#root header.top :is(.tIc,.helpB,.themeB):hover{background:rgba(255,255,255,.16);color:#fff}
+#root header.top .tIc .ic{width:16px;height:16px}
+#root header.top .coB.dot::after{top:5px;right:6px;width:7px;height:7px;box-shadow:0 0 0 2px var(--nav)}
+#root header.top .asB .area.tIc.on{background:rgba(60,199,173,.22);color:#bff3dc}
+#root header.top .area:not(.tIc){border:0;background:rgba(255,255,255,.08)}
+#root header.top .whoB{border:0;background:none;padding:4px 6px 4px 4px}
+#root header.top .whoB:hover{background:rgba(255,255,255,.08)}
+#root header.top .whoB .av{background:#3cc7ad;color:var(--nav)}
+
+/* ── 통화 바: 글자 단추는 테두리 없이, [통화 종료] 하나만 칠한 빨강 ── */
+#wcon .wbar>button:not(.bad),#wcon .wbar .demoB,#wcon .wbar>*>.demoPlay:not(.bad){border-color:transparent;background:none;box-shadow:none;color:var(--ink2)}
+#wcon .wbar>button:not(.bad):hover:not(:disabled),#wcon .wbar .demoB:hover,#wcon .wbar>*>.demoPlay:hover{background:var(--sub2)}
+#wcon .wbar .demoB .demoSum{background:var(--sub2);color:var(--mute)}
+#wcon .wbar>.editB.on{background:var(--co);color:#fff}
+#wcon .wbar>button.ping.bad{background:var(--warnS);color:var(--warn);border-color:transparent;font-weight:700}
+#wcon .wbar>button.bad:not(.ping){background:var(--badC);border-color:var(--badC);color:#fff;font-weight:700}
+#wcon .wbar>button.bad:not(.ping):hover:not(:disabled){background:var(--bad);border-color:var(--bad);color:#fff}
+#wcon .wbar>button.bad:not(.ping):disabled{opacity:.45}
+
+/* ── 카드 제목 줄: 색 상자 아이콘 없이 같은 모양 ── */
+#wcon .card>h2::before,#wcon .mainB>.card>h2::before{display:none}
+#wcon .card>h2 .hic{display:none}
+#wcon .card>h2{font-size:15px;font-weight:700;color:var(--ink);gap:8px}
+#wcon .card>h2 .sub{color:var(--faint);font-weight:500}
+/* 같은 뜻의 표시가 겹치지 않게: 통화 상태는 통화 바에, 엔진 상태는 위 메뉴 바에 */
+#wcon .card>h2 .badge.live{display:none}
+#wcon .card.nxt>h2 .r .badge.g{display:none}
+/* 다음 할 일: 초록 굵은 테두리·연초록 제목 띠를 없애고 다른 카드와 같게 */
+#wcon .wcol>.card.nxt.hot{border:1px solid var(--line);background:var(--card)}
+#wcon .card.fixh.nxt.hot>h2{background:none;color:var(--ink);font-size:15px}
+#wcon .wcol>.card.nxt.hot .nba{border:0;border-left:0;background:var(--soft);border-radius:10px}
+#wcon .wcol>.card.nxt.hot .nbal li:first-child:not(.done){box-shadow:inset 0 0 0 1px var(--soft2);background:var(--card)}
+/* 종류 표시(업무지식·스크립트·FAQ·확인/처리/안내·단계)는 색 대신 회색 글자 */
+#wcon :is(.badge.scrb,.badge.faqb,.cat,.cat.c1,.cat.c2,.cat.c3,.cat.c4,.cat.c5,.stg,.qr .stg){background:var(--sub2);color:var(--mute);font-weight:600}
+#wcon .badge.kndb{background:var(--soft);color:var(--accD);font-weight:700}
+#wcon .qr .soft.sm{background:none;color:var(--acc)}
+#wcon .qr .soft.sm:hover{background:var(--soft)}
+/* Agent Assist 탭: 칠한 초록 탭 대신 밑줄 탭 */
+#wC .mtabs button[aria-selected=true]{background:var(--card);color:var(--ink);border-color:var(--line);border-bottom-color:var(--card);box-shadow:inset 0 2px 0 var(--acc)}
+#wC .mtabs button[aria-selected=true] .tl{color:var(--mute)}
+#wC .mtabs button[aria-selected=true] small{background:var(--soft);color:var(--accD)}
+:root[data-theme=dark] #wC .mtabs button[aria-selected=true] .badge{background:var(--soft);color:var(--accD)}
+/* 1위 추천 카드·상담유형 1위 후보: 굵은 테두리·그림자 대신 얇은 청록 테두리 */
+#wC .recs .kc2.top{border:1px solid var(--soft2);box-shadow:none;background:var(--soft)}
+#wC .recs .kc2.top.faq{border-color:var(--soft2);background:var(--soft)}
+#wcon .cands li.on{border-width:1px;padding:4px 8px;box-shadow:none;border-color:var(--soft2)}
+#wC .mtabs{border-bottom-width:1px;border-bottom-color:var(--line)}
+#root header.top .sys{margin-right:4px}

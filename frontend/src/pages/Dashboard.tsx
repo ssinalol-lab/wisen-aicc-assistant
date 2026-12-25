@@ -151,7 +151,7 @@ export function CoachButton({ me }: { me: Me }) {
   const [open, setOpen] = useState(false)
   useEffect(() => { if (need && !sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); setOpen(true) } }, [need, key])
   return <>
-    <button className={'coB' + (need ? ' dot' : '')} onClick={() => setOpen(true)}>오늘의 코칭</button>
+    <button className={'coB tIc' + (need ? ' dot' : '')} onClick={() => setOpen(true)} aria-label={'오늘의 코칭' + (need ? ' (새 코칭)' : '')} title="오늘의 코칭"><Ic n="bell" /></button>
     {open && <CoachDialog me={me} rows={rows} sets={sets} onClose={() => setOpen(false)} />}
   </>
 }

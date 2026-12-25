@@ -54,7 +54,6 @@ const ADMIN: Menu[] = [
 ]
 
 /** 메뉴 아이콘 */
-const NAV_IC: Record<string, IcName> = { '대시보드': 'grid', '상담 지원': 'headset', '품질 관리': 'clip' }
 const TAB_IC: Record<string, IcName> = {
   '/admin/users': 'user', '/admin/roles': 'lock', '/admin/rubric': 'clip', '/admin/coaching': 'star', '/admin/notices': 'msg', '/admin/risk-rules': 'alert', '/admin/kms': 'book', '/admin/types': 'tag', '/admin/index': 'search',
   '/admin/keywords': 'layers', '/admin/scenarios': 'screen', '/admin/scripts': 'file', '/admin/nba': 'checks', '/admin/recommend': 'trend', '/admin/guide': 'msg', '/admin/sys': 'link',
@@ -134,16 +133,23 @@ export default function App() {
         {isAdmin && <span className="adm">ADMIN</span>}
         {authed && !isAdmin && menus.length > 0 && <nav className="nav">
           {menus.map((m) => (
-            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{NAV_IC[m.n] && <Ic n={NAV_IC[m.n]} />}{m.n}</button>
+            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
           ))}
+          <button className="navA" onClick={() => nav(home || '/admin')}>통합 어드민</button>
         </nav>}
         <span className="sp" />
+        {(() => {
+          const full = (sys?.sttEngine === 'transcribe' ? 'STT Amazon Transcribe' + (sys?.sttKey === false ? ' (AWS 키 없음)' : '') : 'STT' + (sys?.poc?.stt ? ' POC' : '')) + ' · ' + (sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : sys?.ai?.remote ? (sys.ai.llm === 'ok' ? 'AI 엔진 · ' + (sys.ai.model || 'sLLM') : 'AI 엔진 (LLM 응답 없음)') : llm ? 'sLLM' : '규칙 엔진') + ' · RAG ' + (sys?.index?.docs ? '정상' : '준비 중')
+          const bad = (sys?.sttEngine === 'transcribe' && sys?.sttKey === false) || (sys?.ai?.remote && sys.ai.llm !== 'ok') || !sys?.index?.docs
+          const poc = sys?.poc && Object.values(sys.poc).some(Boolean)
+          // 평소에는 "AI 엔진 정상" 한 마디만, 이상이 있을 때만 전체 상태를 보여 준다 (자세한 내용은 마우스를 올리면)
+          return <span className={'sys' + (bad ? ' warn' : '')} title={(poc ? 'POC 연동 서버 사용: ' + [sys!.poc!.stt && 'STT', sys!.poc!.classify && '분류', sys!.poc!.summarize && '요약'].filter(Boolean).join('·') + ' · ' : '') + full}>{sys ? (bad ? full : poc ? 'POC 연동 정상' : 'AI 엔진 정상') : ''}</span>
+        })()}
         {me?.role === 'agent' && !isAdmin && <CoachButton me={me} />}
-        <span className={'sys' + (sys?.sttEngine === 'transcribe' && sys?.sttKey === false ? ' warn' : '')} title={sys?.poc && Object.values(sys.poc).some(Boolean) ? 'POC 연동 서버 사용: ' + [sys.poc.stt && 'STT', sys.poc.classify && '분류', sys.poc.summarize && '요약'].filter(Boolean).join('·') : sys?.stt}>{sys?.sttEngine === 'transcribe' ? 'STT Amazon Transcribe' + (sys?.sttKey === false ? ' (AWS 키 없음)' : '') : 'STT' + (sys?.poc?.stt ? ' POC' : '')} · {sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : sys?.ai?.remote ? (sys.ai.llm === 'ok' ? 'AI 엔진 · ' + (sys.ai.model || 'sLLM') : 'AI 엔진 (LLM 응답 없음)') : llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
         {authed && me && <AssistButton />}
         <HelpButton />
         <ThemeButton />
-        <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}><Ic n={isAdmin ? 'headset' : 'sliders'} />{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>
+        {(isAdmin || !(authed && menus.length > 0)) && <button className="area" onClick={() => nav(isAdmin ? '/dash' : home || '/admin')}><Ic n={isAdmin ? 'headset' : 'sliders'} />{isAdmin ? '상담 앱으로' : '통합 어드민'}</button>}
         <button className="who whoB" onClick={() => setLogin(true)} aria-label="계정 전환"><span className="av">{authed ? me?.name?.[0] || '·' : '?'}</span>{authed && me ? <span><b>{me.name}</b> · {me.roleName}<small> · {me.team}</small></span> : <b>로그인</b>}</button>
       </header>
       {login && <LoginDialog accounts={accounts || []} cur={authed ? currentUserId() : ''} onOk={switchUser} onLogout={authed ? logout : undefined} onClose={authed ? () => setLogin(false) : undefined} />}

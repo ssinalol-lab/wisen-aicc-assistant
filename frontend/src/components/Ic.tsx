@@ -33,6 +33,8 @@ const P = {
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+  win: 'M4 5h16v14H4zM4 9h16M14 13h3v3',
 } as const
 export type IcName = keyof typeof P
 
