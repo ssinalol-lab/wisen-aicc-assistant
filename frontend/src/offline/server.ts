@@ -302,7 +302,7 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
   if (p === '/admin/engine-link/qa-test' && method === 'POST') { try { return ok(await live.qaTest(body)) } catch (e: any) { return err(400, e.message) } }
   if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
   if (p === '/system/engines' && method === 'GET' && TR.chosen()) { const r = get(p), j = { ...(r?.[1] || {}) }, c = TR.cfg(); j.stt = { mode: 'transcribe', label: 'Amazon Transcribe', region: c.region, sampleRate: c.sampleRate, customerChannel: c.customerChannel, agentChannel: c.customerChannel === 'right' ? 0 : 1, keySet: TR.active() }; return ok(j) }
-  if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), sttEngine: TR.chosen() ? 'transcribe' : 'wisen', poc: { stt: !TR.chosen() && live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
+  if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), sttEngine: TR.chosen() ? 'transcribe' : 'wisen', sttKey: TR.chosen() ? TR.active() : undefined, poc: { stt: !TR.chosen() && live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
   // 지식·상담유형 추가·수정·삭제와 BMT 원본 복구 (이 브라우저에서만 반영, 원본은 녹화본)
   if (p === '/kms/baseline' && method === 'GET') return ok(baselineDiff())
   if (p === '/kms:restore-baseline' && method === 'POST') { const d = baselineDiff(); local.delete('* /kms'); local.delete('* /consult-types'); termCache = null; return ok({ ok: true, restored: d }) }

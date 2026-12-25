@@ -132,7 +132,7 @@ export default function App() {
         </nav>}
         <span className="sp" />
         {me?.role === 'agent' && !isAdmin && <CoachButton me={me} />}
-        <span className="sys" title={sys?.poc && Object.values(sys.poc).some(Boolean) ? 'POC 연동 서버 사용: ' + [sys.poc.stt && 'STT', sys.poc.classify && '분류', sys.poc.summarize && '요약'].filter(Boolean).join('·') : sys?.stt}>{sys?.sttEngine === 'transcribe' ? 'STT Amazon Transcribe' : 'STT' + (sys?.poc?.stt ? ' POC' : '')} · {sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : sys?.ai?.remote ? (sys.ai.llm === 'ok' ? 'AI 엔진 · ' + (sys.ai.model || 'sLLM') : 'AI 엔진 (LLM 응답 없음)') : llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
+        <span className={'sys' + (sys?.sttEngine === 'transcribe' && sys?.sttKey === false ? ' warn' : '')} title={sys?.poc && Object.values(sys.poc).some(Boolean) ? 'POC 연동 서버 사용: ' + [sys.poc.stt && 'STT', sys.poc.classify && '분류', sys.poc.summarize && '요약'].filter(Boolean).join('·') : sys?.stt}>{sys?.sttEngine === 'transcribe' ? 'STT Amazon Transcribe' + (sys?.sttKey === false ? ' (AWS 키 없음)' : '') : 'STT' + (sys?.poc?.stt ? ' POC' : '')} · {sys?.poc?.classify || sys?.poc?.summarize ? 'sLLM POC' : sys?.ai?.remote ? (sys.ai.llm === 'ok' ? 'AI 엔진 · ' + (sys.ai.model || 'sLLM') : 'AI 엔진 (LLM 응답 없음)') : llm ? 'sLLM' : '규칙 엔진'} · RAG {sys?.index?.docs ? '정상' : '준비 중'}</span>
         {authed && me && <AssistButton />}
         <HelpButton />
         <ThemeButton />

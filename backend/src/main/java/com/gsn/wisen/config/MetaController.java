@@ -53,7 +53,7 @@ public class MetaController {
                 List.of("CCAP 상담이력 저장", "plan", "요약 확정 → 전송 미리보기 · IF-20"),
                 List.of("SSO · 인사 연동", "plan", "시연 계정 전환 · IF-21"));
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("sttEngine", aws ? "transcribe" : "wisen"); out.put("poc", Map.of("stt", !aws && p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
+        out.put("sttEngine", aws ? "transcribe" : "wisen"); if (aws) out.put("sttKey", link.aws().keys()); out.put("poc", Map.of("stt", !aws && p.sttOn(), "classify", p.classifyOn(), "summarize", p.summarizeOn())); out.put("index", st == null ? Map.of() : st);
         out.put("llm", Map.of("enabled", llm.enabled() || llmOk, "model", model == null ? "" : model)); out.put("ai", aiInfo);
         out.put("stt", aws ? "Amazon Transcribe 실시간 스트리밍 (" + link.aws().region() + " · ko-KR · 2채널 화자 분리)" : p.sttOn() ? "WiseN STT (POC 서버 WS /v1/stt · 녹취 스트리밍)" : "시연 대본 재생 · 전사 붙여넣기 · 녹취 파일 스트리밍"); out.put("time", new Date()); out.put("kms", kms); out.put("components", comps);
         return out;

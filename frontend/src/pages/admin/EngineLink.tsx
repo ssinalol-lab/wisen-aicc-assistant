@@ -181,9 +181,9 @@ export default function EngineLink() {
           <table className="lt"><thead><tr><th>WiseN 기능</th><th>호출 경로</th><th>처리하는 곳</th></tr></thead>
             <tbody>{MAP.map(([f, api0, k, eng]) => {
               const poc = !!k && !!(data?.active as any)?.[k], ai = !!eng && !!data?.ai?.remote
-              const awsStt = k === 'stt' && data?.transcribe?.provider === 'transcribe'
+              const awsStt = k === 'stt' && data?.transcribe?.provider === 'transcribe', awsNoKey = awsStt && !data?.transcribe?.keySet
               const who = awsStt ? 'Amazon Transcribe' : poc ? 'POC 서버' : ai ? 'WiseN AI 엔진' : k === 'stt' ? '시연 대본' : '내장 엔진', path = awsStt ? 'StartStreamTranscription (WebSocket · ' + data?.transcribe?.region + ')' : poc ? 'POC ' + api0 : ai ? eng : k === 'stt' ? '시나리오 대본 재생 · 전사 붙여넣기 (Contact Lens 수신)' : '내장 규칙·검색'
-              return <tr key={f}><td><b>{f}</b></td><td>{path}</td><td className={awsStt || poc || ai ? 'g' : 'mute'}>{who}</td></tr> })}
+              return <tr key={f}><td><b>{f}</b></td><td>{path}</td><td className={awsNoKey ? 'b' : awsStt || poc || ai ? 'g' : 'mute'}>{who}{awsNoKey ? ' (AWS 키 없음)' : ''}</td></tr> })}
               <tr><td><b>AI QA 채점</b></td><td>규칙 채점 → {data?.qa?.active ? 'AutoQA POST /qa/score' : data?.ai?.remote ? 'POST /qa/score (Gemma 4)' : '없음'}</td><td className={data?.qa?.active || data?.ai?.remote ? 'g' : 'mute'}>{data?.qa?.active ? 'AutoQA' : data?.ai?.remote ? 'WiseN AI 엔진' : '규칙 채점'}</td></tr></tbody></table>
           {data?.ai?.remote && <p className="note">WiseN AI 엔진 {data.ai.baseUrl} · LLM {data.ai.llm} ({data.ai.model}) · 지식 {data.ai.kmsCount}건 {data.ai.index}. POC 서버 기능을 켜면 그 기능만 POC 서버로 갑니다.</p>}
           <p className="note">POC 요약 대응: 고객 요약 → 문의 내용, 상담사 요약 → 처리 내용, 전체 요약 → 처리 결과. 분류 점수(0.80~0.95 유사도)는 ×100 해서 신뢰도로 보여 주고, matched=false 면 직전 분류를 유지합니다.</p>

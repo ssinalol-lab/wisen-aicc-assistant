@@ -174,3 +174,5 @@ header.top .whoB>span:not(.av){white-space:nowrap}
 .rstat .lt td a.doclink{white-space:normal;display:inline;overflow-wrap:anywhere}
 /* 상충 메모 배지: 좁은 상태 칸에서 잘리지 않게 줄바꿈 */
 .badge.cf{border-radius:8px;white-space:normal;max-width:100%;display:inline-block;line-height:1.4;padding-top:3px;padding-bottom:3px;text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+/* STT 엔진 키 없음: 상태 점을 주황으로 */
+header.top .sys.warn::before{background:#f79009}
