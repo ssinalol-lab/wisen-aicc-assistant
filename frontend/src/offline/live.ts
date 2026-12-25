@@ -8,6 +8,7 @@
 import { aiBusy } from '../lib/busy'
 import * as DICT from './dict'
 import * as QA from './qa'
+import * as TR from './transcribe'
 export type Poc = { baseUrl: string; apiKey: string; stt: boolean; classify: boolean; summarize: boolean; sampleRate: number; customerChannel: 'left' | 'right'; topK: number; classifyMs: number; summarizeMs: number; qaBaseUrl?: string; qa?: boolean; qaMs?: number; updatedAt?: string; updatedBy?: string }
 const KEY = 'wisen-poc'
 const DEF: Poc = { baseUrl: 'https://hyundai-ezwell-poc.wisenstt.com', apiKey: '', stt: false, classify: false, summarize: false, sampleRate: 8000, customerChannel: 'left', topK: 5, classifyMs: 3000, summarizeMs: 20000 }
@@ -211,12 +212,13 @@ export class LiveCall {
 
   /** 녹취 파일을 브라우저에서 디코딩해 WS /v1/stt 로 실시간 송출한다. */
   async start(file: Blob, speed: number) {
-    const p = poc(), rate = p.sampleRate
+    const p = poc(), tr = TR.chosen() ? TR.cfg() : null, rate = tr ? tr.sampleRate : p.sampleRate
+    if (tr && !TR.active()) throw new Error('Amazon Transcribe 를 고르셨는데 이 탭에 AWS 키가 없습니다. 통합 어드민 > 시스템 > 엔진 연동 설정에서 키를 넣으세요')
     const buf = await file.arrayBuffer()
     const ctx = new OfflineAudioContext({ numberOfChannels: 2, length: 1, sampleRate: rate })
     const a = await ctx.decodeAudioData(buf)
     const n = a.length, ch0 = a.getChannelData(0), mono = a.numberOfChannels < 2, ch1 = mono ? null : a.getChannelData(1)
-    const custLeft = p.customerChannel !== 'right'
+    const custLeft = (tr ? tr.customerChannel : p.customerChannel) !== 'right'
     const per = rate / 10, packets = Math.ceil(n / per)
     this.seconds = Math.round(a.duration * 10) / 10; this.sent = new Array(packets).fill(0); this.idx = 0; this.finals = 0; this.stopped = false; this.done = false
     const pk = (i: number) => {
@@ -230,6 +232,7 @@ export class LiveCall {
       return o.buffer
     }
     if (mono) this.h.push('notice', { level: 'warn', message: '모노 녹취라 상담사·고객을 나눌 수 없습니다. 고객 채널에 넣고 반대쪽은 무음으로 보냅니다.' })
+    if (tr) return this.startTr(a, pk, packets, per, rate, custLeft, speed)
     const s = this.h.snap; s.source = 'WiseN STT (POC) (녹취 스트리밍)'; s.playing = true; if (!s.startedAt) s.startedAt = Date.now()
     this.h.push('status', { status: '통화 중', playing: true, position: s.segments.length, customer: s.customer, source: s.source })
     this.h.push('recording', { state: 'streaming', seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, position: 0 })
@@ -263,7 +266,58 @@ export class LiveCall {
     ws.onerror = () => this.h.push('notice', { level: 'warn', message: 'STT 연결 오류 (주소·네트워크 확인)' })
     return { seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, stt: 'WiseN STT (POC)', sendRate: rate, payloadBytes: per * 4, chunkMs: 100, speed, protocol: 'WS /v1/stt (브라우저 직접)' }
   }
-  private end() { try { this.ws?.send(JSON.stringify({ type: 'end' })) } catch { this.finish() } }
+  /** Amazon Transcribe 로 송출 (브라우저 → AWS 직접, SigV4 서명 주소). 이벤트 스트림 프레임 안에 PCM16 2채널 인터리브 100ms. */
+  private async startTr(a: AudioBuffer, pk: (i: number) => ArrayBuffer, packets: number, per: number, rate: number, custLeft: boolean, speed: number) {
+    const LABEL = 'Amazon Transcribe', s = this.h.snap
+    s.source = LABEL + ' (녹취 스트리밍)'; s.playing = true; if (!s.startedAt) s.startedAt = Date.now(); this.tr = true
+    this.h.push('status', { status: '통화 중', playing: true, position: s.segments.length, customer: s.customer, source: s.source })
+    this.h.push('recording', { state: 'streaming', seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, position: 0 })
+    this.t0 = performance.now()
+    const { ws, c } = await TR.open(true); this.ws = ws
+    const ch0 = a.getChannelData(0), ch1 = a.numberOfChannels < 2 ? null : a.getChannelData(1)
+    const db = (r: 'a' | 'c', st: number, en: number) => { // 말 없는 구간에서 만든 문장 거르기 (백엔드 TranscribeSession.suspect 와 같은 기준)
+      const src = !ch1 ? ch0 : (r === 'c') === custLeft ? ch0 : ch1, i0 = Math.max(0, Math.floor(st * a.sampleRate)), i1 = Math.min(src.length, Math.ceil(en * a.sampleRate))
+      if (i1 - i0 < a.sampleRate / 20) return 0; let sum = 0; for (let i = i0; i < i1; i++) sum += src[i] * src[i]; return 20 * Math.log10(Math.sqrt(sum / (i1 - i0)) + 1e-9)
+    }
+    ws.onopen = () => {
+      const period = Math.max(10, Math.round(100 / Math.max(0.5, Math.min(4, speed || 1))))
+      this.timer = window.setInterval(() => {
+        if (this.stopped || ws.readyState !== 1) { clearInterval(this.timer); return }
+        const i = this.idx
+        if (i >= packets) { clearInterval(this.timer); this.end(); return }
+        ws.send(TR.audioEvent(new Uint8Array(pk(i)))); this.sent[i] = performance.now(); this.idx = i + 1
+        if (i % 10 === 0) this.h.push('recording', { state: 'streaming', seconds: this.seconds, position: (i + 1) / 10 })
+      }, period)
+    }
+    ws.onmessage = (e) => {
+      let m: { h: Record<string, string>; body: string }; try { m = TR.decode(e.data) } catch { return }
+      const mt = m.h[':message-type']
+      if (mt === 'exception' || mt === 'error') { this.h.push('notice', { level: 'warn', message: 'Amazon Transcribe ' + (m.h[':exception-type'] || m.h[':error-code'] || '오류') + ': ' + TR.errMsg(m.body) }); return }
+      if (m.h[':event-type'] !== 'TranscriptEvent') return
+      for (const r of JSON.parse(m.body)?.Transcript?.Results || []) {
+        const alt = r.Alternatives?.[0], text = String(alt?.Transcript || '').trim(); if (!text) continue
+        const role: 'a' | 'c' = (r.ChannelId !== 'ch_1') === custLeft ? 'c' : 'a'
+        if (r.IsPartial) { this.h.push('partial', { r: role, t: maskText(text).text }); continue }
+        const k = Math.min(packets - 1, Math.max(0, Math.ceil((r.EndTime ?? 0) * 10) - 1)), at = this.sent[k] || performance.now()
+        const it = (alt.Items || []).filter((x: any) => x.Type === 'pronunciation' && typeof x.Confidence === 'number'), conf = it.length ? Math.round(it.reduce((q: number, x: any) => q + x.Confidence, 0) / it.length * 1000) / 1000 : undefined
+        const lv = db(role, r.StartTime, r.EndTime); this.finals++
+        if (lv < -50 && lv !== 0) { const mk = maskText(text); this.h.push('segment', { idx: -1 - s.segments.filter((x: any) => x.suspect).length, r: role, t: mk.text, maskCount: mk.count, terms: [], at: mmss(Date.now() - s.startedAt), src: LABEL, suspect: `무음 구간 인식 (${Math.round(lv)} dBFS)` }); continue }
+        this.seg(role, text, LABEL, { sttMs: Math.round(performance.now() - at), audioMs: { start: Math.round(r.StartTime * 1000), end: Math.round(r.EndTime * 1000) }, ...(conf !== undefined ? { confidence: conf } : {}) })
+      }
+    }
+    ws.onclose = (e) => { if (!this.done && !(this.ending0 && e.code === 1000)) this.h.push('notice', { level: 'warn', message: 'Amazon Transcribe 세션 종료: 코드 ' + e.code + (e.reason ? ' (' + e.reason + ')' : '') + (e.code === 1006 && !this.idx ? ' · 키·권한(transcribe:StartStreamTranscriptionWebSocket)·리전·네트워크(8443 포트) 확인' : '') }); this.finish() }
+    ws.onerror = () => this.h.push('notice', { level: 'warn', message: 'Amazon Transcribe 연결 오류 (키·권한·리전·네트워크 확인)' })
+    return { seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, stt: LABEL, sendRate: rate, payloadBytes: per * 4, chunkMs: 100, speed, protocol: 'StartStreamTranscription WebSocket (브라우저 직접 · ' + c.region + ')' }
+  }
+  tr = false; ending0 = false
+  private end() {
+    if (this.tr) { // 빈 AudioEvent 로 끝을 알리면 남은 결과를 보낸 뒤 AWS 가 닫는다 (15초 넘으면 직접 닫음)
+      if (this.ending0) return; this.ending0 = true
+      try { this.ws?.send(TR.audioEvent(new Uint8Array(0))) } catch { this.finish(); return }
+      setTimeout(() => { if (!this.done) { this.h.push('notice', { level: 'warn', message: 'Amazon Transcribe 마지막 결과 대기 시간 초과 (15초)' }); this.finish() } }, 15000); return
+    }
+    try { this.ws?.send(JSON.stringify({ type: 'end' })) } catch { this.finish() }
+  }
   stop() { this.stopped = true; clearInterval(this.timer); this.end() }
   private finish() {
     if (this.done) return; this.done = true; clearInterval(this.timer)

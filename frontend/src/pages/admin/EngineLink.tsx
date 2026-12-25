@@ -15,7 +15,7 @@ type Link = {
   /** WiseN AI 엔진 (Gemma 4·BGE-M3). 연결돼 있으면 분류·추천·답변·요약·AI QA 가 이 엔진으로 간다 */
   ai?: { remote: boolean; baseUrl: string; llm?: string; index?: string; model?: string; kmsCount?: number; qaRemote: boolean }
 }
-type Tr = { provider: 'wisen' | 'transcribe'; region: string; language: string; sampleRate: number; customerChannel: 'left' | 'right'; stability: string; vocabulary: string; keySet: boolean; keyHint: string; sessionToken: boolean; active: boolean }
+type Tr = { provider: 'wisen' | 'transcribe'; region: string; language: string; sampleRate: number; customerChannel: 'left' | 'right'; stability: string; vocabulary: string; keySet: boolean; keyHint: string; sessionToken: boolean; active: boolean; browserKeys?: boolean }
 type Step = { name: string; ok: boolean; ms: number; detail: string }
 
 /** [기능, POC API, POC 켜짐 키, AI 엔진 경로(비면 AI 엔진 미사용)] */
@@ -37,6 +37,7 @@ export default function EngineLink() {
   const [tSum, setTSum] = useState(true), [tStt, setTStt] = useState(true)
   const [q, setQ] = useState({ baseUrl: '', enabled: false, timeoutMs: 30000 })
   const [tr, setTr] = useState<Tr | null>(null)
+  const [ak, setAk] = useState({ id: '', secret: '', token: '' }) // 단독 HTML: AWS 키는 이 탭에만 (파일·저장소에 남기지 않음)
   useEffect(() => { if (data) { setV(data); if (data.transcribe) setTr(data.transcribe); if (data.qa) setQ({ baseUrl: data.qa.baseUrl || '', enabled: data.qa.enabled, timeoutMs: data.qa.timeoutMs || 30000 }) } }, [data])
   if (!v) return null
   const dirty = !!data && (key.trim() !== '' || (['baseUrl', 'stt', 'classify', 'summarize', 'sampleRate', 'customerChannel', 'topK', 'classifyMs', 'summarizeMs'] as const).some((k) => (v as any)[k] !== (data as any)[k]))
@@ -70,11 +71,13 @@ export default function EngineLink() {
     catch (e: any) { setMsg(e.message) } finally { setBusy('') }
   }
   const trDirty = !!data?.transcribe && !!tr && (['provider', 'region', 'sampleRate', 'customerChannel', 'stability', 'vocabulary'] as const).some((k) => tr[k] !== (data.transcribe as any)[k])
-  const saveTr = async () => {
+  const saveTr = async (clearKeys = false) => {
     if (!tr) return
     setBusy('tsave'); setMsg('')
     try {
-      const r = await api<Link & { changed: string[] }>('/admin/engine-link', { method: 'PUT', json: { sttProvider: tr.provider, awsRegion: tr.region, awsSampleRate: tr.sampleRate, awsCustomerChannel: tr.customerChannel, awsStability: tr.stability, awsVocabulary: tr.vocabulary } })
+      const keys = clearKeys ? { awsClearKeys: true } : ak.id.trim() ? { awsAccessKeyId: ak.id, awsSecretKey: ak.secret, awsSessionToken: ak.token } : {}
+      const r = await api<Link & { changed: string[] }>('/admin/engine-link', { method: 'PUT', json: { sttProvider: tr.provider, awsRegion: tr.region, awsSampleRate: tr.sampleRate, awsCustomerChannel: tr.customerChannel, awsStability: tr.stability, awsVocabulary: tr.vocabulary, ...keys } })
+      setAk({ id: '', secret: '', token: '' })
       setMsg(r.changed.length ? '저장하고 바로 적용했습니다 · ' + r.changed.join(', ') : '바뀐 내용이 없습니다'); qc.invalidateQueries()
     } catch (e: any) { setMsg(e.message) } finally { setBusy('') }
   }
@@ -89,7 +92,7 @@ export default function EngineLink() {
   return (
     <div className="page iset elink">
       <section className="stack">
-        {tr && !(data as any)?.browser && <div className="card"><h2 className="ai"><HIc n="mic" />실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : <span className="badge g dot">WiseN STT</span>}</span></h2>
+        {tr && <div className="card"><h2 className="ai"><HIc n="mic" />실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : <span className="badge g dot">WiseN STT</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>상담 지원 화면에서 녹취 파일을 스트리밍할 때 쓸 STT 를 고릅니다. 유형 분류 · 지식 추천 · 요약 · AI QA 와 개인정보 마스킹은 어느 쪽이든 그대로 WiseN 이 처리합니다.</p>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'wisen'} onChange={() => setTr({ ...tr, provider: 'wisen' })} /> <b>WiseN STT</b> <span className="mute">아래 ① POC 서버(실시간 STT 켬) 또는 WiseN STT 서버</span></label>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'transcribe'} onChange={() => setTr({ ...tr, provider: 'transcribe' })} /> <b>Amazon Transcribe</b> <span className="mute">실시간 스트리밍 · 한국어(ko-KR) · 2채널 화자 분리</span></label>
@@ -102,11 +105,17 @@ export default function EngineLink() {
             <div className="fld2"><label>중간 자막 안정화</label>
               <select value={tr.stability} onChange={(e) => setTr({ ...tr, stability: e.target.value })}><option value="high">high (빠르고 덜 바뀜 · 정확도 조금 낮음)</option><option value="medium">medium</option><option value="low">low (정확도 가장 높음 · 중간 자막이 자주 바뀜)</option><option value="">끔</option></select></div>
             <div className="fld2"><label>사용자 지정 어휘</label><input type="text" value={tr.vocabulary} onChange={(e) => setTr({ ...tr, vocabulary: e.target.value })} placeholder="비우면 사용 안 함 · AWS 에 등록한 어휘 이름" style={{ width: 260 }} /></div>
-            <p className="note">AWS 키는 이 화면에 넣지 않습니다. 서버의 <b>deploy/bmt/.env</b> 에 <code>AWS_ACCESS_KEY_ID</code> · <code>AWS_SECRET_ACCESS_KEY</code> (필요하면 <code>AWS_SESSION_TOKEN</code>) 를 넣고 app 을 다시 띄우면 여기에 끝 4자리만 보입니다. 필요한 권한은 transcribe:StartStreamTranscriptionWebSocket 입니다.</p>
+            {tr.browserKeys ? <>
+              <div className="fld2"><label>Access Key ID</label><input type="text" autoComplete="off" spellCheck={false} value={ak.id} onChange={(e) => setAk({ ...ak, id: e.target.value.trim() })} placeholder={data?.transcribe?.keySet ? '입력됨 ' + data.transcribe.keyHint + ' · 바꿀 때만 입력' : 'AKIA… 또는 ASIA…'} style={{ width: 260 }} /></div>
+              <div className="fld2"><label>Secret Access Key</label><input type="password" autoComplete="off" value={ak.secret} onChange={(e) => setAk({ ...ak, secret: e.target.value.trim() })} style={{ width: 260 }} /></div>
+              <div className="fld2"><label>Session Token</label><input type="password" autoComplete="off" value={ak.token} onChange={(e) => setAk({ ...ak, token: e.target.value.trim() })} placeholder="임시 키(ASIA…)일 때만" style={{ width: 260 }} /></div>
+              <p className="note">단독 HTML 은 서버가 없어 이 브라우저가 AWS 에 바로 접속합니다. 키는 <b>이 탭에만</b> 임시로 두고 HTML 파일에는 저장하지 않으므로, 파일을 보내도 키는 따라가지 않습니다. 탭을 닫으면 지워집니다. 시연이 끝나면 [키 지우기]를 누르세요. 가능하면 transcribe:StartStreamTranscriptionWebSocket 권한만 있는 키나 임시 키를 쓰세요. 인터넷과 8443 포트가 열려 있어야 합니다.</p>
+            </> : <p className="note">AWS 키는 이 화면에 넣지 않습니다. 서버의 <b>deploy/bmt/.env</b> 에 <code>AWS_ACCESS_KEY_ID</code> · <code>AWS_SECRET_ACCESS_KEY</code> (필요하면 <code>AWS_SESSION_TOKEN</code>) 를 넣고 app 을 다시 띄우면 여기에 끝 4자리만 보입니다. 필요한 권한은 transcribe:StartStreamTranscriptionWebSocket 입니다.</p>}
             <p className="note">한국어는 Transcribe 자체 개인정보 마스킹을 지원하지 않아 WiseN 마스킹이 그대로 적용됩니다. 녹취 음성이 AWS 로 전송되므로 고객사 녹취는 외부 전송 허용 여부를 먼저 확인하세요. 연결에 실패하면 다른 STT 로 넘기지 않고 상담 화면에 알립니다.</p>
           </>}
           <div className="row">
-            <button className="pri" disabled={busy !== '' || !trDirty} onClick={saveTr}>{busy === 'tsave' ? '저장 중…' : '저장 · 바로 적용'}</button>
+            <button className="pri" disabled={busy !== '' || (!trDirty && !(ak.id && ak.secret))} onClick={() => saveTr()}>{busy === 'tsave' ? '저장 중…' : '저장 · 바로 적용'}</button>
+            {tr.browserKeys && data?.transcribe?.keySet && <button disabled={busy !== ''} onClick={() => saveTr(true)}>키 지우기</button>}
             {tr.provider === 'transcribe' && <button disabled={busy !== '' || !data?.transcribe?.keySet} onClick={testTr}>{busy === 'ttest' ? '시험 중…' : 'Transcribe 연결 시험'}</button>}
           </div>
         </div>}

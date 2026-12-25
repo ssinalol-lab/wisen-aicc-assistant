@@ -5,6 +5,7 @@
  * - 변경(저장·확정 등): 이 브라우저 메모리에만 반영한다. 새로고침하면 처음 상태로 돌아간다.
  */
 import * as live from './live'
+import * as TR from './transcribe'
 import * as AS from './assist'
 import * as DICT from './dict'
 type Ev = { type: string; callId: string; seq: number; data: any }
@@ -221,13 +222,15 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     if (rest === '/recommend-events' && method === 'POST') return ok(clone(recEvent(s.id, body)))
     if (rest === '/recommend-logs') return ok(clone(recLogs.filter((r) => r.callId === s.id)))
     if (rest === '/recording' && method === 'POST') {
-      if (!live.on.stt()) return err(400, '녹취 STT 는 통합 어드민 > 시스템 > 엔진 연동 설정에서 POC 서버 주소·웹 전용 API Key 를 넣고 실시간 STT 를 켜면 쓸 수 있습니다')
+      const trOn = TR.chosen()
+      if (trOn && !TR.active()) return err(400, 'Amazon Transcribe 를 쓰려면 통합 어드민 > 시스템 > 엔진 연동 설정에서 이 탭에 AWS 키를 넣으세요 (키는 파일에 저장되지 않습니다)')
+      if (!trOn && !live.on.stt()) return err(400, '녹취 STT 는 통합 어드민 > 시스템 > 엔진 연동 설정에서 POC 서버 주소·웹 전용 API Key 를 넣고 실시간 STT 를 켜면 쓸 수 있습니다')
       const fd = body instanceof FormData ? body : null, tx = fd?.get('tx'), rx = fd?.get('rx')
       if ((tx instanceof Blob) !== (rx instanceof Blob)) return err(400, 'tx(상담사)와 rx(고객) 파일을 둘 다 주세요')
       let f: any = fd?.get('file')
-      if (tx instanceof Blob && rx instanceof Blob) { try { f = await pairWav(tx, rx, live.poc().customerChannel !== 'right') } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) } }
+      if (tx instanceof Blob && rx instanceof Blob) { try { f = await pairWav(tx, rx, (trOn ? TR.cfg().customerChannel : live.poc().customerChannel) !== 'right') } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) } }
       if (!(f instanceof Blob)) return err(400, '단독 HTML 데모에서는 녹취 파일만 쓸 수 있습니다 (URL 은 서버 필요)')
-      try { return ok(await s.liveCall().start(f, Number((body as FormData).get('speed') || 1))) } catch (e: any) { return err(400, '오디오를 읽지 못했습니다: ' + e.message) }
+      try { return ok(await s.liveCall().start(f, Number((body as FormData).get('speed') || 1))) } catch (e: any) { return err(400, /AWS|Transcribe|서명/.test(e.message) ? e.message : '오디오를 읽지 못했습니다: ' + e.message) }
     }
     return ok({ ok: true })
   }
@@ -293,11 +296,13 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     return ok(rows.filter((e: any) => (!ag || e.agentId === ag) && (!kd || e.kind === kd) && (!cd || String(e.typeCode || '').startsWith(cd)) && (ad == null || ad === '' || String(e.adopted) === ad)).slice(0, lim))
   }
   // 엔진 연동 설정: 이 브라우저에만 저장, 브라우저가 POC 서버를 직접 부른다
-  if (p === '/admin/engine-link' && method === 'GET') return ok(live.view())
-  if (p === '/admin/engine-link' && method === 'PUT') { try { return ok(live.save(body, user())) } catch (e: any) { return err(400, e.message) } }
+  if (p === '/admin/engine-link' && method === 'GET') return ok({ ...live.view(), transcribe: TR.view() })
+  if (p === '/admin/engine-link' && method === 'PUT') { try { const ch = TR.save(body); const r = live.save(body, user()); return ok({ ...r, transcribe: TR.view(), changed: [...ch, ...(r.changed || [])] }) } catch (e: any) { return err(400, e.message) } }
+  if (p === '/admin/engine-link/transcribe-test' && method === 'POST') return ok(await TR.probe())
   if (p === '/admin/engine-link/qa-test' && method === 'POST') { try { return ok(await live.qaTest(body)) } catch (e: any) { return err(400, e.message) } }
   if (p === '/admin/engine-link/test' && method === 'POST') return ok(await live.test(body, get('/consult-types')?.[1] || []))
-  if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), poc: { stt: live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
+  if (p === '/system/engines' && method === 'GET' && TR.chosen()) { const r = get(p), j = { ...(r?.[1] || {}) }, c = TR.cfg(); j.stt = { mode: 'transcribe', label: 'Amazon Transcribe', region: c.region, sampleRate: c.sampleRate, customerChannel: c.customerChannel, agentChannel: c.customerChannel === 'right' ? 0 : 1, keySet: TR.active() }; return ok(j) }
+  if (p === '/system/status' && method === 'GET') { const r = get(p); return ok({ ...(r?.[1] || {}), sttEngine: TR.chosen() ? 'transcribe' : 'wisen', poc: { stt: !TR.chosen() && live.on.stt(), classify: live.on.classify(), summarize: live.on.summarize() } }) }
   // 지식·상담유형 추가·수정·삭제와 BMT 원본 복구 (이 브라우저에서만 반영, 원본은 녹화본)
   if (p === '/kms/baseline' && method === 'GET') return ok(baselineDiff())
   if (p === '/kms:restore-baseline' && method === 'POST') { const d = baselineDiff(); local.delete('* /kms'); local.delete('* /consult-types'); termCache = null; return ok({ ok: true, restored: d }) }
