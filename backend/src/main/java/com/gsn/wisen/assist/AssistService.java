@@ -133,6 +133,7 @@ public class AssistService {
             }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", r.id); m.put("action", r.action); m.put("category", r.category); m.put("why", why);
+            if (sp > 0) m.put("typed", true); // 유형 규칙 (공통 규칙은 표시 없음)
             doc(m, r.kmsNo); out.add(m);
         }
         return out;

@@ -60,6 +60,8 @@ public class CallService {
         public final List<Map<String, Object>> segments = new ArrayList<>();
         public final List<Line> lines = new ArrayList<>();
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
+        /** 마지막으로 나온 유형 규칙 할 일과 그 유형 (0건일 때 유지용) */
+        volatile List<Map<String, Object>> nbaKeep; volatile String nbaKeepCode = "";
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
         /** 통화 종료 때 통화 전체로 정한 자동 유형(1·2순위). 상담사 선택을 되돌리면 이것으로 돌아간다 */
@@ -350,12 +352,19 @@ public class CallService {
         for (int i = s.segments.size() - 1; i >= 0; i--) { var g = s.segments.get(i); if ("c".equals(g.get("r")) && g.get("sent") != null) { neg = "neg".equals(g.get("sent")); break; } }
         var sc = assist.scripts(code, s.lines, s.agentName, neg); var nb = assist.nba(code, s.lines, neg);
         a.put("scripts", sc);
-        // 새 유형에 등록된 할 일이 없으면 직전 목록을 '이전 유형 기준'으로 남긴다 (분류가 잠시 흔들려도 목록이 비지 않게)
-        Map<String, Object> prev = a.containsKey("nbaCode") || s.analysis == null ? a : s.analysis; // 내장 분석은 새 맵이라 직전 값은 세션에서
-        if (nb.isEmpty() && prev.get("nba") instanceof List<?> old && !old.isEmpty() && prev.get("nbaCode") instanceof String oc && !oc.isEmpty() && !oc.equals(code)) {
-            a.put("nba", old); a.put("nbaCode", oc);
-            a.put("nbaPrev", Map.of("code", oc, "name", Optional.ofNullable(engine.type(oc)).map(t -> t.s()).orElse(oc)));
-        } else { a.put("nba", nb); a.put("nbaCode", code == null ? "" : code); a.remove("nbaPrev"); }
+        // 유형 규칙의 할 일이 0건이면 마지막으로 나온 유형 규칙 목록을 남기고, 공통 규칙(불만 감지 등)은 그 위에 함께 보인다.
+        // 다른 유형으로 바뀐 경우에만 '이전 유형 기준'을 표시한다 (분류가 잠시 흔들려도 목록이 비지 않게).
+        List<Map<String, Object>> typed = nb.stream().filter(m -> Boolean.TRUE.equals(m.get("typed"))).toList();
+        a.put("nbaCode", code == null ? "" : code); a.remove("nbaPrev");
+        if (!typed.isEmpty()) { s.nbaKeep = typed; s.nbaKeepCode = code == null ? "" : code; a.put("nba", nb); }
+        else if (s.nbaKeep != null && !s.nbaKeep.isEmpty()) {
+            List<Map<String, Object>> show = new ArrayList<>(nb);
+            for (var m : s.nbaKeep) if (show.size() < 4) show.add(m);
+            a.put("nba", show);
+            String oc = s.nbaKeepCode;
+            if (!oc.isEmpty() && !oc.equals(code))
+                a.put("nbaPrev", Map.of("code", oc, "name", Optional.ofNullable(engine.type(oc)).map(t -> t.s()).orElse(oc)));
+        } else a.put("nba", nb);
         if (!log) return;
         assist.logShown(s.id, s.agentId, code, "doc", (List<Map<String, Object>>) a.getOrDefault("recommendations", List.of()));
         assist.logShown(s.id, s.agentId, code, "faq", (List<Map<String, Object>>) a.getOrDefault("faq", List.of()));
