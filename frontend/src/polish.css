@@ -270,4 +270,27 @@ header.top .sys.warn::before{background:#f79009}
 .card.nxt{container:nxtc/inline-size}
 .card.nxt>h2 .r{flex-shrink:0;overflow:visible}
 @container nxtc (max-width:560px){.card.nxt>h2:has(.nbaPrev) .r{display:none}}
-@container nxtc (max-width:360px){.card.nxt>h2 .r{display:none}}
+@container nxtc (max-width:320px){.card.nxt>h2 .r{display:none}}
+/* 카드 접기(최소화): 제목 줄만 남김 · 평소에도 제목 줄을 끌어 옮기기 */
+#wcon .wslot>.blkMin{position:absolute;top:8px;right:8px;z-index:20;width:24px;height:24px;min-height:0;padding:0;display:grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;opacity:.75}
+#wcon .wslot>.blkMin:hover,#wcon .wslot>.blkMin:focus-visible{opacity:1;color:var(--co);border-color:var(--co)}
+#wcon .wslot>.blkMin.dot::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--card)}
+#wcon .wslot>.card>h2{padding-right:30px}
+#wcon .wslot>.mainB>.mtabs{padding-right:34px}
+#wcon .wslot>.card.logC>.ptabs{padding-right:30px}
+#wcon .wslot.s-main>.blkMin{top:9px}
+#wcon .wslot.mov>.card>h2,#wcon .wslot.mov>.mainB>.mtabs,#wcon .wslot.mov>.card>.ptabs{cursor:move}
+#wcon .wslot.mov>.card>h2 :is(button,a,input,label,select),#wcon .wslot.mov>.mainB>.mtabs button{cursor:pointer}
+body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important}
+#wcon .wslot.mini{height:auto!important;min-height:0!important}
+#wcon .wslot.mini>.card,#wcon .wslot.mini>.mainB{flex:none!important;height:46px;overflow:hidden!important}
+#wcon .wslot.mini>.mainB{height:44px}
+#wcon .wslot.mini>.card>:not(h2):not(.ptabs){display:none}
+#wcon .wslot.mini>.mainB>:not(.mtabs){display:none}
+#wcon .wslot.mini>.card.logC:not(.shut){position:static;height:46px}
+/* 평소 크기 손잡이는 옅게 */
+#wcon .wslot:not(.blkE)>.blkR{opacity:.25;transition:opacity .15s}
+#wcon .wslot:not(.blkE):hover>.blkR{opacity:.8}
+#wcon .wslot.blkE>.blkMin{display:none}
+.card.taC>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+.card.taC>h2 .r{min-width:0;overflow:hidden;text-overflow:ellipsis}

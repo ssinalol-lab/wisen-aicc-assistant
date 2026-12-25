@@ -12,8 +12,8 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 export type BlockId = 'tx' | 'nxt' | 'input' | 'main' | 'kms' | 'ta' | 'log'
 export const BLOCK_NAME: Record<BlockId, string> = { tx: 'STT 대화록', nxt: '다음 할 일', input: '발화 직접 입력', main: 'Agent Assist', kms: 'KMS 검색', ta: 'TA 분석 · 상담유형 분류', log: '응답시간 · 처리 이력' }
 type Pos = { x: number; y: number; w: number; h: number }
-type Blk = Partial<Pos> & { z?: number; hide?: boolean }
-export type Layout = { v: 2; b: Partial<Record<BlockId, Blk>> }
+type Blk = Partial<Pos> & { z?: number; hide?: boolean; min?: boolean }
+export type Layout = { v: 2; b: Partial<Record<BlockId, Blk>>; lock?: boolean }
 export const ALL: BlockId[] = ['tx', 'nxt', 'input', 'main', 'kms', 'ta', 'log']
 const MIN_W: Partial<Record<BlockId, number>> = { main: 360, tx: 240 }
 const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260 }
@@ -48,10 +48,11 @@ function norm(v: any): Layout {
         const z = num(x.z, 0, 9999); if (z !== undefined) o.z = Math.round(z)
       }
       if (x.hide && id !== 'main') o.hide = true
+      if (x.min) o.min = true
       if (Object.keys(o).length) b[id] = o
     }
   }
-  return { v: 2, b }
+  return { v: 2, b, ...(v?.lock ? { lock: true } : {}) }
 }
 const cache = (user: string) => { try { return norm(JSON.parse(localStorage.getItem(key(user)) || 'null')) } catch { return structuredClone(EMPTY) } }
 const placed = (l: Layout) => ALL.some((id) => l.b[id]?.x !== undefined)
@@ -86,12 +87,20 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   const front = (id: BlockId, save: boolean) => {
     if (zOf(id) === maxZ() && ALL.filter((x) => zOf(x) === zOf(id)).length === 1) return
     const z = maxZ() + 1
-    if (save) { setTmpZ({}); set((l) => { l.b[id] = { ...l.b[id], z }; return l }) } else setTmpZ((t) => ({ ...t, [id]: z }))
+    if (save) { setTmpZ({}); set((l) => { l.b[id] = { ...l.b[id], z }; return l }); return }
+    // 평소: 누른 카드를 올리되, 그 때문에 절반 넘게 가려질 작은 카드는 그 위에 그대로 남긴다
+    const t: Partial<Record<BlockId, number>> = { ...tmpZ, [id]: z }, a = pos(id); let k = z
+    for (const o of [...ALL].sort((x, y) => zOf(x) - zOf(y))) {
+      if (o === id || lay.b[o]?.hide) continue
+      const q = pos(o), w = Math.min(a.x + a.w, q.x + q.w) - Math.max(a.x, q.x), h = Math.min(a.y + a.h, q.y + q.h) - Math.max(a.y, q.y)
+      if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5) t[o] = ++k
+    }
+    setTmpZ(t)
   }
   /** 처음 화면으로: 자리·크기·순서·숨김 모두 기본 */
   const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
   const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin }
-  const isDefault = !ALL.some((x) => lay.b[x])
+  const isDefault = !ALL.some((x) => lay.b[x]) && !lay.lock
   const hidden = ALL.filter((x) => lay.b[x]?.hide)
   const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? !!lay.b[id]?.hide; set((l) => { l.b[id] = { ...l.b[id], hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
   /** 다른 카드에 절반 넘게 가려진 카드 */
@@ -101,7 +110,8 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     for (const o of ids) if (o !== id && zOf(o) > zOf(id)) { const b = pos(o); const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); if (w > 0 && h > 0) cov += w * h }
     return cov / area > 0.5
   })
-  return { ctx, lay, edit, setEdit, reset, isDefault, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered }
+  const setLock = (on: boolean) => set((l) => { if (on) l.lock = true; else delete l.lock; return l })
+  return { ctx, lay, edit, setEdit, reset, isDefault, setLock, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered }
 }
 
 export function LayoutProvider({ ctx, children }: { ctx: Ctx; children: ReactNode }) { return <C.Provider value={ctx}>{children}</C.Provider> }
@@ -136,23 +146,43 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
   // 새 내용이 오면 카드 맨 위부터 보이게
   useEffect(() => { if (el.current && sig !== undefined) el.current.scrollTop = 0 }, [sig])
   const setRef = (n: HTMLDivElement | null) => { el.current = n; if (typeof ref0 === 'function') ref0(n); else if (ref0) ref0.current = n }
-  const ss: CSSProperties = { left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%`, zIndex: lift ? 900 : c.z(id), minWidth: MIN_W[id] ?? 200, minHeight: MIN_H[id] ?? 100 }
+  const mini0 = !!c.lay.b[id]?.min
+  const ss: CSSProperties = { left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, ...(mini0 ? {} : { height: `${p.h * 100}%`, minHeight: MIN_H[id] ?? 100 }), zIndex: lift ? 900 : mini0 ? 600 + c.z(id) : c.z(id), minWidth: MIN_W[id] ?? 200 }
 
   // 끌기: mode 'm' 옮기기, 'r' 크기 (오른쪽 아래)
-  const start = (mode: 'm' | 'r') => (e: React.PointerEvent) => {
-    if (!c.edit || e.button !== 0) return
-    const n = slot.current, can = n?.parentElement; if (!n || !can) return
-    e.preventDefault(); e.stopPropagation()
+  const b = c.lay.b[id], mini = !!b?.min, movable = c.edit || !c.lay.lock
+  // 접어 둔 동안 새 내용이 오면 제목 줄에 점 표시
+  const [dot, setDot] = useState(false), sig0 = useRef(sig)
+  useEffect(() => { if (sig !== sig0.current) { sig0.current = sig; if (mini) setDot(true) } }, [sig, mini])
+  useEffect(() => { if (!mini) setDot(false) }, [mini])
+  const toggleMin = () => c.set((l) => { l.b[id] = { ...l.b[id], min: !l.b[id]?.min }; if (!l.b[id]!.min) delete l.b[id]!.min; return l })
+  /** 끌기 시작: 이름 막대는 바로, 카드 제목 줄은 4px 넘게 움직였을 때부터 (단추·입력칸 누름은 그대로) */
+  const start = (mode: 'm' | 'r', soft = false) => (e: React.PointerEvent) => {
+    if (!movable || e.button !== 0 || (mode === 'r' && mini)) return
+    const n = slot.current as HTMLDivElement, can = n?.parentElement as HTMLElement; if (!n || !can) return
+    if (soft) {
+      const t = e.target as HTMLElement
+      if (!t.closest('h2,.mtabs,.ptabs') || t.closest('button,a,input,select,textarea,label,[role=tab],.r .badge')) return
+      if (getComputedStyle(n).position !== 'absolute') return
+      const x1 = e.clientX, y1 = e.clientY, pe = e.nativeEvent
+      const mv0 = (ev: PointerEvent) => { if (Math.abs(ev.clientX - x1) + Math.abs(ev.clientY - y1) > 4) { off(); go(pe) } }
+      const off = () => { window.removeEventListener('pointermove', mv0); window.removeEventListener('pointerup', off) }
+      window.addEventListener('pointermove', mv0); window.addEventListener('pointerup', off)
+      return
+    }
+    e.preventDefault(); e.stopPropagation(); go(e.nativeEvent)
+    function go(e: PointerEvent) {
     const W = can.clientWidth || 1, H = can.clientHeight || 1
     const r0 = { x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }, x0 = e.clientX, y0 = e.clientY
     const others = [...can.querySelectorAll<HTMLElement>(':scope>.wslot')].filter((o) => o !== n).map((o) => ({ l: o.offsetLeft, t: o.offsetTop, r: o.offsetLeft + o.offsetWidth, b: o.offsetTop + o.offsetHeight }))
     const xs = [0, W, ...others.flatMap((o) => [o.l, o.r, o.l - GAP, o.r + GAP])], ys = [0, H, ...others.flatMap((o) => [o.t, o.b, o.t - GAP, o.b + GAP])]
     const minW = MIN_W[id] ?? 200, minH = MIN_H[id] ?? 100
     let cur = { ...r0 }
-    n.classList.add('moving'); c.front(id, true)
+    n.classList.add('moving'); c.front(id, true); document.body.classList.add('blkDrag')
     const mv = (ev: PointerEvent) => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0
       if (mode === 'm') cur = { ...r0, x: snap1(r0.x + dx, r0.w, xs, W), y: snap1(r0.y + dy, r0.h, ys, H) }
+      else if (mini) cur = { ...r0, x: snap1(r0.x + dx, r0.w, xs, W), y: snap1(r0.y + dy, r0.h, ys, H) }
       else {
         const sn = (v: number, lines: number[]) => { let b = v, d = SNAP + 1; for (const L of lines) if (Math.abs(v - L) < d) { d = Math.abs(v - L); b = L } return b }
         const rgt = Math.min(W, sn(r0.x + r0.w + dx, xs)), bot = Math.min(H, sn(r0.y + r0.h + dy, ys))
@@ -162,24 +192,27 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     }
     const up = () => {
       window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
-      n.classList.remove('moving')
+      n.classList.remove('moving'); document.body.classList.remove('blkDrag')
       const same = cur.x === r0.x && cur.y === r0.y && cur.w === r0.w && cur.h === r0.h
-      const f = same ? p : { x: cur.x / W, y: cur.y / H, w: Math.min(1, cur.w / W), h: Math.min(1, cur.h / H) }
+      const f = same ? p : { x: cur.x / W, y: cur.y / H, w: Math.min(1, cur.w / W), h: mini ? p.h : Math.min(1, cur.h / H) }
       // React 는 바뀌지 않은 속성을 다시 쓰지 않으므로, 끄는 동안 쓴 px 값을 최종 비율로 직접 바꿔 둔다
-      n.style.left = f.x * 100 + '%'; n.style.top = f.y * 100 + '%'; n.style.width = f.w * 100 + '%'; n.style.height = f.h * 100 + '%'
+      n.style.left = f.x * 100 + '%'; n.style.top = f.y * 100 + '%'; n.style.width = f.w * 100 + '%'; n.style.height = mini ? '' : f.h * 100 + '%'
       if (same) return
       c.set((l) => { c.pin(l); l.b[id] = { ...l.b[id], ...f }; return l })
     }
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+    }
   }
-  return <div ref={slot} className={'wcol wslot s-' + id + (c.edit ? ' blkE' : '')} id={id === 'tx' ? 'wL' : id === 'main' ? 'wC' : id === 'kms' ? 'wR' : undefined} style={ss}
-    onPointerDownCapture={() => c.front(id, c.edit)}>
+  return <div ref={slot} className={'wcol wslot s-' + id + (c.edit ? ' blkE' : '') + (mini ? ' mini' : '') + (movable ? ' mov' : '')} id={id === 'tx' ? 'wL' : id === 'main' ? 'wC' : id === 'kms' ? 'wR' : undefined} style={ss}
+    onPointerDownCapture={() => c.front(id, c.edit)} onPointerDown={start('m', true)}>
     {c.edit && <div className="blkBar" onPointerDown={start('m')} title="끌어서 옮기기">
       <span className="grip">⋮⋮ {BLOCK_NAME[id]}</span>
+      <button type="button" className="hideB" onPointerDown={(e) => e.stopPropagation()} onClick={toggleMin} title={mini ? '펼치기' : '제목 줄만 남기고 접기'}>{mini ? '펼치기' : '접기'}</button>
       {id !== 'main' && <button type="button" className="hideB" onPointerDown={(e) => e.stopPropagation()} onClick={() => c.set((l) => { l.b[id] = { ...l.b[id], hide: true }; return l })} title="이 블록 숨기기 (오른쪽 클릭 메뉴나 편집 막대에서 다시 보이기)">숨기기</button>}
     </div>}
     <div {...r2} ref={setRef} data-blk={id} className={className + ' fixh'} style={style}>{children}</div>
-    {c.edit && <div className="blkR" onPointerDown={start('r')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
+    {!c.edit && <button type="button" className={'blkMin' + (dot ? ' dot' : '')} onClick={() => { toggleMin(); if (mini) c.front(id, false) }} aria-expanded={!mini} title={mini ? '원래 크기로 펼치기' : '제목 줄만 남기고 접기'} aria-label={BLOCK_NAME[id] + (mini ? ' 펼치기' : ' 접기')}>{mini ? <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg> : <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>}
+    {movable && !mini && <div className="blkR" onPointerDown={start('r')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
   </div>
 }
 
@@ -199,6 +232,7 @@ export function LayoutMenu({ at, ids, L, onClose }: { at: { x: number; y: number
     {ids.map((id) => { const on = !L.lay.b[id]?.hide; return <button key={id} role="menuitemcheckbox" aria-checked={on} disabled={id === 'main'} title={id === 'main' ? 'Agent Assist 는 숨기지 않습니다 (요약 확정이 여기에 있음)' : undefined} onClick={() => { L.toggle(id); onClose() }}><i>{on ? '✓' : ''}</i>{BLOCK_NAME[id]}</button> })}
     <hr />
     <button role="menuitem" onClick={() => { L.setEdit(!L.edit); onClose() }}><i />{L.edit ? '편집 끝내기' : '화면 편집'}</button>
+    <button role="menuitemcheckbox" aria-checked={!!L.lay.lock} onClick={() => { L.setLock(!L.lay.lock); onClose() }} title="켜면 평소에는 카드를 옮기거나 크기를 바꿀 수 없습니다 ([화면 편집]에서는 가능)"><i>{L.lay.lock ? '✓' : ''}</i>배치 잠금</button>
     <button role="menuitem" disabled={L.isDefault} onClick={() => { L.reset(); onClose() }}><i />기본 배치로</button>
   </div>
 }
