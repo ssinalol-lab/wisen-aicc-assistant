@@ -314,6 +314,7 @@ export default function Console({ me }: { me: Me }) {
       {dlg === 'ccap' && <CcapDialog callId={id} onClose={() => setDlg(null)} />}
       {dlg === 'spec' && <SpecDialog onClose={() => setDlg(null)} />}
       {toast && <div className="toast">{toast}</div>}
+      {L.undo && <div className="toast undoT" role="status">{BLOCK_NAME[L.undo]} 카드를 닫았습니다. 오른쪽 클릭 메뉴에서 다시 열 수 있습니다. <button type="button" onClick={L.undoHide}>되돌리기</button><button type="button" className="uX" onClick={L.dropUndo} aria-label="안내 닫기">✕</button></div>}
     </main>
   )
 }

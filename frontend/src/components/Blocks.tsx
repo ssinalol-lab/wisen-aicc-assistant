@@ -77,12 +77,15 @@ type Ctx = {
   front: (id: BlockId, save: boolean) => void
   /** 지금 배치를 모든 카드 좌표로 굳힌다 (처음 옮길 때) */
   pin: (l: Layout) => Layout
+  /** 카드 닫기(숨김) — 잠깐 [되돌리기]를 띄운다 */
+  close: (id: BlockId) => void
 }
 const C = createContext<Ctx | null>(null)
 
 /** 배치는 상담사 계정에 저장한다 (서버 /me/prefs/console-layout, 단독 HTML 은 이 브라우저). 이 브라우저에도 사본을 두어 바로 그린다. */
 export function useLayout(user: string, input: boolean, onErr?: (m: string) => void) {
   const [lay, setLay] = useState<Layout>(() => cache(user))
+  const [undo, setUndo] = useState<BlockId | null>(null), undoT = useRef(0)
   const [edit, setEdit] = useState(false), [tmpZ, setTmpZ] = useState<Partial<Record<BlockId, number>>>({})
   const timer = useRef(0)
   useEffect(() => {
@@ -116,7 +119,8 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   }
   /** 처음 화면으로: 자리·크기·순서·숨김 모두 기본 */
   const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
-  const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin }
+  const close = (id: BlockId) => { set((l) => { l.b[id] = { ...l.b[id], hide: true }; return l }); setUndo(id); clearTimeout(undoT.current); undoT.current = window.setTimeout(() => setUndo(null), 7000) }
+  const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin, close }
   const isDefault = !ALL.some((x) => lay.b[x]) && !lay.lock
   const hidden = ALL.filter((x) => hid(lay, x) && !DEF_HIDE.has(x))
   /** 새 카드를 처음 켤 때: 기본 자리가 이미 켜 둔 다른 새 카드와 겹치면 빈 자리 후보로 옮긴다 (추천 지식이 있는 가운데 위쪽은 마지막 후보) */
@@ -137,7 +141,7 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     return cov / area > 0.5
   })
   const setLock = (on: boolean) => set((l) => { if (on) l.lock = true; else delete l.lock; return l })
-  return { ctx, lay, edit, setEdit, reset, isDefault, setLock, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered }
+  return { ctx, lay, edit, setEdit, reset, isDefault, setLock, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered, undo, undoHide: () => { if (undo) toggle(undo, true); setUndo(null) }, dropUndo: () => setUndo(null) }
 }
 
 export function LayoutProvider({ ctx, children }: { ctx: Ctx; children: ReactNode }) { return <C.Provider value={ctx}>{children}</C.Provider> }
@@ -231,7 +235,7 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
     }
   }
-  return <div ref={slot} className={'wcol wslot s-' + id + (c.edit ? ' blkE' : '') + (mini ? ' mini' : '') + (movable ? ' mov' : '')} id={id === 'tx' ? 'wL' : id === 'main' ? 'wC' : id === 'kms' ? 'wR' : undefined} style={ss}
+  return <div ref={slot} className={'wcol wslot s-' + id + (c.edit ? ' blkE' : '') + (mini ? ' mini' : '') + (movable ? ' mov' : '') + (id !== 'main' ? ' hasX' : '')} id={id === 'tx' ? 'wL' : id === 'main' ? 'wC' : id === 'kms' ? 'wR' : undefined} style={ss}
     onPointerDownCapture={() => c.front(id, c.edit)} onPointerDown={start('m', true)}>
     {c.edit && <div className="blkBar" onPointerDown={start('m')} title="끌어서 옮기기">
       <span className="grip">⋮⋮ {BLOCK_NAME[id]}</span>
@@ -240,6 +244,7 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     </div>}
     <div {...r2} ref={setRef} data-blk={id} className={className + ' fixh'} style={style}>{children}</div>
     {!c.edit && id !== 'log' && <button type="button" className={'blkMin' + (dot ? ' dot' : '')} onClick={() => { toggleMin(); if (mini) c.front(id, false) }} aria-expanded={!mini} title={mini ? '원래 크기로 펼치기' : '제목 줄만 남기고 접기'} aria-label={BLOCK_NAME[id] + (mini ? ' 펼치기' : ' 접기')}>{mini ? <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg> : <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>}
+    {!c.edit && id !== 'main' && <button type="button" className="blkX" onClick={() => c.close(id)} title="카드 닫기 (오른쪽 클릭 메뉴에서 다시 열기)" aria-label={BLOCK_NAME[id] + ' 닫기'}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button>}
     {movable && !mini && <div className="blkR" onPointerDown={start('r')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
   </div>
 }
