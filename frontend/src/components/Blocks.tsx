@@ -25,7 +25,7 @@ const GAP = 12, SNAP = 8
 
 /** 기본 배치 (세 칸 모습). 발화 직접 입력 카드가 있으면 왼쪽을 나눈다. */
 export function defaults(input: boolean): Record<BlockId, Pos> {
-  const L = { x: 0, w: 0.29 }, C = { x: 0.302, w: 0.458 }, R = { x: 0.772, w: 0.228 }
+  const L = { x: 0, w: 0.29 }, C = { x: 0.297, w: 0.468 }, R = { x: 0.772, w: 0.228 }
   return {
     tx: { ...L, y: 0, h: input ? 0.47 : 0.685 },
     nxt: { ...L, y: input ? 0.485 : 0.70, h: input ? 0.30 : 0.30 },
@@ -38,7 +38,7 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     chk: { x: 0.53, y: 0.40, w: 0.23, h: 0.58 },
     memo: { x: 0.31, y: 0.56, w: 0.22, h: 0.42 },
     hist: { x: 0.535, y: 0.60, w: 0.225, h: 0.38 },
-    notice: { x: 0.302, y: 0.90, w: 0.458, h: 0.075 },
+    notice: { x: 0.297, y: 0.90, w: 0.468, h: 0.075 },
     risk: { x: 0.31, y: 0.60, w: 0.22, h: 0.38 },
     chat: { x: 0.52, y: 0.06, w: 0.24, h: 0.52 },
   }
