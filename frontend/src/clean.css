@@ -4,11 +4,12 @@
 /* ── 위 메뉴 바 ── */
 #root header.top{gap:18px}
 #root header.top .nav{gap:2px}
-#root header.top .nav button{background:none;border:0;border-radius:0;box-shadow:none;color:#b7c8c3;font-weight:600;padding:0 12px;min-height:52px;position:relative}
-#root header.top .nav button[aria-pressed=true]{color:#fff;font-weight:700;background:none}
-#root header.top .nav button[aria-pressed=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:#3cc7ad}
-#root header.top .nav button:not([aria-pressed=true]):hover{color:#fff;background:none}
-#root header.top .nav .ic{display:none}
+#root header.top .nav{gap:4px}
+#root header.top .nav button{display:inline-flex;align-items:center;gap:7px;background:none;border:0;border-radius:8px;box-shadow:none;color:#c3d2ce;font-weight:600;padding:0 12px;min-height:34px}
+#root header.top .nav button .ic{width:16px;height:16px;color:#9fb5af}
+#root header.top .nav button[aria-pressed=true]{color:#fff;font-weight:700;background:rgba(255,255,255,.1)}
+#root header.top .nav button[aria-pressed=true] .ic{color:#7ee0cd}
+#root header.top .nav button:not([aria-pressed=true]):hover{color:#fff;background:rgba(255,255,255,.06)}
 #root header.top .sys{background:none;border:0;padding:0;color:#b7c8c3;font-size:12px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
 #root header.top .sys::before{content:"";width:7px;height:7px;border-radius:50%;background:#3cc7ad;flex:none}
 #root header.top .sys.warn{color:#fbd38d}#root header.top .sys.warn::before{background:#f79009}
@@ -35,15 +36,14 @@
 
 /* ── 카드 제목 줄: 색 상자 아이콘 없이 같은 모양 ── */
 #wcon .card>h2::before,#wcon .mainB>.card>h2::before{display:none}
-#wcon .card>h2 .hic{display:none}
 #wcon .card>h2{font-size:15px;font-weight:700;color:var(--ink);gap:8px}
 #wcon .card>h2 .sub{color:var(--faint);font-weight:500}
 /* 같은 뜻의 표시가 겹치지 않게: 통화 상태는 통화 바에, 엔진 상태는 위 메뉴 바에 */
 #wcon .card>h2 .badge.live{display:none}
 #wcon .card.nxt>h2 .r .badge.g{display:none}
 /* 다음 할 일: 초록 굵은 테두리·연초록 제목 띠를 없애고 다른 카드와 같게 */
-#wcon .wcol>.card.nxt.hot{border:1px solid var(--line);background:var(--card)}
-#wcon .card.fixh.nxt.hot>h2{background:none;color:var(--ink);font-size:15px}
+#wcon .wcol>.card.nxt.hot{border:2px solid var(--acc);background:var(--card)}
+#wcon .card.fixh.nxt.hot>h2{color:var(--ink);font-size:15px}
 #wcon .wcol>.card.nxt.hot .nba{border:0;border-left:0;background:var(--soft);border-radius:10px}
 #wcon .wcol>.card.nxt.hot .nbal li:first-child:not(.done){box-shadow:inset 0 0 0 1px var(--soft2);background:var(--card)}
 /* 종류 표시(업무지식·스크립트·FAQ·확인/처리/안내·단계)는 색 대신 회색 글자 */
@@ -70,3 +70,29 @@
 #wcon .cands li.on :is(.nm,.rk,b){color:var(--accD)}
 :root[data-theme=dark] #wcon :is(.mtabs button small.nw,button.pri){background:#066356;border-color:#066356;color:#fff}
 #sub+#wcon{height:calc(100vh - 60px - 43px)}
+
+/* ── v2 (Figma "상담 지원 · 정리안 v2", 12/25): 제목 줄 = 한 색 선 아이콘 + 옅은 바탕 띠, 배경과 카드 경계 진하게 ── */
+:root{--hdB:#f3f6f5;--hdL:#dfe7e3;--hdH:#e5f3ef;--hdHL:#bfe3db}
+:root[data-theme=dark]{--hdB:#22332f;--hdL:#344741;--hdH:#1d4038;--hdHL:#2f5a50}
+:root:not([data-theme=dark]){--line:#c9d5d0}
+:root:not([data-theme=dark]) body,:root:not([data-theme=dark]) #wcon{background:#e2e9e6}
+:root:not([data-theme=dark]) #wcon :is(.wcol>.card,#wC .mainB>.card,#wC .mtabs button){border-color:#c9d5d0}
+:root:not([data-theme=dark]) #wcon .wcol>.card,:root:not([data-theme=dark]) #wC .mainB>.card{box-shadow:0 1px 2px rgba(13,38,31,.07),0 4px 12px -2px rgba(13,38,31,.08)}
+#wcon .wcol>.card:has(>h2){padding-top:0}
+#wcon .wcol>.card>h2{position:sticky;top:0;z-index:3;margin-top:0;padding:11px 0 10px;min-height:44px;background:var(--hdB);
+  box-shadow:0 1px 0 var(--hdL),40px 1px 0 var(--hdL),-40px 1px 0 var(--hdL),0 0 0 40px var(--hdB);clip-path:inset(-40px -40px -1px -40px)}
+#wcon .wcol>.card.nxt.hot>h2{background:var(--hdH);box-shadow:0 1px 0 var(--hdHL),40px 1px 0 var(--hdHL),-40px 1px 0 var(--hdHL),0 0 0 40px var(--hdH)}
+#wcon .card>h2 .hic{display:inline-flex;flex:0 0 auto;width:auto;height:auto;background:none!important;color:var(--acc)!important;border-radius:0}
+#wcon .card>h2 .hic .ic{width:17px;height:17px}
+#wcon [data-blk=risk]>h2 .hic{color:var(--bad)!important}
+#wcon .wcol>.card>h2+*{margin-top:12px}
+/* 고르지 않은 탭은 배경보다 한 단계 밝게 */
+:root:not([data-theme=dark]) #wC .mtabs button:not([aria-selected=true]){background:#edf2f0}
+#wcon .wcol>.card>h2{padding-right:34px}
+#wcon .wcol>.card.logC{background:var(--hdB)}
+#wcon .wcol>.card>h2{padding-top:9px;padding-bottom:8px;min-height:40px}
+#wcon .wcol>.card>h2+*{margin-top:10px}
+#wcon .wcol>.card[data-blk=risk]>h2+*{margin-top:8px}
+/* 공지·뉴스는 한 줄 띠라 제목 줄 바탕을 두지 않는다 */
+#wcon .wcol>.card[data-blk=notice]{padding-top:8px}
+#wcon .wcol>.card[data-blk=notice]>h2{position:static;background:none;box-shadow:none;clip-path:none;padding:0 0 0 0;min-height:0}

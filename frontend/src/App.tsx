@@ -43,6 +43,7 @@ const APP: Menu[] = [
   { n: '품질 관리', tabs: [['/qa', 'AI QA 결과'], ['/coach', '코칭 현황', 'coach'], ['/rubric', '평가기준 (루브릭)', 'rubric']] },
 ]
 
+const NAV_IC: Record<string, IcName> = { '대시보드': 'grid', '상담 지원': 'headset', '품질 관리': 'clip' }
 /** 통합 어드민 웹(운영·관리자 화면) */
 const ADMIN: Menu[] = [
   { n: '사용자·권한', feat: 'users', tabs: [['/admin/users', '사용자'], ['/admin/roles', '역할 권한']] },
@@ -133,9 +134,9 @@ export default function App() {
         {isAdmin && <span className="adm">ADMIN</span>}
         {authed && !isAdmin && menus.length > 0 && <nav className="nav">
           {menus.map((m) => (
-            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{m.n}</button>
+            <button key={m.n} aria-pressed={m === group} onClick={() => nav(m.tabs[0][0])}>{NAV_IC[m.n] && <Ic n={NAV_IC[m.n]} />}{m.n}</button>
           ))}
-          <button className="navA" onClick={() => nav(home || '/admin')}>통합 어드민</button>
+          <button className="navA" onClick={() => nav(home || '/admin')}><Ic n="sliders" />통합 어드민</button>
         </nav>}
         <span className="sp" />
         {(() => {
