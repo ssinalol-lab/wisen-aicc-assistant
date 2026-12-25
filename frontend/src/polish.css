@@ -492,3 +492,5 @@ tr.clk{cursor:pointer}
 
 /* 신규 지식 후보 */
 .kcL{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:13px}
+.monV .rkG{margin:0;gap:4px;flex:none}.monV .rkR{display:flex;flex-wrap:wrap;gap:2px 16px}.monV .rkR li{gap:5px}
+.rkS .row button{flex:0 0 auto;min-width:88px}.rkS .note{margin-bottom:12px}

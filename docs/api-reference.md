@@ -17,6 +17,15 @@
 | AI 엔진 계약 | `DELETE /kms/{kmsNo}`(엔진 색인에서 삭제) 추가. 백엔드가 KMS 등록·수정·삭제·복구 때 엔진 `/kms/index`·`DELETE /kms/{n}`, 상담유형 변경 때 `/kms/sync` 를 부름 |
 | 개인정보 마스킹 | `/admin/mask-rules`(목록·추가·수정·삭제, 수정은 sys), `/admin/mask-rules/test`. 전사 마스킹과 AI QA 개인정보 판정이 DB `mask_rule` 규칙을 씀(고객사 Q23 대상 포함 10개) |
 
+**2026-12-25 추가분**
+
+| 구분 | 변경 |
+|---|---|
+| 민원 위험도 | `GET·PUT /api/v1/admin/risk-setting`, `POST /api/v1/admin/risk-setting/test`(예시 대화 점수 계산), 위험 감지 규칙에 `weight`. analysis 이벤트 `ta.risk`, 상담사 요약과 모니터링 목록에 `risk`(점수·단계·이유) |
+| 유사 상담 사례 | `GET /api/v1/calls/{id}/similar-cases`. 마스킹한 문의·처리·결과를 돌려주고 QA 점수는 넣지 않음 |
+| 신규 지식 후보 | `GET /api/v1/admin/kms-candidates`, `POST .../run`, `PUT .../{id}`, `POST .../{id}/approve`, `POST .../{id}/reject` |
+| AI 엔진 계약 | `POST /kms/draft`(지식 후보 초안) 추가. 실패하면 백엔드가 규칙 초안을 만듦 |
+
 **2026-12-19 판 변경점 (2026-12-16 판 대비)**
 
 | 구분 | 변경 |
