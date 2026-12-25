@@ -62,6 +62,8 @@ public class CallService {
         public Map<String, Object> analysis, summary, qa; public ScheduledFuture<?> task;
         /** 마지막으로 나온 유형 규칙 할 일과 그 유형 (0건일 때 유지용) */
         volatile List<Map<String, Object>> nbaKeep; volatile String nbaKeepCode = "";
+        /** 상담 메모 (개인정보 마스킹 후 저장) */
+        public volatile String memo = "";
         /** 상담사가 고른 상담유형 (null = AI 자동). {code, large, middle, small, by, at} */
         public volatile Map<String, Object> chosenType;
         /** 통화 종료 때 통화 전체로 정한 자동 유형(1·2순위). 상담사 선택을 되돌리면 이것으로 돌아간다 */
@@ -102,7 +104,7 @@ public class CallService {
         m.put("status", s.status); m.put("playing", s.playing); m.put("ended", s.ended); m.put("customer", s.customer); m.put("source", s.src);
         m.put("speed", s.speed); m.put("seq", s.seq); m.put("scriptLength", s.script.size()); m.put("position", s.idx);
         m.put("startedAt", s.startedAt); m.put("segments", s.segments); m.put("analysis", s.analysis); m.put("summary", s.summary); m.put("qa", s.qa);
-        m.put("timings", s.timings);
+        m.put("timings", s.timings); m.put("memo", s.memo);
         return m;
     }
 
@@ -828,6 +830,14 @@ public class CallService {
         return m;
     }
 
+    /** 상담 메모 저장: 개인정보 마스킹 규칙을 적용해 보관한다. 요약을 확정하면 상담 기록에 함께 남는다 */
+    public Map<String, Object> saveMemo(Session s, String text) {
+        String t = text == null ? "" : text.length() > 4000 ? text.substring(0, 4000) : text;
+        var mk = Text.mask(t); s.memo = mk.text();
+        if (s.summary != null && Boolean.TRUE.equals(s.summary.get("confirmed"))) { s.summary.put("memo", s.memo); repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); }); }
+        return Map.of("memo", s.memo, "masked", mk.count());
+    }
+
     public record SummaryInput(String inquiry, String action, String result) {}
 
     public Map<String, Object> confirmSummary(Session s, SummaryInput in) {
@@ -835,6 +845,7 @@ public class CallService {
         boolean edited = !Objects.equals(in.inquiry(), s.summary.get("inquiry")) || !Objects.equals(in.action(), s.summary.get("action")) || !Objects.equals(in.result(), s.summary.get("result"));
         s.summary.put("inquiry", in.inquiry()); s.summary.put("action", in.action()); s.summary.put("result", in.result());
         s.summary.put("edited", edited || Boolean.TRUE.equals(s.summary.get("edited"))); s.summary.put("confirmed", true);
+        if (!s.memo.isBlank()) s.summary.put("memo", s.memo);
         repo.findById(s.id).ifPresent(e -> { e.summaryJson = json.writeValueAsString(s.summary); repo.save(e); });
         audit.log(s.agentId, "call", "요약 확정" + (edited ? " (상담사 수정)" : "") + ": " + s.id);
         return ccapPreview(s);

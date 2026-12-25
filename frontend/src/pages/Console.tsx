@@ -18,7 +18,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk'])
+const READY = new Set<BlockId>(['chk', 'memo'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -151,7 +151,7 @@ export default function Console({ me }: { me: Me }) {
           </>}
           {main === 'sum' && <div className="card grow">
             <h2 className="ai"><HIc n="file" />AI Summary<span className="r">{snap.summary ? <>{snap.summary.confirmed ? <span className="badge g dot">확정</span> : <span className="badge w dot">초안</span>} {ms(snap.summary.ms)} · {snap.summary.by === 'poc' ? 'WiseN sLLM (POC)' : snap.summary.by === 'sllm' || snap.summary.by === 'engine' ? 'WiseN sLLM' : '규칙 엔진'}</> : <span className="badge w dot">요약 중</span>}</span></h2>
-            <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
+            <div className="scroll sum">{snap.summary ? <SummaryEditor snap={snap} onCcap={() => setDlg('ccap')} say={say} memo={memoOf(id)} /> : <p className="empty">문의·처리·결과를 정형 포맷으로 요약하는 중입니다.</p>}</div>
           </div>}
           {main === 'qa' && !isAgent && <div className="card grow qac">
             <h2 className="c-ok"><HIc n="clip" />AI QA · 평가 결과 <span className="r">{snap.qa ? <button className="ghost sm" onClick={() => nav(`/qa/${id}`)}>상세 보기 ›</button> : '채점 중'}</span></h2>
@@ -179,6 +179,11 @@ export default function Console({ me }: { me: Me }) {
           <Block id="chk" className="card xc chkC" sig={(a.checks || []).map((x) => x.st).join('')}>
             <h2 className="c-ok"><HIc n="checks" />필수 안내 체크리스트 <span className="sub">통화 중 자동 확인</span></h2>
             <LiveChecks snap={snap} />
+          </Block>)
+      case 'memo': return (
+          <Block id="memo" className="card xc memoC">
+            <h2><HIc n="file" />상담 메모 <span className="sub">이 통화에만 · 자동 저장</span></h2>
+            <MemoCard callId={id} init={snap.memo || ''} ended={!!snap.summary?.confirmed} />
           </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
@@ -458,7 +463,7 @@ function RecCard({ r, top, callId, words, say, pinned, isNew, old, onPin, onOpen
 }
 
 /** copy: 항목마다 복사 아이콘. onFill: CCAP 입력칸에 반영(iframe 모드, 체크한 후속 조치 포함한 값). */
-export function SummaryEditor({ snap, onCcap, say, copy, onFill }: { snap: Snapshot; onCcap?: () => void; say: (m: string) => void; copy?: boolean; onFill?: (v: { inquiry: string; action: string; result: string }) => void }) {
+export function SummaryEditor({ snap, onCcap, say, copy, onFill, memo }: { snap: Snapshot; onCcap?: () => void; say: (m: string) => void; copy?: boolean; onFill?: (v: { inquiry: string; action: string; result: string }) => void; memo?: string }) {
   const s = snap.summary!
   const [v, setV] = useState({ inquiry: s.inquiry, action: s.action, result: s.result })
   const [note, setNote] = useState(s.confirmed ? '확정됨' : '상담사가 고친 내용은 확정 시 수정 이력으로 남습니다.')
@@ -481,6 +486,7 @@ export function SummaryEditor({ snap, onCcap, say, copy, onFill }: { snap: Snaps
   return <>
     <label>문의 내용{copy && <CopyBtn text={v.inquiry} what="문의 내용" say={say} />}</label><textarea value={v.inquiry} onChange={(e) => setV({ ...v, inquiry: e.target.value })} />
     <label>처리 내용{copy && <CopyBtn text={v.action} what="처리 내용" say={say} />}</label><textarea value={v.action} onChange={(e) => setV({ ...v, action: e.target.value })} />
+    {(memo || snap.memo || '').trim() && !s.confirmed && <button type="button" className="sm soft memoIn" onClick={() => { const m = (MEMO.get(snap.callId) || snap.memo || '').trim(); if (!m) return; if (v.action.includes(m)) { say('메모가 이미 처리 내용에 들어 있습니다'); return } setV({ ...v, action: (v.action.trim() ? v.action.trim() + '\n' : '') + '[상담 메모] ' + m }) }}>메모를 처리 내용에 넣기</button>}
     <label>상담 결과{copy && <CopyBtn text={withFu().body.result} what="상담 결과(체크한 후속 조치 포함)" say={say} />}</label><textarea value={v.result} onChange={(e) => setV({ ...v, result: e.target.value })} />
     {onFill && <div className="fillR"><button className="pri" onClick={() => onFill(withFu().body)}>CCAP에 반영</button><span className="mute">상담유형·문의·처리 내용을 CCAP 입력칸에 채웁니다. 안 되면 항목 옆 복사 아이콘을 쓰세요.</span></div>}
     <div className="sumX">
@@ -615,6 +621,24 @@ function LiveChecks({ snap }: { snap: Snapshot }) {
     </ul>
     {all.some((x) => x.post) && <p className="note">정확한 안내·핵심 조건 안내는 통화가 끝난 뒤 확인합니다.</p>}
   </>
+}
+
+/** 통화별 메모 (카드를 숨겨도 남도록 화면 밖에 보관). 서버는 개인정보를 마스킹해 저장한다 */
+const MEMO = new Map<string, string>()
+export const memoOf = (callId: string) => MEMO.get(callId) || ''
+function MemoCard({ callId, init, ended }: { callId: string; init: string; ended: boolean }) {
+  const [v, setV] = useState(() => MEMO.get(callId) ?? init), [st, setSt] = useState(''), t = useRef(0)
+  useEffect(() => { const x = MEMO.get(callId) ?? init; setV(x); MEMO.set(callId, x); setSt('') }, [callId]) // eslint-disable-line
+  const save = (x: string) => { window.clearTimeout(t.current); setSt('저장 중…'); t.current = window.setTimeout(() => {
+    api<{ memo: string; masked: number }>(`/calls/${callId}/memo`, { method: 'PUT', json: { text: x } }).then((r) => {
+      if (r.masked > 0 && MEMO.get(callId) === x) { MEMO.set(callId, r.memo); setV(r.memo) }
+      setSt(r.masked > 0 ? `저장됨 · 개인정보 ${r.masked}건 마스킹` : '저장됨')
+    }).catch((e) => setSt('저장하지 못했습니다: ' + e.message)) }, 800) }
+  return <div className="memoB">
+    <textarea value={v} placeholder="통화 중 기억할 내용을 적어 두세요. 요약을 확정할 때 상담 기록에 함께 남습니다. 주민번호·전화번호 같은 개인정보는 저장할 때 마스킹됩니다." aria-label="상담 메모"
+      onChange={(e) => { setV(e.target.value); MEMO.set(callId, e.target.value); save(e.target.value) }} />
+    <p className="note">{st || (ended ? '요약 확정됨 · 고치면 상담 기록에도 반영됩니다' : 'AI Summary 의 [메모를 처리 내용에 넣기]로 요약에 옮길 수 있습니다')}</p>
+  </div>
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

@@ -41,6 +41,8 @@ export interface Snapshot {
   segments: Segment[]; analysis: Analysis | null; summary: Summary | null; qa: QaResult | null; timings: Timing[]
   /** 채점 엔진이 없어 AI QA 를 하지 않는 통화 (단독 HTML 녹취 STT 등): 이유 */
   qaOff?: string
+  /** 상담 메모 (마스킹 후) */
+  memo?: string
 }
 export interface CallEvent { type: string; callId: string; seq: number; at: string; data: any }
 

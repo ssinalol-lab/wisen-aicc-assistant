@@ -215,9 +215,10 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     if (rest === ':end') { if (s.live) await s.live.endCall(); else s.end(); return ok({ ok: true }) }
     if (rest === '/utterance' && method === 'POST') { s.liveCall().utterance(body?.r === 'a' ? 'a' : 'c', String(body?.t || '')); return ok({ ok: true }) }
     if (rest === '/recording:stop') { s.live?.stop(); return ok({ ok: true }) }
+    if (rest === '/memo' && method === 'PUT') { const m = DICT.mask(String(body?.text ?? '').slice(0, 4000)); (s.snap as any).memo = m.text; if (s.snap.summary?.confirmed) (s.snap.summary as any).memo = m.text; return ok({ memo: m.text, masked: m.count }) }
     if (rest === '/classification') { try { return ok(s.choose(body?.code ?? null)) } catch (e: any) { return err(400, e.message) } }
     if (rest === '/ccap-preview') { const c = clone(s.rec.ccap); if (s.snap.summary) { c.summary = { inquiry: s.snap.summary.inquiry, action: s.snap.summary.action, result: s.snap.summary.result }; if (s.snap.summary.consultType) c.consultType = s.snap.summary.consultType } return ok(c) }
-    if (rest === '/summary') { const sm = { ...s.snap.summary, ...body, confirmed: true, edited: true }; s.snap.summary = sm; bus.emit({ type: 'summary_draft', callId: s.id, seq: ++s.seq, data: sm }); s.snap.seq = s.seq; return s.rec.ccap ? handle('GET', new URL(url.origin + '/api/v1/calls/' + s.id + '/ccap-preview'), null) : ok({ ok: true }) }
+    if (rest === '/summary') { const sm: any = { ...s.snap.summary, ...body, confirmed: true, edited: true }; if ((s.snap as any).memo) sm.memo = (s.snap as any).memo; s.snap.summary = sm; bus.emit({ type: 'summary_draft', callId: s.id, seq: ++s.seq, data: sm }); s.snap.seq = s.seq; return s.rec.ccap ? handle('GET', new URL(url.origin + '/api/v1/calls/' + s.id + '/ccap-preview'), null) : ok({ ok: true }) }
     if (rest === '/feedback') { if (body?.kmsNo != null) for (const k of ['doc', 'faq']) recEvent(s.id, { kind: k, ref: body.kmsNo, action: 'vote', value: body.vote ?? body.value ?? 1 }); return ok({ [body?.kmsNo]: 1 }) }
     if (rest === '/recommend-events' && method === 'POST') return ok(clone(recEvent(s.id, body)))
     if (rest === '/recommend-logs') return ok(clone(recLogs.filter((r) => r.callId === s.id)))

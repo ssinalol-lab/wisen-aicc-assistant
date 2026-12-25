@@ -63,6 +63,12 @@ public class CallController {
     @PutMapping("/{id}/summary")
     public Map<String, Object> summary(@PathVariable String id, @RequestBody CallService.SummaryInput in) { return calls.confirmSummary(calls.get(id), in); }
 
+    public record MemoInput(String text) {}
+
+    @io.swagger.v3.oas.annotations.Operation(summary = "상담 메모 저장 (개인정보 마스킹 후 보관, 요약 확정 시 상담 기록에 포함)", description = "권한: console")
+    @PutMapping("/{id}/memo")
+    public Map<String, Object> memo(@PathVariable String id, @RequestBody MemoInput in) { acc.require("console"); return calls.saveMemo(calls.get(id), in.text()); }
+
     @io.swagger.v3.oas.annotations.Operation(summary = "CCAP 저장 데이터 미리보기", description = "권한: console")
     @GetMapping("/{id}/ccap-preview")
     public Map<String, Object> ccap(@PathVariable String id) { return calls.ccapPreview(calls.get(id)); }
