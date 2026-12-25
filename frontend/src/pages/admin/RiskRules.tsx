@@ -16,7 +16,7 @@ export default function RiskRules({ me }: { me: { role: string } }) {
   const rows = data || []
   return <>
     <HeadActions><span className="badge p">{rows.length}개 이유</span>{!ro && <button onClick={() => { setEdit({ name: '', keywords: '', excludes: '', active: true, sort_no: rows.length + 1 }); setMsg(''); setSure(false) }}><Ic n="plus" />이유 추가</button>}</HeadActions>
-    <div className="page ntcP">
+    <div className="page ntcP rrP">
       <div className="card">
         <p className="note" style={{ marginTop: 0 }}>고객이 말한 문장(개인정보 마스킹 뒤, STT 인식 의심 문장 제외)에 단어가 들어 있으면 그 상담사의 팀장과 QA·관리자에게 바로 알립니다. 고객 부정 감정이 3번 이어지는 경우(심한 불만)는 단어와 관계없이 알립니다. 외부 메일·문자로는 보내지 않습니다. 단어 일부만 같아도 걸리므로(예: '업데이트' 안의 '데이트') 짧은 단어보다 구체적인 표현을 쓰고, 걸리면 안 되는 말은 제외 표현에 넣으세요.{ro && ' 감지 단어는 모든 팀에 같이 적용되어 QA 담당·관리자만 고칠 수 있습니다.'}</p>
         {msg && <p className="note">{msg}</p>}

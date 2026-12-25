@@ -19,10 +19,13 @@ export function RiskToasts({ userId }: { userId: string }) {
   const byCall = new Map<string, any[]>()
   for (const a of data || []) if (!closed.includes(tag(a))) byCall.set(a.callId, [...(byCall.get(a.callId) || []), a])
   const groups = [...byCall.values()]
-  const list = groups.slice(0, 3)
+  const list = groups.slice(0, 2)
   // 상담사 문의: 모니터링에서 이미 보고 있는 통화는 빼고
-  const asks = (inbox || []).filter((m) => !closed.includes('q' + m.id) && !(onMon && m.callId === curCall)).slice(0, 2)
-  const rl = onMon ? [] : list // 위험 알림은 모니터링 화면에 같은 목록이 이미 있다
+  // 모니터링 화면에는 위험 알림·문의가 왼쪽 목록에 이미 있어 띄우지 않는다 (채팅 입력칸을 가리지 않게). 다른 화면에서는 모두 합쳐 2장까지
+  const asks0 = onMon ? [] : (inbox || []).filter((m) => !closed.includes('q' + m.id))
+  const asks = asks0.slice(0, 2)
+  const rl = onMon ? [] : list.slice(0, Math.max(0, 2 - asks.length))
+  const more = asks0.length - asks.length + groups.length - rl.length
   if (!rl.length && !asks.length) return null
   const shut = (g: any[]) => setClosed((c) => [...c, ...g.map(tag)])
   const ack = async (g: any[]) => { for (const a of g) { try { await api(`/risk-alerts/${a.id}/ack`, { method: 'POST' }) } catch { /* 목록에서 다시 */ } } qc.invalidateQueries({ queryKey: ['risk-open'] }); qc.invalidateQueries({ queryKey: ['risk-all'] }) }
@@ -40,6 +43,6 @@ export function RiskToasts({ userId }: { userId: string }) {
       {a.text && <p className="q">“{a.text}”</p>}
       <div className="row"><button className="pri sm" onClick={() => { shut(g); nav('/monitor?call=' + encodeURIComponent(a.callId)) }}>코칭 열기</button><button className="sm" onClick={() => ack(g)}>모두 확인</button></div>
     </div> })}
-    {!onMon && groups.length > list.length && <p className="more">다른 통화 {groups.length - list.length}건의 알림이 더 있습니다</p>}
+    {more > 0 && <p className="more">알림 외 {more}건 · 실시간 모니터링에서 모두 보기</p>}
   </div>
 }

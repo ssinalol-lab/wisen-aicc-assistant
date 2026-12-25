@@ -61,7 +61,7 @@ export default function Monitor({ me }: { me: Me }) {
             <div className="monI">
               <span><b>상담유형</b> {cls ? `${cls.middle} › ${cls.small}` : '분류 중'}</span>
               <span><b>고객 감정</b> {ta ? <span className={'badge ' + EMO[ta.emotion]?.[0]}>{ta.emo || EMO[ta.emotion]?.[1]}</span> : '-'}{ta && ta.negCount > 0 && <span className="mute"> 부정 {ta.negCount}회</span>}</span>
-              {a?.nextAction?.text && <span><b>다음 할 일</b> {a.nextAction.text}</span>}
+              {a?.nextAction?.text && <span className="nx" title={a.nextAction.text}><b>다음 할 일</b> {a.nextAction.text}</span>}
             </div>
             {mine.length > 0 && <div className="monAl">{mine.map((r) => <span key={r.id} className={'badge ' + (r.ackAt ? '' : 'b')}><Ic n="alert" />{r.reason}{r.ackAt ? ' · 확인됨' : ''}</span>)}</div>}
             <div className="monTx"><TranscriptView snap={snap} partial={[]} /></div>

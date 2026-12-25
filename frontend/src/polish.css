@@ -363,6 +363,10 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 .card.ntcC>h2{flex:0 0 auto;margin:0!important;padding:0 0!important;position:static!important;padding-right:0!important}
 .card.ntcC>.ntcT,.card.ntcC>.ntcE0{flex:1;min-width:0;margin-right:32px}
 .ntcP:not(:has(>.ntcE)){grid-template-columns:minmax(0,1fr)}
+/* 위험 감지 단어: 단어 열이 길어 편집 칸은 표 아래로 */
+.ntcP.rrP{grid-template-columns:minmax(0,1fr)}
+.rrP .ntcE{max-width:720px}
+.monI .nx{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex-basis:100%}
 .ntcP table td:nth-child(2){min-width:280px}
 
 /* 위험 상담 알림 카드 */
