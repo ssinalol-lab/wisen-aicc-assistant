@@ -722,8 +722,8 @@ function RiskCard({ callId, list, ended, say }: { callId: string; list: any[]; e
     {list.length === 0 ? <p className="note">고객 발화에서 폭언·협박·민원 위험 표현이나 강한 불만이 이어지면 자동으로 팀장에게 알립니다.</p>
       : <ul className="riskL">{list.map((r) => <li key={r.id} className={r.ackAt ? 'ack' : ''}>
         <span className={'badge ' + (r.kind === 'call' ? 'b' : 'w')}>{r.kind === 'call' ? '호출' : '자동'}</span>
-        <div><b>{r.reason}</b>{r.hits > 1 && <span className="mute"> · {r.hits}회</span>}{r.text && <p className="mute">{r.text}</p>}</div>
-        <span className="st">{hm(r.createdAt)}<br />{r.ackAt ? <span className="c-ok">{r.ackBy} 확인</span> : <span className="mute">확인 대기</span>}</span>
+        <div><b>{r.reason}</b>{r.hits > 1 && <span className="mute"> · {r.hits}회</span>}{r.text && <p className="mute">{r.text}</p>}
+          <p className="st">{hm(r.createdAt)} · {r.ackAt ? <span className="c-ok">{r.ackBy} 확인</span> : <span className="mute">팀장 확인 대기</span>}</p></div>
       </li>)}</ul>}
   </div>
 }

@@ -25,24 +25,31 @@ public class RiskService {
     /** 고객 확정 발화 1건 (CallService 가 부른다). recentSents = 최근 고객 발화 감정 (새것이 끝) */
     public void onCustomer(String callId, String agentId, String agentName, String text, int idx, List<String> recentSents) {
         try {
-            String low = text == null ? "" : text;
             for (var r : rules()) {
                 if (!Boolean.TRUE.equals(r.get("active"))) continue;
-                for (String k : String.valueOf(r.get("keywords")).split("\\|")) {
-                    String w = k.trim(); if (w.isEmpty() || !low.contains(w)) continue;
-                    raise(callId, agentId, agentName, "auto", r.get("name") + " 감지 · '" + w + "'", String.valueOf(r.get("name")), text, idx); break;
-                }
+                String w = hit(text, String.valueOf(r.get("keywords")), String.valueOf(r.get("excludes") == null ? "" : r.get("excludes")));
+                if (w != null) raise(callId, agentId, agentName, "auto", r.get("name") + " 감지 · '" + w + "'", String.valueOf(r.get("name")), text, idx);
             }
             int n = recentSents.size();
             if (n >= 3 && recentSents.subList(n - 3, n).stream().allMatch("neg"::equals)) raise(callId, agentId, agentName, "auto", "심한 불만 · 부정 감정 3회 연속", "심한 불만", text, idx);
         } catch (Exception e) { /* 알림 실패가 상담을 막지 않게 */ }
     }
 
-    /** 알림 한 건. key(이유 분류)가 같고 2분 안이면 묶는다 */
+    /** 감지 단어 찾기. 제외 표현(예: '업데이트' 안의 '데이트', '고소한')을 먼저 지운 뒤, 띄어쓰기 차이는 무시하고 맞춘다 */
+    public static String hit(String text, String keywords, String excludes) {
+        if (text == null || text.isBlank()) return null;
+        String t = text;
+        for (String x : excludes.split("\\|")) { String e = x.trim(); if (!e.isEmpty()) t = t.replace(e, " "); }
+        String flat = t.replaceAll("\\s+", "");
+        for (String k : keywords.split("\\|")) { String w = k.trim(); if (!w.isEmpty() && (t.contains(w) || flat.contains(w.replaceAll("\\s+", "")))) return w; }
+        return null;
+    }
+
+    /** 알림 한 건. key(이유 분류)가 같고 2분 안이며 아직 아무도 확인하지 않았으면 묶는다 (확인한 뒤 다시 나오면 새 알림) */
     public synchronized Map<String, Object> raise(String callId, String agentId, String agentName, String kind, String reason, String key, String text, Integer idx) {
         var now = OffsetDateTime.now();
         if ("auto".equals(kind)) {
-            var old = db.queryForList("SELECT id, last_at FROM risk_alert WHERE call_id = ? AND kind = 'auto' AND reason LIKE ? ORDER BY id DESC", callId, key + "%");
+            var old = db.queryForList("SELECT id, last_at FROM risk_alert WHERE call_id = ? AND kind = 'auto' AND ack_at IS NULL AND reason LIKE ? ORDER BY id DESC", callId, key + "%");
             if (!old.isEmpty()) {
                 var last = NoticeController.odt(old.get(0).get("last_at"));
                 if (last != null && last.isAfter(now.minusMinutes(2))) {

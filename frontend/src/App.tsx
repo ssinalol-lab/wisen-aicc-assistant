@@ -105,7 +105,7 @@ export default function App() {
           <Route path="/admin/rubric" element={guard('rubric', <Rubric me={me} />)} />
           <Route path="/admin/coaching" element={guard('coach', <Coaching me={me} admin />)} />
           <Route path="/admin/notices" element={guard('coach', <Notices me={me} />)} />
-          <Route path="/admin/risk-rules" element={guard('coach', <RiskRules />)} />
+          <Route path="/admin/risk-rules" element={guard('coach', <RiskRules me={me} />)} />
           <Route path="/monitor" element={can('coach') ? <Monitor me={me} /> : <Navigate to="/console" replace />} />
           <Route path="/admin/kms" element={guard('km', <Knowledge me={me} />)} />
           <Route path="/admin/types" element={guard('km', <Types me={me} />)} />

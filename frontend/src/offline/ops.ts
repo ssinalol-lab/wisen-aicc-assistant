@@ -34,12 +34,20 @@ export function handle(method: string, p: string, body: any, me: Me): [number, a
 }
 
 // ---------- 위험 상담 알림 (서버 RiskService 와 같은 규칙) ----------
-const KR = 'wisen-off-risk'
+const KR = 'wisen-off-risk2'
 const RULES0 = [
-  ['폭언', '씨발|시발|개새끼|병신|미친놈|미친년|꺼져|닥쳐|죽을래|또라이|지랄'], ['성희롱', '목소리 섹시|목소리가 섹시|애인 있|몇 살이에요 아가씨|만나자|데이트|사귀'],
-  ['협박', '죽여버|찾아가겠|찾아갈 거|가만 안 둬|가만두지 않|두고 보자|불 지르'], ['민원·소송', '소송|고소|변호사|소비자원|금감원|공정위|언론에|기사 내|신고할|민원 넣'],
-  ['책임자 요구', '책임자|윗사람|상급자|팀장 바꿔|팀장 연결|담당자 바꿔'],
-].map(([name, keywords], i) => ({ id: i + 1, name, keywords, active: true, sort_no: i + 1 }))
+  ['폭언', '씨발|씨8|개새끼|병신|미친놈|미친년|꺼져|닥쳐|죽을래|또라이|지랄', ''],
+  ['성희롱', '목소리 섹시|목소리가 섹시|애인 있어요|남자친구 있어요|여자친구 있어요|만나 줄래|따로 만나|데이트 하자|데이트 할래|사귀자|사귈래', '업데이트'],
+  ['협박', '죽여버|죽여 버|찾아가서 가만|가만 안 둬|가만두지 않|두고 보자|불 질러|불 지를|칼 들고', ''],
+  ['민원·소송', '소송 걸|소송할|고소할|고소하겠|변호사 선임|소비자원에|소비자보호원|금감원에|금융감독원에|공정위에|공정거래위원회에|언론에 제보|기사 내겠|기사 낼 거|민원 넣|민원 제기|국민신문고', '고소한|분실 신고'],
+  ['책임자 요구', '책임자 바꿔|책임자 연결|책임자 나오|윗사람 바꿔|윗사람 나오|상급자 연결|상급자 바꿔|팀장 바꿔|팀장 연결|팀장 나오|담당자 바꿔', ''],
+].map(([name, keywords, excludes], i) => ({ id: i + 1, name, keywords, excludes, active: true, sort_no: i + 1 }))
+/** 서버 RiskService.hit 과 같게: 제외 표현을 지운 뒤 띄어쓰기 무시하고 맞춘다 */
+function hit(text: string, keywords: string, excludes: string) {
+  let t = String(text || ''); for (const e of String(excludes || '').split('|').map((x) => x.trim()).filter(Boolean)) t = t.split(e).join(' ')
+  const flat = t.replace(/\s+/g, '')
+  return String(keywords).split('|').map((x) => x.trim()).find((w) => w && (t.includes(w) || flat.includes(w.replace(/\s+/g, '')))) || null
+}
 type RStore = { seq: number; alerts: any[]; rules: any[]; scan: Record<string, number> }
 function rload(): RStore { try { const s = JSON.parse(localStorage.getItem(KR) || 'null'); if (s && Array.isArray(s.alerts)) return s } catch { /* 처음 */ } return { seq: 0, alerts: [], rules: structuredClone(RULES0), scan: {} } }
 function rsave(s: RStore) { try { localStorage.setItem(KR, JSON.stringify(s)) } catch { /* 무시 */ } }
@@ -47,7 +55,7 @@ type SimLike = { id: string; snap: any }
 function raise(s: RStore, sim: SimLike, team: string, kind: string, reason: string, key: string, text: string | null, idx: number | null) {
   const now = Date.now()
   if (kind === 'auto') {
-    const old = [...s.alerts].reverse().find((a) => a.callId === sim.id && a.kind === 'auto' && String(a.reason).startsWith(key))
+    const old = [...s.alerts].reverse().find((a) => a.callId === sim.id && a.kind === 'auto' && !a.ackAt && String(a.reason).startsWith(key))
     if (old && now - Date.parse(old.lastAt) < 120_000) { old.hits++; old.lastAt = new Date(now).toISOString(); old.text = text; old.segIdx = idx; old.reason = reason; return }
   }
   const t = new Date(now).toISOString()
@@ -59,7 +67,7 @@ function scan(s: RStore, sims: SimLike[], teamOf: (id: string) => string) {
     const seg = sim.snap.segments || [], from = s.scan[sim.id] || 0
     for (let i = from; i < seg.length; i++) {
       const g = seg[i]; if (g.r !== 'c' || g.suspect) continue
-      for (const r of s.rules) { if (!r.active) continue; const w = String(r.keywords).split('|').map((x: string) => x.trim()).find((x: string) => x && String(g.t).includes(x)); if (w) raise(s, sim, teamOf(sim.snap.agentId), 'auto', `${r.name} 감지 · '${w}'`, r.name, g.t, g.idx) }
+      for (const r of s.rules) { if (!r.active) continue; const w = hit(g.t, r.keywords, r.excludes); if (w) raise(s, sim, teamOf(sim.snap.agentId), 'auto', `${r.name} 감지 · '${w}'`, r.name, g.t, g.idx) }
       const sents = seg.slice(0, i + 1).filter((x: any) => x.r === 'c' && !x.suspect && x.sent).map((x: any) => x.sent)
       if (sents.length >= 3 && sents.slice(-3).every((x: string) => x === 'neg') && g.sent === 'neg') raise(s, sim, teamOf(sim.snap.agentId), 'auto', '심한 불만 · 부정 감정 3회 연속', '심한 불만', g.t, g.idx)
     }
@@ -85,16 +93,18 @@ export function handleRisk(method: string, p: string, body: any, me: Me, sims: S
   if ((m = p.match(/^\/risk-alerts\/(\d+)\/ack$/))) { const a = s.alerts.find((x) => x.id === Number(m![1])); if (!a) return out([404, { message: '알림 없음' }]); if (lead(me) && a.team !== me.team) return out([400, { message: '다른 팀 알림입니다' }]); if (!a.ackAt) { a.ackAt = new Date().toISOString(); a.ackBy = me.name } return out([200, { ok: true }]) }
   if (p === '/monitor/calls') {
     const open: Record<string, number> = {}; scoped().filter((a) => !a.ackAt).forEach((a) => { open[a.callId] = (open[a.callId] || 0) + 1 })
-    return out([200, sims.filter((x) => x.snap.startedAt && (!lead(me) || teamOf(x.snap.agentId) === me.team)).map((x) => ({ callId: x.id, agentId: x.snap.agentId, agentName: x.snap.agentName, team: teamOf(x.snap.agentId), status: x.snap.status, ended: x.snap.ended, startedAt: x.snap.startedAt, customer: x.snap.customer, title: x.snap.title, lines: (x.snap.segments || []).length, type: x.snap.analysis?.classification?.small || null, emotion: x.snap.analysis?.ta?.emotion || null, openAlerts: open[x.id] || 0 })).sort((a, b) => b.openAlerts - a.openAlerts)])
+    return out([200, sims.filter((x) => x.snap.startedAt && (!lead(me) || teamOf(x.snap.agentId) === me.team)).map((x) => ({ callId: x.id, agentId: x.snap.agentId, agentName: x.snap.agentName, team: teamOf(x.snap.agentId), status: x.snap.status, ended: x.snap.ended, startedAt: x.snap.startedAt, customer: x.snap.customer, title: x.snap.title, lines: (x.snap.segments || []).length, type: x.snap.analysis?.classification?.small || null, emotion: x.snap.analysis?.ta?.emotion || null, openAlerts: open[x.id] || 0 })).sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || b.openAlerts - a.openAlerts || b.startedAt - a.startedAt)])
   }
   if ((m = p.match(/^\/monitor\/calls\/([^/]+)(\/view)?$/))) { const sim = sims.find((x) => x.id === m![1]); if (!sim) return out([404, { message: '통화가 없습니다' }]); if (lead(me) && teamOf(sim.snap.agentId) !== me.team) return out([400, { message: '다른 팀 통화는 볼 수 없습니다' }]); return out([200, structuredClone(sim.snap)]) }
   if (p === '/admin/risk-rules' && method === 'GET') return out([200, [...s.rules].sort((a, b) => a.sort_no - b.sort_no || a.id - b.id)])
   if ((m = p.match(/^\/admin\/risk-rules\/(\d+)$/))) {
     const id = Number(m[1])
+    if (lead(me)) return out([400, { message: '감지 단어는 모든 팀에 적용되어 QA 담당·관리자만 고칠 수 있습니다' }])
     if (method === 'DELETE') { s.rules = s.rules.filter((r) => r.id !== id); return out([200, { ok: true }]) }
     if (!String(body?.name || '').trim() || !String(body?.keywords || '').trim()) return out([400, { message: '이유와 단어를 입력하세요' }])
     const kw = [...new Set(String(body.keywords).split(/[|\n,]/).map((x) => x.trim()).filter(Boolean))].join('|')
-    const v = { name: String(body.name).trim(), keywords: kw, active: body.active !== false, sort_no: Number(body.sortNo) || 0 }
+    const ex = [...new Set(String(body.excludes || '').split(/[|\n,]/).map((x) => x.trim()).filter(Boolean))].join('|')
+    const v = { name: String(body.name).trim(), keywords: kw, excludes: ex, active: body.active !== false, sort_no: Number(body.sortNo) || 0 }
     const cur = s.rules.find((r) => r.id === id)
     if (cur) Object.assign(cur, v); else s.rules.push({ id: Math.max(0, ...s.rules.map((r) => r.id)) + 1, ...v })
     return out([200, { ok: true }])

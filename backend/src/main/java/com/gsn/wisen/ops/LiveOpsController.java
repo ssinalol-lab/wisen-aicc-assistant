@@ -23,6 +23,7 @@ public class LiveOpsController {
     @PostMapping("/calls/{id}/risk")
     public Map<String, Object> call(@PathVariable String id, @RequestBody CallRiskInput in) {
         var me = acc.require("console"); var s = calls.get(id);
+        if (!me.id().equals(s.agentId) && !"admin".equals(me.role())) throw ApiException.forbidden(); // 담당 상담사(또는 관리자)만
         String reason = "상담사 호출" + (in.reason() == null || in.reason().isBlank() ? "" : " · " + in.reason().trim());
         String note = in.note() == null ? null : com.gsn.wisen.engine.Text.mask(in.note()).text();
         return risk.raise(s.id, s.agentId, s.agentName, "call", reason, "상담사 호출", note, null);
@@ -30,7 +31,12 @@ public class LiveOpsController {
 
     @io.swagger.v3.oas.annotations.Operation(summary = "이 통화의 위험 상담 알림 (상담사 카드)", description = "권한: console")
     @GetMapping("/calls/{id}/risk")
-    public List<Map<String, Object>> callAlerts(@PathVariable String id) { acc.require("console"); return risk.forCall(id); }
+    public List<Map<String, Object>> callAlerts(@PathVariable String id) {
+        var me = acc.require("console"); var s = calls.get(id);
+        boolean coach = acc.features(me).contains("coach");
+        if (!me.id().equals(s.agentId) && !(coach && mine(me, s.agentId))) throw ApiException.forbidden();
+        return risk.forCall(id);
+    }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "위험 상담 알림 목록 (팀장은 자기 팀)", description = "권한: coach")
     @GetMapping("/risk-alerts")
@@ -61,7 +67,8 @@ public class LiveOpsController {
             m.put("openAlerts", open.getOrDefault(s.id, 0L));
             out.add(m);
         }
-        out.sort(Comparator.comparing((Map<String, Object> m) -> -((Long) m.get("openAlerts"))).thenComparing(m -> -((Number) m.get("startedAt")).longValue()));
+        // 진행 중인 통화 먼저, 그 안에서 확인 안 한 알림이 많은 순, 최근 순
+        out.sort(Comparator.comparing((Map<String, Object> m) -> Boolean.TRUE.equals(m.get("ended")) ? 1 : 0).thenComparing(m -> -((Long) m.get("openAlerts"))).thenComparing(m -> -((Number) m.get("startedAt")).longValue()));
         return out;
     }
 
@@ -87,21 +94,24 @@ public class LiveOpsController {
     @GetMapping("/admin/risk-rules")
     public List<Map<String, Object>> rules() { acc.require("coach"); risk.reload(); return risk.rules(); }
 
-    public record RuleInput(String name, String keywords, Boolean active, Integer sortNo) {}
+    public record RuleInput(String name, String keywords, String excludes, Boolean active, Integer sortNo) {}
+    /** 감지 단어는 모든 팀에 같이 적용되므로 QA 담당·관리자만 고친다 (팀장은 보기만) */
+    private Accounts.Account editor() { var me = acc.require("coach"); if ("lead".equals(me.role())) throw ApiException.bad("감지 단어는 모든 팀에 적용되어 QA 담당·관리자만 고칠 수 있습니다"); return me; }
+    private static String words(String v) { return v == null ? "" : String.join("|", Arrays.stream(v.split("[|\\n,]")).map(String::trim).filter(x -> !x.isEmpty()).distinct().toList()); }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "위험 감지 단어 저장 (id 없으면 추가)", description = "권한: coach")
     @PutMapping("/admin/risk-rules/{id}")
     public Map<String, Object> saveRule(@PathVariable long id, @RequestBody RuleInput in) {
-        var me = acc.require("coach");
+        var me = editor();
         if (in.name() == null || in.name().isBlank() || in.keywords() == null || in.keywords().isBlank()) throw ApiException.bad("이유와 단어를 입력하세요");
-        String kw = String.join("|", Arrays.stream(in.keywords().split("[|\\n,]")).map(String::trim).filter(x -> !x.isEmpty()).distinct().toList());
-        if (id > 0) db.update("UPDATE risk_rule SET name=?, keywords=?, active=?, sort_no=? WHERE id=?", in.name().trim(), kw, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo(), id);
-        else db.update("INSERT INTO risk_rule (name, keywords, active, sort_no) VALUES (?,?,?,?)", in.name().trim(), kw, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo());
+        String kw = words(in.keywords()), ex = words(in.excludes());
+        if (id > 0) db.update("UPDATE risk_rule SET name=?, keywords=?, excludes=?, active=?, sort_no=? WHERE id=?", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo(), id);
+        else db.update("INSERT INTO risk_rule (name, keywords, excludes, active, sort_no) VALUES (?,?,?,?,?)", in.name().trim(), kw, ex, !Boolean.FALSE.equals(in.active()), in.sortNo() == null ? 0 : in.sortNo());
         risk.reload(); audit.log(me.id(), "risk", "위험 감지 단어 저장: " + in.name());
         return Map.of("ok", true);
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "위험 감지 단어 삭제", description = "권한: coach")
     @DeleteMapping("/admin/risk-rules/{id}")
-    public Map<String, Object> delRule(@PathVariable long id) { var me = acc.require("coach"); db.update("DELETE FROM risk_rule WHERE id = ?", id); risk.reload(); audit.log(me.id(), "risk", "위험 감지 단어 삭제: " + id); return Map.of("ok", true); }
+    public Map<String, Object> delRule(@PathVariable long id) { var me = editor(); db.update("DELETE FROM risk_rule WHERE id = ?", id); risk.reload(); audit.log(me.id(), "risk", "위험 감지 단어 삭제: " + id); return Map.of("ok", true); }
 }

@@ -379,7 +379,9 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 .riskL li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 8px;border-radius:8px;background:var(--badS)}
 .riskL li.ack{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .riskL li p{margin:2px 0 0;font-size:12.5px;overflow-wrap:anywhere}
-.riskL .st{font-size:11.5px;text-align:right;white-space:nowrap}
+.riskL .st{font-size:11.5px;white-space:nowrap}
+.riskB .riskL li{grid-template-columns:auto minmax(0,1fr)}
+.riskB .riskL .st{margin-top:3px;color:var(--mute)}
 tr.clk{cursor:pointer}
 
 /* 팀장 화면: 위험 상담 알림 토스트 (어느 화면에서든 오른쪽 아래) */
