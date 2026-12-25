@@ -749,7 +749,7 @@ public class CallService {
         x.put("inquiry", sm.inquiry()); x.put("action", sm.action()); x.put("result", sm.result()); x.put("by", sm.by()); x.put("lateMs", ms);
         x.put("followUps", followUps(lines, r0.follow_ups()));
         if (r0.emotion() != null) x.put("emotion", mergeEmo(s, r0.emotion()));
-        s.summary = x; s.timings.add(Map.of("k", "AI 요약 늦게 도착 → 교체", "v", ms, "g", 5000));
+        s.summary = x; s.timings.add(Map.of("k", "AI 요약 늦게 도착 → 교체", "v", ms, "g", 3000));
         send(s, "summary_draft", s.summary); saveSummary(s);
     }
 

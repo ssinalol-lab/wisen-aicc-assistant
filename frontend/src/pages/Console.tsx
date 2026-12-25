@@ -229,7 +229,7 @@ export default function Console({ me }: { me: Me }) {
               {snap.timings.slice(-10).map((r, i) => {
                 const max = Math.max(...snap.timings.slice(-10).map((x) => Math.max(x.v, x.g)))
                 return <div className="tl" key={i}><span>{r.k}</span><span className={'ms ' + (r.v <= r.g ? 'g' : 'b')}>{ms(r.v)}</span><span className="bar"><i style={{ width: `${Math.max(.4, 100 * r.v / max)}%` }} /><span className="tgt" style={{ left: `${100 * r.g / max}%` }} /></span></div>
-              })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 5초)입니다.</p>}
+              })}</> : <p className="empty">분석할 때마다 처리시간이 쌓입니다. 세로선이 목표(분류·추천 3초, 요약 3초)입니다.</p>}
               <p className="note">WiseN 서버(Spring Boot) 구간별 실측값입니다. BMT 당일에는 WiseN AICC(STT·sLLM) 구간별 지연이 같은 자리에 표시됩니다.</p></div>}
             {logOpen && tab === 'a' && <div className="scroll"><div id="audit">{log.length ? log.map((x, i) => <div key={i}>{x}</div>) : <p className="empty">아직 없음</p>}</div></div>}
           </Block>)

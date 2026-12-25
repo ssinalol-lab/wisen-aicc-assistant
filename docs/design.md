@@ -179,7 +179,7 @@ BMT 흐름: 녹취 파일을 받아 상담 지원 화면에 넣으면, 백엔드
 | 녹취 컨트롤 (실시간 통화 바 안) | 마이크 버튼(파일 열기)·화면 어디로든 끌어다 놓기·URL. 미니 파형(스테레오는 위아래 대칭, 상담사 채널은 회색), 재생 위치, 송출 시작·정지, 1~4배속, 소리 끄기. WAV 는 그대로, MP3·M4A 는 브라우저에서 16kHz WAV 로 변환. 배지: 송출 n/m초 → 확정 N건, 정지하면 "정지 n초 · 확정 N건"과 멈춘 지점의 파형. 재시작은 처음부터 새 통화 | components/Recording.tsx | POST /calls/{id}/recording(file 또는 url, speed), recording:stop, recording 이벤트 |
 | 상담유형 분류 (3단) | 대·중·소분류 경로와 유형 코드. AI 후보 1·2순위(최대 2개)를 보여 주고, 상담사가 후보를 고르거나 전체 유형에서 찾아 직접 지정(확정). 확정하면 추천 지식·다음 할 일을 그 유형으로 다시 계산(원격 엔진은 /assist/recommend type_code)하고, 통화 종료 시 요약·CCAP 상담유형(by=agent)과 AI QA 의 유형도 그 값을 씀. [AI 자동으로]로 되돌림. AI 후보는 대화가 이어지는 동안 계속 갱신 | ClsBox (TA 카드) | analysis.classification(candidates·selected)·keywords, PUT /calls/{id}/classification |
 | 감정·의도 | 고객 감정(불만·긍정·중립), 발화별 감정 흐름, 불만 N회 → 해소, 문의 의도 최대 3개 | 왼쪽 TA 카드 | analysis.ta |
-| KMS 검색 · 응답시간 · 처리 이력 | 직접 검색(원격 엔진이면 엔진 /kms/search), 발화별 처리시간 막대와 목표선(STT 1.5초, 추천 3초, 요약 5초), 조작 기록 | 왼쪽 아래 탭 | GET /kms/search, snapshot.timings |
+| KMS 검색 · 응답시간 · 처리 이력 | 직접 검색(원격 엔진이면 엔진 /kms/search), 발화별 처리시간 막대와 목표선(STT 1.5초, 추천 3초, 요약 3초), 조작 기록 | 왼쪽 아래 탭 | GET /kms/search, snapshot.timings |
 | 추천 지식 | 근거 문단 강조, 적합도, 중복·상충(제목 줄 배지), 원문, 적합/부적합, 상담에 활용, 같은 유형 다른 지식. AI 엔진 연결 시 출처·추천 답변·엔진 상태 배지. 발화마다 대화 전체로 다시 순위를 매기되, 상담사가 읽는 문서를 잃지 않게: 마우스를 올렸거나 원문을 펼친 동안은 목록을 멈추고 "새 추천 N건 · 보기" 알림만 띄움, 📌 고정·[상담에 활용] 문서는 맨 위 유지, 새로 들어온 문서 NEW, 순위에서 밀린 문서는 "이전 추천"(최대 5건) | RecList · RecCard | analysis.recommendations·engine, POST /feedback |
 | 다음 할 일 | 지금 안내 문장(엔진이면 "추천 답변")과 단계별 처리 절차, 근거 KMS | 가운데 아래 | analysis.nextAction |
 | AI Summary (2단 탭, 종료 후) | 통화 종료 시 문의·처리·결과 초안, 상담사 수정 후 확정, CCAP 저장 미리보기 | SummaryEditor · CcapDialog | summary_draft, PUT /summary, GET /ccap-preview |
@@ -371,7 +371,7 @@ DB 는 PostgreSQL(RFP ECR-013)입니다. 스키마와 데모 데이터는 Flyway
 | 동시 처리 | PER-001 동시 콜 100, 피크 2배 | wisen-api 최소 2대 + ALB. 증설 시 stt-gateway·배치 분리, 세션 상태와 STOMP 중계를 Redis 로 |
 | 응답 시간 | PER-002 주요 조회 3초, Screen Pop 1초 | 통화 배정 이벤트를 STOMP 로 바로 보냄. 조회 인덱스(call_record 날짜·상담사) |
 | STT 표시 | PER-003 평균 1초 | 확정 결과를 마스킹 후 즉시 전송, 분석은 뒤따름. STT 확정 지연을 실측 표시 |
-| AI 처리 | PER-004 요약 5초, 추천 3초 | 엔드포인트별 시간 제한과 내장 대체, 단계별 실측(응답시간 탭, /system/engines) |
+| AI 처리 | PER-004 요약 5초(데모 목표 3초), 추천 3초 | 엔드포인트별 시간 제한과 내장 대체, 단계별 실측(응답시간 탭, /system/engines) |
 | 무중단 증설 | PER-005 | 롤링 배포, STOMP 재연결 + 스냅샷 복구 |
 | 이중화 | Multi-AZ | ALB 뒤 2개 AZ, RDS PostgreSQL Multi-AZ, sLLM GPU 2노드 이상 |
 | 플랫폼 | ECR-013 Linux·Tomcat·PostgreSQL | Spring Boot 내장 Tomcat(또는 WAR), Amazon Linux, RDS PostgreSQL |
