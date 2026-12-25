@@ -134,12 +134,11 @@
 #wcon .wslot>.card::-webkit-scrollbar-thumb:hover,#wcon .wslot .scroll::-webkit-scrollbar-thumb:hover{background-color:var(--faint)}
 #wcon .wslot .scroll::-webkit-scrollbar-track{margin-bottom:14px}
 /* 시연 설정 창: 카드를 앞으로 가져와도 늘 맨 위에 (카드 z-index는 누를 때마다 올라감), 닫기 단추 */
-#wcon .wbar{z-index:1500}
+#wcon .wbar{z-index:10}
 #wcon .wbar .demoPop{z-index:1600;box-shadow:0 12px 32px -8px rgba(13,38,31,.28),0 2px 6px rgba(13,38,31,.1)}
 .wbar .demoPop .dHd{display:flex;align-items:center;gap:10px;margin:-2px 0 2px;padding-bottom:10px;border-bottom:1px solid var(--line2)}
 .wbar .demoPop .dHd b{font-size:14px;color:var(--ink)}
 .wbar .demoPop .dHd .mute{font-size:12px;flex:1}
 .wbar .demoPop .dX{min-height:0;width:28px;height:28px;padding:0;border:0;background:none;color:var(--mute);font-size:14px;border-radius:6px}
 .wbar .demoPop .dX:hover{background:var(--sub2);color:var(--ink)}
-#root header.top{z-index:1700}
 #wcon .wcan{isolation:isolate}
