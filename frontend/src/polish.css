@@ -187,43 +187,12 @@ header.top .sys.warn::before{background:#f79009}
 .card.fixh>h2{position:sticky;top:0;z-index:2;background:inherit;padding-top:12px;margin-top:0}
 .card.fixh.nxt.hot>h2{background:var(--soft)}
 /* 칸이 비면 접고 나머지 칸이 넓어진다 */
-.wcols.noL>#wL,.wcols.noR>#wR{display:none}
-.wcols.noL{grid-template-columns:minmax(0,1fr) 16px minmax(0,var(--wR,520px))}
-.wcols.noR{grid-template-columns:minmax(0,var(--wL,340px)) 16px minmax(0,1fr)}
-.wcols.noL.noR{grid-template-columns:minmax(0,1fr)}
-/* 편집 모드 */
 #wcon .wbar .editB{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #wcon .wbar .editB.on{background:var(--co);color:#fff;border-color:var(--co)}
 .editBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 16px 0;padding:8px 14px;border-radius:12px;background:var(--soft);border:1px dashed var(--co);font-size:13px}
 .editBar .sp{flex:1}
 .editBar .hid{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
-.wcol.editing{outline:1px dashed var(--line2);outline-offset:2px;border-radius:12px;min-height:80px}
-.wcol.editing.dropEnd{box-shadow:inset 0 -4px 0 var(--co)}
-.blkE{position:relative;outline:2px dashed color-mix(in srgb,var(--co) 55%,transparent);outline-offset:-2px}
-.blkE.dragging{opacity:.45}
-.blkE.dropB{box-shadow:0 -4px 0 var(--co)}
-.blkE.dropA{box-shadow:0 4px 0 var(--co)}
-.blkBar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;margin:0 -4px 6px;padding:5px 8px;border-radius:8px;background:var(--co);color:#fff;font-size:12.5px;font-weight:600}
-.card.fixh>.blkBar{margin-top:8px}
-.blkBar .grip{cursor:grab;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
-.blkBar .grip.lock{cursor:default;opacity:.85}
-.blkBar .fx{display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
-.blkBar .fx .sw{width:30px;height:18px}.blkBar .fx .sw::after{width:14px;height:14px}.blkBar .fx .sw:checked::after{left:14px}
-.blkBar .fx .sw:checked{background:#fff3}
-.blkBar .hideB{all:unset;cursor:pointer;padding:1px 8px;border-radius:6px;background:#ffffff26;white-space:nowrap}
-.blkBar .hideB:hover{background:#ffffff40}
-.blkH{position:sticky;bottom:-12px;left:0;right:0;height:8px;margin:6px -12px -12px;cursor:ns-resize;background:var(--co);opacity:.35;z-index:5;border-radius:0 0 10px 10px}
-.blkH:hover{opacity:1}
-.mainB>.blkBar{margin:0}
-/* 블록을 많이 모은 칸은 잘리지 않고 칸 안에서 스크롤 */
-#wcon .wcol{overflow-y:auto;overflow-x:hidden}
-/* 블록이 내용 때문에 눌리거나 밀리지 않게: 고정이 아닌 블록도 최소 높이, 응답시간·처리 이력은 줄지 않음 */
-#wcon .wcol>.card.logC{flex-shrink:0;min-height:46px}
-#wcon .wcol>.card.kmsC{min-height:160px}
-#wcon .wcol>.card.nxt:not(.fixh){min-height:120px}
-#wcon .wcol>.card.taC:not(.fixh){min-height:180px}
-/* 다음 할 일 제목 띠가 오른쪽 끝까지 닿게 */
-.card.fixh.nxt.hot{scrollbar-gutter:auto}
+
 
 /* 통합 어드민 왼쪽 메뉴: 본문(흰 카드·밝은 회색 바탕)과 구분되는 청록 바탕, 선택 메뉴는 진한 초록 */
 .aside{background:#dcebe7;border-right-color:#c3d9d3}
@@ -243,3 +212,57 @@ header.top .sys.warn::before{background:#f79009}
 :root[data-theme=dark] .aside a.active .ic,:root[data-theme=dark] .aside a.active:hover .ic{color:#fff}
 /* 다음 할 일: 지금 유형에 할 일이 없어 직전 유형 목록을 보일 때 */
 .nbaPrev{margin-left:6px;font-size:11.5px;font-weight:600;color:var(--warn);background:var(--warnS);border-radius:6px;padding:1px 7px;white-space:nowrap;flex:0 0 auto}
+
+/* ── [화면 편집] 자유 배치: 블록마다 독립 카드 (위치·크기는 작업 영역 비율, 안에서 스크롤) ── */
+.wcan{position:relative;flex:1;min-height:0;margin:12px 16px 14px}
+#wcon .wslot{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;gap:0;overflow:hidden;min-height:0}
+#wcon .wslot>.card,#wcon .wslot>.mainB{flex:1 1 0!important;min-height:0!important;max-height:none!important;height:auto;margin:0}
+#wcon .wslot>.card{overflow:auto}
+#wcon .wslot>.mainB{display:flex;flex-direction:column;min-width:0}
+#wcon .wslot>.card.inpB{overflow:auto}
+.card.fixh{scrollbar-gutter:stable;padding-top:0}
+.card.fixh>h2{position:sticky;top:0;z-index:2;background:inherit;padding-top:12px;margin-top:0}
+.card.fixh.nxt.hot{scrollbar-gutter:auto}.card.fixh.nxt.hot>h2{background:var(--soft)}
+.card.fixh.logC,.card.fixh.kmsC,.card.fixh.tx{padding-top:10px}.card.fixh.tx>h2,.card.fixh.kmsC>h2{padding-top:0}
+.card.fixh.logC{overflow:hidden!important}
+/* 응답시간·처리 이력: 펼치면 위로 덮기 */
+#wcon .wslot.s-log{overflow:visible}
+#wcon .wslot.s-log>.card.logC:not(.shut){position:absolute;left:0;right:0;bottom:0;top:auto;height:max(100%,min(380px,60vh));flex:none!important}
+/* 편집 */
+.wcan.editing{outline:1px dashed var(--line2);outline-offset:6px;border-radius:12px;background-image:radial-gradient(color-mix(in srgb,var(--co) 18%,transparent) 1px,transparent 1px);background-size:16px 16px}
+#wcon .wslot.blkE{outline:2px dashed color-mix(in srgb,var(--co) 60%,transparent);outline-offset:-1px;border-radius:12px}
+#wcon .wslot.moving{opacity:.9;box-shadow:0 12px 32px -8px rgba(13,20,51,.35);outline-style:solid}
+.blkBar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px 10px 0 0;background:var(--co);color:#fff;font-size:12.5px;font-weight:600;cursor:grab;user-select:none;touch-action:none}
+.wslot.moving .blkBar{cursor:grabbing}
+.blkBar .grip{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blkBar .hideB{all:unset;cursor:pointer;padding:1px 8px;border-radius:6px;background:#ffffff26;white-space:nowrap}
+.blkBar .hideB:hover,.blkBar .hideB:focus-visible{background:#ffffff40}
+.blkR{position:absolute;right:2px;bottom:2px;width:18px;height:18px;cursor:nwse-resize;z-index:30;touch-action:none;border-radius:0 0 10px 0;
+  background:linear-gradient(135deg,transparent 0 45%,var(--co) 45% 52%,transparent 52% 62%,var(--co) 62% 69%,transparent 69% 79%,var(--co) 79% 86%,transparent 86%)}
+.blkR:hover{background-color:color-mix(in srgb,var(--co) 15%,transparent)}
+#wcon .wbar .editB .hcnt{margin-left:4px;font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;background:var(--soft);color:var(--co)}
+.editBar .cwarn{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--bad)}
+/* 오른쪽 클릭 메뉴 */
+.lmenu{position:fixed;z-index:1000;min-width:230px;padding:6px;border-radius:10px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 32px -8px rgba(13,20,51,.35);font-size:13.5px}
+.lmenu .lmh{padding:4px 10px 6px;font-size:12px;color:var(--mute);font-weight:600}
+.lmenu button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.lmenu button i{flex:0 0 16px;font-style:normal;color:var(--co);font-weight:800}
+.lmenu button:hover:not(:disabled),.lmenu button:focus-visible{background:var(--soft)}
+.lmenu button:disabled{opacity:.5;cursor:default}
+.lmenu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+/* 좁은 화면: 세로로 쌓기 */
+@media(max-width:1000px){
+  .wcan{display:flex;flex-direction:column;gap:12px}
+  #wcon .wslot{position:static!important;width:auto!important;height:auto!important;min-width:0!important}
+  #wcon .wslot>.card,#wcon .wslot>.mainB{flex:none!important;max-height:70vh!important}
+  #wcon .wslot.s-tx>.card{height:420px}#wcon .wslot.s-main>.mainB{min-height:520px!important}
+  .blkR{display:none}
+}
+/* 다음 할 일 제목 줄은 한 줄 유지 (카드를 좁혀도) */
+.card.nxt>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+.card.nxt>h2 .nbaPrev,.card.nxt>h2 .stg{flex-shrink:0}
+.card.nxt>h2 .r{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+/* 편집 막대는 통화 바 자리를 덮는다 (작업 영역 크기가 편집 중에도 그대로) */
+#wcon{position:relative}
+#wcon>.editBar{position:absolute;top:0;left:0;right:0;min-height:60px;margin:0;border-radius:0;border-width:0 0 1px;z-index:60;box-sizing:border-box;padding:8px 24px;box-shadow:0 6px 16px -8px rgba(13,20,51,.25)}
+#wcon>.editBar>.mute{flex:0 1 auto;min-width:0}

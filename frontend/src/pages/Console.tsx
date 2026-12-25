@@ -1,5 +1,5 @@
 import { AssistTabs, DocLink, NbaList, PrevRecs, QuickRows, recEvent } from '../components/Assist'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api, ms, currentUserId } from '../lib/api'
@@ -9,17 +9,16 @@ import { useCallStream } from '../lib/stomp'
 import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
-import { Splitter } from '../components/Split'
 import { RecordingBar, type RecState } from '../components/Recording'
 import { HIc, Ic } from '../components/Ic'
-import { Block, Col, LayoutProvider, useLayout, BLOCK_NAME, type BlockId } from '../components/Blocks'
+import { Block, Canvas, LayoutMenu, LayoutProvider, useLayout, ALL, BLOCK_NAME, type BlockId } from '../components/Blocks'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 export default function Console({ me }: { me: Me }) {
-  const conRef = useRef<HTMLElement>(null), lRef = useRef<HTMLElement>(null), rRef = useRef<HTMLElement>(null)
+  const conRef = useRef<HTMLElement>(null)
   const { data: scenarios } = useQuery({ queryKey: ['scenarios'], queryFn: () => api<{ id: string; title: string }[]>('/scenarios') })
   const snap = useCall((s) => s.snap), partial = useCall((s) => s.partial), log = useCall((s) => s.log)
   const [scn, setScn] = useState('S01'), [speed, setSpeed] = useState(2), [vr, setVr] = useState('')
@@ -32,7 +31,10 @@ export default function Console({ me }: { me: Me }) {
   useCallStream(snap?.callId)
 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2400) }
-  const L = useLayout(me.id, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null), [warn, setWarn] = useState<string[] | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const hasInput = scn === 'NEW' && !snap?.summary
+  const L = useLayout(me.id, hasInput, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
   const load = async (id: string, v = vr) => {
@@ -171,7 +173,7 @@ export default function Console({ me }: { me: Me }) {
             </dl>}
           </Block>)
       case 'log': return (
-          <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef}>
+          <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
             <div className="ptabs" role="tablist">
               <button role="tab" aria-selected={logOpen && tab === 't'} onClick={() => { setTab('t'); setLogOpen(true) }}>응답시간</button>
               <button role="tab" aria-selected={logOpen && tab === 'a'} onClick={() => { setTab('a'); setLogOpen(true) }}>처리 이력</button>
@@ -188,8 +190,8 @@ export default function Console({ me }: { me: Me }) {
           </Block>)
     }
   }
-  const vis = (c: number) => L.lay.cols[c].some((x) => !L.lay.b[x]?.hide && (x !== 'input' || (scn === 'NEW' && !snap.summary)))
-  const noL = !vis(0) && !L.edit, noR = !vis(2) && !L.edit
+  const ids = ALL.filter((x) => x !== 'input' || hasInput)
+  const done = (force = false) => { const c = force ? [] : L.covered(ids.filter((x) => !L.lay.b[x]?.hide)); if (c.length) { setWarn(c.map((x) => BLOCK_NAME[x])); return } setWarn(null); L.setEdit(false) }
 
   return (
     <main id="wcon" ref={conRef}>
@@ -231,28 +233,22 @@ export default function Console({ me }: { me: Me }) {
             <div className="dRow"><b>STT 입력원</b><span className="stsrc">{snap.source}</span></div>
           </div>
         </div>
-        <button className={'editB' + (L.edit ? ' on' : '')} aria-pressed={L.edit} onClick={() => L.setEdit(!L.edit)} title="블록을 옮기고 크기를 바꾸거나 숨깁니다. 배치는 내 계정에 저장됩니다"><Ic n="layers" />{L.edit ? '편집 끝내기' : '화면 편집'}</button>
+        <button className={'editB' + (L.edit ? ' on' : '')} aria-pressed={L.edit} onClick={() => L.edit ? done() : L.setEdit(true)} title={'블록을 옮기고 크기를 바꾸거나 숨깁니다. 화면에서 오른쪽 클릭해도 됩니다. 배치는 내 계정에 저장됩니다' + (L.hidden.length ? ' · 숨긴 블록 ' + L.hidden.length + '개' : '')}><Ic n="layers" />{L.edit ? '편집 끝내기' : '화면 편집'}{!L.edit && L.hidden.filter((x) => ids.includes(x)).length > 0 && <span className="hcnt">숨김 {L.hidden.filter((x) => ids.includes(x)).length}</span>}</button>
         <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
       {L.edit && <div className="editBar" role="region" aria-label="화면 편집">
-        <b>화면 편집 중</b><span className="mute">블록 이름을 끌어 옮기고, 아래 손잡이로 높이를 바꿉니다. 크기 고정을 켜면 넘치는 내용은 블록 안에서 스크롤됩니다.</span>
-        {L.hidden.length > 0 && <span className="hid">숨긴 블록 {L.hidden.map((h) => <button key={h} className="sm soft" onClick={() => L.show(h)} title="다시 보이기">+ {BLOCK_NAME[h]}</button>)}</span>}
+        <b>화면 편집 중</b><span className="mute">블록 이름 막대를 끌어 옮기고, 오른쪽 아래 주름을 끌어 크기를 바꿉니다. 넘치는 내용은 블록 안에서 스크롤됩니다.</span>
+        {L.hidden.filter((x) => ids.includes(x)).length > 0 && <span className="hid">숨긴 블록 {L.hidden.filter((x) => ids.includes(x)).map((h) => <button key={h} className="sm soft" onClick={() => L.show(h)} title="다시 보이기">+ {BLOCK_NAME[h]}</button>)}</span>}
         <span className="sp" />
-        <button className="sm" onClick={() => L.fixAll(!L.allFixed)}>{L.allFixed ? '모두 크기 고정 풀기' : '모두 크기 고정'}</button>
+        {warn ? <span className="cwarn" role="alert"><b>{warn.join(', ')}</b> 블록이 다른 블록에 절반 넘게 가려져 있습니다. <button className="sm" onClick={() => setWarn(null)}>계속 편집</button> <button className="sm pri" onClick={() => done(true)}>그대로 완료</button></span> : <>
         <button className="sm" disabled={L.isDefault} onClick={() => L.reset()}>기본 배치로</button>
-        <button className="sm pri" onClick={() => L.setEdit(false)}>완료</button>
+        <button className="sm pri" onClick={() => done()}>완료</button></>}
       </div>}
 
-
       <LayoutProvider ctx={L.ctx}>
-      <div className={'wcols' + (noL ? ' noL' : '') + (noR ? ' noR' : '')}>
-        <Col i={0} className="wcol" id="wL" ref0={lRef} render={blk} />
-        {!noL && <Splitter target={conRef} cssVar="--wL" side="l" ratio measure={lRef} def={0.3} min={300} max={1100} storageKey="wisen-console-col-stt" label="STT 대화록 열 너비 조절" />}
-        <Col i={1} className="wcol" id="wC" render={blk} />
-        {!noR && <Splitter target={conRef} cssVar="--wR" side="r" ratio measure={rRef} def={0.235} min={280} max={900} storageKey="wisen-console-col-ta" label="TA 분석 열 너비 조절" />}
-        <Col i={2} className="wcol" id="wR" ref0={rRef} render={blk} />
-      </div>
+        <Canvas ids={ids} render={blk} onMenu={(x, y) => setMenu({ x, y })} />
       </LayoutProvider>
+      {menu && <LayoutMenu at={menu} ids={ids} L={L} onClose={closeMenu} />}
 
       {dlg === 'paste' && <PasteDialog callId={id} onClose={() => setDlg(null)} say={say} speed={speed} />}
       {dlg === 'ccap' && <CcapDialog callId={id} onClose={() => setDlg(null)} />}
