@@ -9,14 +9,18 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
  * - 겹치기를 허용하고 누르거나 옮긴 카드가 맨 위로 온다 (평소에 누른 것은 저장하지 않음).
  * - 화면 어디서나 오른쪽 클릭 → 블록 보이기·숨기기 메뉴. 배치는 상담사 계정에 저장한다.
  */
-export type BlockId = 'tx' | 'nxt' | 'input' | 'main' | 'kms' | 'ta' | 'log'
-export const BLOCK_NAME: Record<BlockId, string> = { tx: 'STT 대화록', nxt: '다음 할 일', input: '발화 직접 입력', main: 'Agent Assist', kms: 'KMS 검색', ta: 'TA 분석 · 상담유형 분류', log: '응답시간 · 처리 이력' }
+export type BlockId = 'tx' | 'nxt' | 'input' | 'main' | 'kms' | 'ta' | 'log' | 'chk' | 'memo' | 'hist' | 'notice' | 'risk' | 'chat'
+export const BLOCK_NAME: Record<BlockId, string> = { tx: 'STT 대화록', nxt: '다음 할 일', input: '발화 직접 입력', main: 'Agent Assist', kms: 'KMS 검색', ta: 'TA 분석 · 상담유형 분류', log: '응답시간 · 처리 이력', chk: '필수 안내 체크리스트', memo: '상담 메모', hist: '고객 이전 상담', notice: '공지 · 뉴스', risk: '위험 상담 알림', chat: '팀장 문의 채팅' }
 type Pos = { x: number; y: number; w: number; h: number }
 type Blk = Partial<Pos> & { z?: number; hide?: boolean; min?: boolean }
 export type Layout = { v: 2; b: Partial<Record<BlockId, Blk>>; lock?: boolean }
-export const ALL: BlockId[] = ['tx', 'nxt', 'input', 'main', 'kms', 'ta', 'log']
+export const ALL: BlockId[] = ['tx', 'nxt', 'input', 'main', 'kms', 'ta', 'log', 'chk', 'memo', 'hist', 'notice', 'risk', 'chat']
+/** 처음에는 숨겨 두는 카드 (오른쪽 클릭 메뉴에서 켬) */
+export const DEF_HIDE = new Set<BlockId>(['chk', 'memo', 'hist', 'notice', 'risk', 'chat'])
+/** 숨김 여부: 저장값이 없으면 기본 숨김 목록을 따른다 */
+export const hid = (l: Layout, id: BlockId) => l.b[id]?.hide ?? DEF_HIDE.has(id)
 const MIN_W: Partial<Record<BlockId, number>> = { main: 360, tx: 240 }
-const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260 }
+const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260, chk: 120, memo: 120, hist: 140, notice: 44, risk: 100, chat: 180 }
 const GAP = 12, SNAP = 8
 
 /** 기본 배치 (세 칸 모습). 발화 직접 입력 카드가 있으면 왼쪽을 나눈다. */
@@ -30,6 +34,13 @@ export function defaults(input: boolean): Record<BlockId, Pos> {
     kms: { ...R, y: 0, h: 0.42 },
     ta: { ...R, y: 0.435, h: 0.475 },
     log: { ...R, y: 0.925, h: 0.075 },
+    // 새로 켜는 카드: 가운데 위쪽에 조금씩 비켜서 (서로 똑같은 자리에 포개지지 않게)
+    chk: { x: 0.34, y: 0.06, w: 0.24, h: 0.42 },
+    memo: { x: 0.37, y: 0.12, w: 0.26, h: 0.36 },
+    hist: { x: 0.40, y: 0.18, w: 0.28, h: 0.44 },
+    notice: { x: 0.302, y: 0, w: 0.458, h: 0.075 },
+    risk: { x: 0.46, y: 0.08, w: 0.24, h: 0.30 },
+    chat: { x: 0.50, y: 0.14, w: 0.25, h: 0.55 },
   }
 }
 const EMPTY: Layout = { v: 2, b: {} }
@@ -48,6 +59,7 @@ function norm(v: any): Layout {
         const z = num(x.z, 0, 9999); if (z !== undefined) o.z = Math.round(z)
       }
       if (x.hide && id !== 'main') o.hide = true
+      else if (x.hide === false && DEF_HIDE.has(id)) o.hide = false
       if (x.min) o.min = true
       if (Object.keys(o).length) b[id] = o
     }
@@ -91,7 +103,7 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     // 평소: 누른 카드를 올리되, 그 때문에 절반 넘게 가려질 작은 카드는 그 위에 그대로 남긴다
     const t: Partial<Record<BlockId, number>> = { ...tmpZ, [id]: z }, a = pos(id); let k = z
     for (const o of [...ALL].sort((x, y) => zOf(x) - zOf(y))) {
-      if (o === id || lay.b[o]?.hide) continue
+      if (o === id || hid(lay, o)) continue
       const q = pos(o), w = Math.min(a.x + a.w, q.x + q.w) - Math.max(a.x, q.x), h = Math.min(a.y + a.h, q.y + q.h) - Math.max(a.y, q.y)
       if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5) t[o] = ++k
     }
@@ -101,8 +113,8 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
   const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin }
   const isDefault = !ALL.some((x) => lay.b[x]) && !lay.lock
-  const hidden = ALL.filter((x) => lay.b[x]?.hide)
-  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? !!lay.b[id]?.hide; set((l) => { l.b[id] = { ...l.b[id], hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
+  const hidden = ALL.filter((x) => hid(lay, x) && !DEF_HIDE.has(x))
+  const toggle = (id: BlockId, show?: boolean) => { if (id === 'main') return; const on = show ?? hid(lay, id); set((l) => { l.b[id] = { ...l.b[id], hide: !on }; if (on) l.b[id]!.z = Math.max(...ALL.map((x) => l.b[x]?.z ?? ALL.indexOf(x) + 1)) + 1; return l }) }
   /** 다른 카드에 절반 넘게 가려진 카드 */
   const covered = (ids: BlockId[]) => ids.filter((id) => {
     const a = pos(id), area = a.w * a.h; if (!area) return false
@@ -124,7 +136,7 @@ export function Canvas({ ids, render, onMenu }: { ids: BlockId[]; render: (id: B
     if (t.closest('input,textarea,select,[contenteditable=true],a[href]') || (window.getSelection()?.toString() || '').trim()) return
     e.preventDefault(); onMenu(e.clientX, e.clientY)
   }}>
-    {ids.filter((id) => !c.lay.b[id]?.hide).map((id) => <Slot0 key={id}>{render(id)}</Slot0>)}
+    {ids.filter((id) => !hid(c.lay, id)).map((id) => <Slot0 key={id}>{render(id)}</Slot0>)}
   </div>
 }
 const Slot0 = ({ children }: { children: ReactNode }) => <>{children}</>
@@ -229,7 +241,7 @@ export function LayoutMenu({ at, ids, L, onClose }: { at: { x: number; y: number
   const x = Math.min(at.x, window.innerWidth - 250), y = Math.min(at.y, window.innerHeight - 60 - 34 * (ids.length + 2))
   return <div ref={ref} className="lmenu" role="menu" aria-label="화면 블록" style={{ left: x, top: Math.max(8, y) }}>
     <div className="lmh">보일 블록</div>
-    {ids.map((id) => { const on = !L.lay.b[id]?.hide; return <button key={id} role="menuitemcheckbox" aria-checked={on} disabled={id === 'main'} title={id === 'main' ? 'Agent Assist 는 숨기지 않습니다 (요약 확정이 여기에 있음)' : undefined} onClick={() => { L.toggle(id); onClose() }}><i>{on ? '✓' : ''}</i>{BLOCK_NAME[id]}</button> })}
+    {ids.map((id, i) => { const on = !hid(L.lay, id); return <span key={id} style={{ display: 'contents' }}>{DEF_HIDE.has(id) && !DEF_HIDE.has(ids[i - 1]) && <div className="lmh">추가 카드</div>} <button key={id} role="menuitemcheckbox" aria-checked={on} disabled={id === 'main'} title={id === 'main' ? 'Agent Assist 는 숨기지 않습니다 (요약 확정이 여기에 있음)' : undefined} onClick={() => { L.toggle(id); onClose() }}><i>{on ? '✓' : ''}</i>{BLOCK_NAME[id]}</button></span> })}
     <hr />
     <button role="menuitem" onClick={() => { L.setEdit(!L.edit); onClose() }}><i />{L.edit ? '편집 끝내기' : '화면 편집'}</button>
     <button role="menuitemcheckbox" aria-checked={!!L.lay.lock} onClick={() => { L.setLock(!L.lay.lock); onClose() }} title="켜면 평소에는 카드를 옮기거나 크기를 바꿀 수 없습니다 ([화면 편집]에서는 가능)"><i>{L.lay.lock ? '✓' : ''}</i>배치 잠금</button>

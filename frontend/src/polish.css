@@ -294,3 +294,20 @@ body.blkDrag,body.blkDrag *{user-select:none!important;cursor:grabbing!important
 #wcon .wslot.blkE>.blkMin{display:none}
 .card.taC>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
 .card.taC>h2 .r{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* 필수 안내 체크리스트 카드 */
+.ckl.lck li{padding:0}
+.ckl.lck li>button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border-radius:8px;cursor:pointer}
+.ckl.lck li>button:disabled{cursor:default}
+.ckl.lck li>button:hover:not(:disabled),.ckl.lck li>button:focus-visible{background:var(--soft)}
+.ckl.lck li>button>i{flex:0 0 18px;height:18px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;box-sizing:border-box}
+.ckl.lck li.done>button>i{background:var(--okC) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 10'%3E%3Cpath d='M1 5l3.5 3.5L11 1.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/10px no-repeat;border:0}
+.ckl.lck li.now>button>i{border-color:var(--co)}
+.ckl.lck li.part>button>i,.ckl.lck li.miss>button>i{border-color:var(--warnC)}
+.ckl.lck li.bad>button>i{border-color:var(--badC);background:var(--badS)}
+.ckl.lck li>button>b{margin-left:auto;font-size:12px;font-weight:600;color:var(--faint)}
+.ckl.lck li.done>button>b{color:var(--ok)}.ckl.lck li.part>button>b,.ckl.lck li.miss>button>b{color:var(--warn)}.ckl.lck li.bad>button>b{color:var(--bad)}.ckl.lck li.now>button>b{color:var(--acc)}
+.ckl.lck .crit{font-size:10.5px;font-weight:700;padding:0 5px;border-radius:5px;background:var(--sub);color:var(--mute)}
+.ckl.lck li.now{background:none}
+#wcon .s-tx .m.flash .bub{animation:kflash 1.4s ease-out}
+.card.xc>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}
+.card.xc>h2 .sub{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}

@@ -11,12 +11,14 @@ export interface Rec {
 export interface Script { id: number; stage: string; stageName: string; title: string; body: string; why: string; kmsNo?: number; kmsTitle?: string }
 /** 다음 할 일 (Next Best Action, 룰 기반) */
 export interface Nba { id: number; action: string; category: string; why: string; kmsNo?: number; kmsTitle?: string }
+/** 통화 중 필수 안내 점검 (점수 없이 상태만) */
+export interface LiveCheck { id: string; n: string; a: string; st: 'done' | 'part' | 'miss' | 'now' | 'bad'; why: string; ev: number[]; crit: boolean; pend: boolean; post: boolean; ban: boolean }
 export interface Check { id: string; n: string; a: string; w: number; sc: number | null; why: string; ev: number[]; flag: boolean; crit: boolean; pend: boolean }
 export interface Analysis {
   classification?: TypeRef & { alt?: TypeRef; candidates?: TypeRef[]; selected?: TypeRef & { by: string; at: string } }
   keywords?: string[]; recommendations?: Rec[]; faq?: Rec[]; scripts?: Script[]; nba?: Nba[]
   nextAction?: { text: string; steps: string[]; sourceKmsNo: number }
-  similar?: { n: number; title: string }[]; checks?: Check[]; maskTotal?: number
+  similar?: { n: number; title: string }[]; checks?: LiveCheck[]; maskTotal?: number
   timing?: { taMs: number; assistMs: number }
   ta?: { emotion: 'neg' | 'pos' | 'neu'; trend: ('neg' | 'pos' | 'neu')[]; negCount: number; fromStt: boolean; intents: string[]
     /** AI 엔진 세부 감정 (분노·불만·불안·당황·중립·만족), 강도 1~3, 상담사 태도 */

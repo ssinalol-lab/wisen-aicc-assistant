@@ -11,11 +11,14 @@ import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
 import { RecordingBar, type RecState } from '../components/Recording'
 import { HIc, Ic } from '../components/Ic'
-import { Block, Canvas, LayoutMenu, LayoutProvider, useLayout, ALL, BLOCK_NAME, type BlockId } from '../components/Blocks'
+import { Block, Canvas, LayoutMenu, LayoutProvider, useLayout, ALL, BLOCK_NAME, hid, DEF_HIDE, type BlockId } from '../components/Blocks'
 
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
+
+/** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
+const READY = new Set<BlockId>(['chk'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -172,6 +175,11 @@ export default function Console({ me }: { me: Me }) {
               <dt>키워드</dt><dd className="kws">{kw.length ? kw.map((k) => <span key={k} className="chip"># {k}</span>) : <span className="mute">{a.ta ? '등록된 업무용어 없음' : '분석 중'}</span>}</dd>
             </dl>}
           </Block>)
+      case 'chk': return (
+          <Block id="chk" className="card xc chkC" sig={(a.checks || []).map((x) => x.st).join('')}>
+            <h2 className="c-ok"><HIc n="checks" />필수 안내 체크리스트 <span className="sub">통화 중 자동 확인</span></h2>
+            <LiveChecks snap={snap} />
+          </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
             <div className="ptabs" role="tablist">
@@ -190,8 +198,8 @@ export default function Console({ me }: { me: Me }) {
           </Block>)
     }
   }
-  const ids = ALL.filter((x) => x !== 'input' || hasInput)
-  const done = (force = false) => { const c = force ? [] : L.covered(ids.filter((x) => !L.lay.b[x]?.hide)); if (c.length) { setWarn(c.map((x) => BLOCK_NAME[x])); return } setWarn(null); L.setEdit(false) }
+  const ids = ALL.filter((x) => (x !== 'input' || hasInput) && (!DEF_HIDE.has(x) || READY.has(x)))
+  const done = (force = false) => { const c = force ? [] : L.covered(ids.filter((x) => !hid(L.lay, x))); if (c.length) { setWarn(c.map((x) => BLOCK_NAME[x])); return } setWarn(null); L.setEdit(false) }
 
   return (
     <main id="wcon" ref={conRef}>
@@ -329,7 +337,7 @@ export function TranscriptView({ snap, partial, onPick, picked }: { snap: Snapsh
   return (
     <div className={'scroll chat' + (kwOn ? '' : ' nokw')} ref={ref}>
       {snap.segments.length === 0 && partial.length === 0 && <p className="empty">재생을 시작하면 고객·상담사 화자별 전사가 실시간으로 표시됩니다. 개인정보는 마스킹해서 보여 줍니다.</p>}
-      {snap.segments.map((l) => <div key={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
+      {snap.segments.map((l) => <div key={l.idx} data-i={l.idx} className={'m ' + l.r + ((l as any).suspect ? ' sus' : '')} title={(l as any).suspect ? `STT 인식 의심: ${(l as any).suspect}. 분류·요약·감정·AI QA 에서 뺐습니다.` : undefined}><div><div className="meta"><b>{who(l.r)}</b>{l.at}{(l as any).suspect && <span className="badge w">인식 의심 · 분석 제외</span>}</div><div className={'bub' + (onPick && l.r === 'c' ? ' pick' : '') + (picked === l.idx ? ' on' : '')} onClick={onPick && l.r === 'c' ? () => pick(snap.segments.indexOf(l)) : undefined} onKeyDown={onPick && l.r === 'c' ? (e) => { if (e.key === 'Enter') pick(snap.segments.indexOf(l)) } : undefined} tabIndex={onPick && l.r === 'c' ? 0 : undefined} title={onPick && l.r === 'c' ? '눌러서 이 말과 앞 대화로 KMS 검색' : undefined}><Utter t={l.t} terms={l.terms} /></div></div></div>)}
       {partial.map((p) => <div key={p.r} className={'m typing ' + p.r}><div><div className="meta"><b>{who(p.r)}</b><span className="badge p">인식 중</span></div><div className="bub">{p.t}</div></div></div>)}
     </div>
   )
@@ -573,9 +581,9 @@ function QaNow({ snap }: { snap: Snapshot }) {
       {q.notes.length > 0 && <p className="note">{q.notes.join(' · ')}</p>}
     </div>
   }
-  const checks = (snap.analysis?.checks || []).filter((x) => x.w > 0)
+  const checks = snap.analysis?.checks || []
   if (!checks.length) return <p className="empty">통화가 시작되면 평가기준(루브릭) 항목을 실시간으로 점검하고, 끝나면 자동 채점해 2차 검수 여부를 판정합니다.</p>
-  const st = (x: typeof checks[number]) => x.pend ? ['now', '진행 중'] : x.flag ? ['bad', '감지'] : (x.sc ?? 0) >= x.w ? ['done', '이행'] : (x.sc ?? 0) > 0 ? ['part', '부분'] : ['miss', '미이행']
+  const st = (x: typeof checks[number]) => [x.st, ({ now: '진행 중', bad: '감지', done: '이행', part: '부분', miss: '미이행' } as const)[x.st]]
   const done = checks.filter((x) => st(x)[0] === 'done').length
   return <>
     <div className="ckp"><div className="bar6 ok"><i style={{ width: `${100 * done / checks.length}%` }} /></div><b>{done} / {checks.length}</b></div>
@@ -584,6 +592,28 @@ function QaNow({ snap }: { snap: Snapshot }) {
       <li className="done"><i />개인정보 마스킹<b>{snap.analysis?.maskTotal || 0}건</b></li>
     </ul>
     <p className="note">업무 정확성 항목은 통화 종료 후 채점합니다.</p>
+  </>
+}
+
+/** 필수 안내 체크리스트 (상담사용): 이행 상태만, 점수·배점 없음. 누르면 근거 발화로 이동 */
+function LiveChecks({ snap }: { snap: Snapshot }) {
+  const all = snap.analysis?.checks || [], items = all.filter((x) => !x.post)
+  if (!items.length) return <p className="empty">통화가 시작되면 첫인사·공감 표현·본인 확인·금지어·끝인사를 했는지 자동으로 확인합니다.</p>
+  const lb = (x: typeof items[number]) => x.ban ? (x.st === 'bad' ? ['bad', '주의'] : ['done', '지킴']) : ({ done: ['done', '완료'], part: ['part', '일부'], miss: ['miss', '빠짐'], now: ['now', '아직'], bad: ['bad', '주의'] } as const)[x.st]
+  const go = (ev: number[]) => {
+    const i = ev[0]; if (i === undefined) return
+    const el = document.querySelector<HTMLElement>(`#wcon .s-tx .m[data-i="${i}"]`) || document.querySelectorAll<HTMLElement>('#wcon .s-tx .m')[i]
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash')
+  }
+  const ok = items.filter((x) => lb(x)[0] === 'done').length
+  return <>
+    <div className="ckp"><div className="bar6 ok"><i style={{ width: `${100 * ok / items.length}%` }} /></div><b>{ok} / {items.length}</b></div>
+    <ul className="ckl lck">
+      {items.map((x) => { const [c, n] = lb(x); const can = x.ev.length > 0; return <li key={x.id} className={c}>
+        <button type="button" disabled={!can} onClick={() => go(x.ev)} title={can ? '눌러서 이 말을 한 대화 위치로 이동' : x.why || undefined}><i />{x.n.replace(/\s*\(.*\)/, '')}{x.crit && <span className="crit">필수</span>}<b>{n}</b></button></li> })}
+    </ul>
+    {all.some((x) => x.post) && <p className="note">정확한 안내·핵심 조건 안내는 통화가 끝난 뒤 확인합니다.</p>}
   </>
 }
 

@@ -312,7 +312,7 @@ public class CallService {
         a.put("recommendations", top.stream().map(r -> kc.hit(r, q, mx0)).toList());
         a.put("faq", faqTop.stream().map(r -> kc.hit(r, q, mx0)).toList());
         if (!top.isEmpty()) { Doc d0 = top.get(0).d(); s.lastTop = d0.n(); a.put("nextAction", Map.of("text", engine.nba(d0, s.lines), "steps", Text.steps(d0.a()), "sourceKmsNo", d0.n())); }
-        a.put("checks", scorer.live(s.lines, qa.rubricFor(s.agentId)));
+        a.put("checks", liveChecks(s.lines, qa.rubricFor(s.agentId)));
         a.put("ta", ta(s));
         a.put("maskTotal", s.segments.stream().mapToInt(x -> (int) x.get("maskCount")).sum());
         double tAS = (System.nanoTime() - t0) / 1e6;
@@ -334,6 +334,22 @@ public class CallService {
         if (ai.remote() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> remoteAssist(s, at, fin), aiPool); }
         else if (ai.remote() && "c".equals(last.r()) && emoUsable(last.t())) { s.aiChain = s.aiChain.thenRunAsync(() -> remoteEmotion(s), aiPool); } // 끝인사 등: 분류·추천 없이 감정만
         else if (ai.pocTa() && "c".equals(last.r()) && !Text.isMeta(last.t())) { int at = n; long fin = s.lastFinalAt; s.aiChain = s.aiChain.thenRunAsync(() -> pocClassify(s, at, fin), aiPool); }
+    }
+
+    /** 통화 중 필수 안내 점검: 이행 상태만 보낸다 (점수·배점은 상담사 화면에 내보내지 않음). post = 통화 종료 후에만 채점하는 항목 */
+    private List<Map<String, Object>> liveChecks(List<Line> lines, com.gsn.wisen.qa.Rubric rub) {
+        Map<String, String> mOf = new HashMap<>(); for (var I : rub.items()) mOf.put(I.id(), I.m());
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (var x : scorer.live(lines, rub)) {
+            if (x.w() <= 0) continue;
+            String m = mOf.getOrDefault(x.id(), "");
+            String st = x.pend() ? "now" : x.flag() ? "bad" : x.sc() != null && x.sc() >= x.w() ? "done" : x.sc() != null && x.sc() > 0 ? "part" : "miss";
+            Map<String, Object> o = new LinkedHashMap<>();
+            o.put("id", x.id()); o.put("n", x.n()); o.put("a", x.a()); o.put("st", st); o.put("why", x.pend() ? "" : x.why()); o.put("ev", x.ev());
+            o.put("crit", x.crit()); o.put("pend", x.pend()); o.put("post", Set.of("kms", "cond", "ipcc").contains(m)); o.put("ban", "kw_ban".equals(m));
+            out.add(o);
+        }
+        return out;
     }
 
     /** 지금 상담유형(상담사 지정 > 실시간 분류). */
