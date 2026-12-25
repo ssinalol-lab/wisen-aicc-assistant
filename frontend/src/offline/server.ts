@@ -8,6 +8,7 @@ import * as live from './live'
 import * as TR from './transcribe'
 import * as AS from './assist'
 import * as DICT from './dict'
+import * as OPS from './ops'
 type Ev = { type: string; callId: string; seq: number; data: any }
 type Rec = { scenarioId: string; variant: string; speed: number; snap0: any; events: [number, Ev][]; ccap: any }
 type Data = { gets: { bodies: Record<string, [number, string]>; keys: Record<string, string> }; calls: Rec[] }
@@ -296,6 +297,10 @@ async function handle(method: string, url: URL, body: any): Promise<Response> {
     const rows = [...recLogs].reverse().concat(([] as any[]).concat(Array.isArray(get('/assist/recommend-logs?limit=300')?.[1]) ? get('/assist/recommend-logs?limit=300')![1] : []))
     return ok(rows.filter((e: any) => (!ag || e.agentId === ag) && (!kd || e.kind === kd) && (!cd || String(e.typeCode || '').startsWith(cd)) && (ad == null || ad === '' || String(e.adopted) === ad)).slice(0, lim))
   }
+  // 공지·위험 알림·팀장 채팅 (이 브라우저에)
+  { const me: any = ([] as any[]).concat(get('/accounts')?.[1] || []).find((x: any) => x.id === user()) || rawGet('/me')?.[1] || {}
+    const r = OPS.handle(method, p, body, { id: me.id || user(), name: me.name || '', team: me.team || '', role: me.role || '', features: me.features || [] })
+    if (r) return r[0] === 200 ? ok(r[1]) : err(r[0], r[1].message) }
   // 사용자별 화면 설정 (상담 화면 블록 배치): 단독 HTML 은 이 브라우저에 사용자별로
   { const m = p.match(/^\/me\/prefs\/([a-z-]+)$/); if (m) { const k = 'wisen-pref:' + user() + ':' + m[1]
     if (method === 'GET') { try { return ok(JSON.parse(localStorage.getItem(k) || 'null')) } catch { return ok(null) } }

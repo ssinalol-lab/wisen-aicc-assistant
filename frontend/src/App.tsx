@@ -8,6 +8,7 @@ import type { Me } from './lib/types'
 import Console from './pages/Console'
 import Dashboard from './pages/Dashboard'
 import QaResults from './pages/QaResults'
+import Notices from './pages/admin/Notices'
 import Coaching from './pages/Coaching'
 import CoachStatus from './pages/CoachStatus'
 import { CoachButton } from './pages/Dashboard'
@@ -43,7 +44,7 @@ const APP: Menu[] = [
 const ADMIN: Menu[] = [
   { n: '사용자·권한', feat: 'users', tabs: [['/admin/users', '사용자'], ['/admin/roles', '역할 권한']] },
   { n: '평가기준', feat: 'rubric', tabs: [['/admin/rubric', 'AI QA 평가기준']] },
-  { n: '코칭', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리']] },
+  { n: '코칭 · 상담 운영', feat: 'coach', tabs: [['/admin/coaching', '코칭 관리'], ['/admin/notices', '공지 · 뉴스']] },
   { n: '지식 관리', feat: 'km', tabs: [['/admin/kms', '상담지식 (FAQ · 업무지식)'], ['/admin/types', '상담유형'], ['/admin/index', '검색·학습 설정'], ['/admin/keywords', '키워드 관리'], ['/admin/scenarios', '시연 시나리오']] },
   { n: 'Agent Assist 추천', feat: 'km', tabs: [['/admin/scripts', '상담 스크립트'], ['/admin/nba', '다음 할 일 (NBA) 룰'], ['/admin/recommend', '추천 이력 · 통계']] },
   { n: '시스템', feat: 'sys', tabs: [['/admin/guide', '운영 가이드'], ['/admin/sys', '연동 현황 · 규격'], ['/admin/engines', '엔진 연동 설정'], ['/admin/masking', '개인정보 마스킹'], ['/admin/audit', '감사 로그']] },
@@ -52,7 +53,7 @@ const ADMIN: Menu[] = [
 /** 메뉴 아이콘 */
 const NAV_IC: Record<string, IcName> = { '대시보드': 'grid', '상담 지원': 'headset', '품질 관리': 'clip' }
 const TAB_IC: Record<string, IcName> = {
-  '/admin/users': 'user', '/admin/roles': 'lock', '/admin/rubric': 'clip', '/admin/coaching': 'star', '/admin/kms': 'book', '/admin/types': 'tag', '/admin/index': 'search',
+  '/admin/users': 'user', '/admin/roles': 'lock', '/admin/rubric': 'clip', '/admin/coaching': 'star', '/admin/notices': 'msg', '/admin/kms': 'book', '/admin/types': 'tag', '/admin/index': 'search',
   '/admin/keywords': 'layers', '/admin/scenarios': 'screen', '/admin/scripts': 'file', '/admin/nba': 'checks', '/admin/recommend': 'trend', '/admin/guide': 'msg', '/admin/sys': 'link',
   '/admin/engines': 'cpu', '/admin/masking': 'shield', '/admin/audit': 'clock',
 }
@@ -100,6 +101,7 @@ export default function App() {
           <Route path="/admin/roles" element={guard('users', <Roles />)} />
           <Route path="/admin/rubric" element={guard('rubric', <Rubric me={me} />)} />
           <Route path="/admin/coaching" element={guard('coach', <Coaching me={me} admin />)} />
+          <Route path="/admin/notices" element={guard('coach', <Notices me={me} />)} />
           <Route path="/admin/kms" element={guard('km', <Knowledge me={me} />)} />
           <Route path="/admin/types" element={guard('km', <Types me={me} />)} />
           <Route path="/admin/scenarios" element={guard('km', <Scenarios />)} />

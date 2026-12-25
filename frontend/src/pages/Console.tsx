@@ -18,7 +18,7 @@ const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${Str
 const WAIT_KEY = 'wisen-wait-call' // 이 탭에서 만들어 두고 아직 시작하지 않은 통화
 
 /** 새 카드 중 지금 쓸 수 있는 것 (오른쪽 클릭 메뉴에 나옴) */
-const READY = new Set<BlockId>(['chk', 'memo'])
+const READY = new Set<BlockId>(['chk', 'memo', 'notice'])
 
 export default function Console({ me }: { me: Me }) {
   const conRef = useRef<HTMLElement>(null)
@@ -37,6 +37,12 @@ export default function Console({ me }: { me: Me }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null), [warn, setWarn] = useState<string[] | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const hasInput = scn === 'NEW' && !snap?.summary
+  // 공지 · 뉴스 (팀장·관리자 등록). 카드를 숨겨 두어도 새 긴급 공지는 [화면 편집] 옆에 알린다
+  const { data: notices } = useQuery({ queryKey: ['notices'], queryFn: () => api<any[]>('/notices'), refetchInterval: 15000 })
+  const seenKey = 'wisen-notice-seen:' + me.id
+  const [ntSeen, setSeenN] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(seenKey) || '[]') } catch { return [] } })
+  const markSeen = (ids: number[]) => { const n = [...new Set([...ntSeen, ...ids])]; setSeenN(n); try { localStorage.setItem(seenKey, JSON.stringify(n)) } catch { /* 무시 */ } }
+  const [ntc, setNtc] = useState<any | null>(null)
   const L = useLayout(me.id, hasInput, (m) => { setToast(m); setTimeout(() => setToast(''), 5000) })
   const run = async (f: () => Promise<unknown>) => { try { await f() } catch (e: any) { say(e.message) } }
 
@@ -185,6 +191,10 @@ export default function Console({ me }: { me: Me }) {
             <h2><HIc n="file" />상담 메모 <span className="sub">이 통화에만 · 자동 저장</span></h2>
             <MemoCard callId={id} init={snap.memo || ''} ended={!!snap.summary?.confirmed} />
           </Block>)
+      case 'notice': return (
+          <Block id="notice" className="card xc ntcC" sig={(notices || []).map((n) => n.id).join(',')}>
+            <NoticeBar list={notices || []} onOpen={(n) => { setNtc(n); markSeen((notices || []).map((x) => x.id)) }} />
+          </Block>)
       case 'log': return (
           <Block id="log" className={'card logC' + (logOpen ? '' : ' shut')} ref0={logRef} lift={logOpen}>
             <div className="ptabs" role="tablist">
@@ -247,6 +257,7 @@ export default function Console({ me }: { me: Me }) {
           </div>
         </div>
         <button className={'editB' + (L.edit ? ' on' : '')} aria-pressed={L.edit} onClick={() => L.edit ? done() : L.setEdit(true)} title={'블록을 옮기고 크기를 바꾸거나 숨깁니다. 화면에서 오른쪽 클릭해도 됩니다. 배치는 내 계정에 저장됩니다' + (L.hidden.length ? ' · 숨긴 블록 ' + L.hidden.length + '개' : '')}><Ic n="layers" />{L.edit ? '편집 끝내기' : '화면 편집'}{!L.edit && L.hidden.filter((x) => ids.includes(x)).length > 0 && <span className="hcnt">숨김 {L.hidden.filter((x) => ids.includes(x)).length}</span>}</button>
+        {(() => { const u = (notices || []).filter((n) => n.urgent && !ntSeen.includes(n.id)); return u.length > 0 && hid(L.lay, 'notice') ? <button className="ping bad" onClick={() => { L.show('notice'); setNtc(u[0]); markSeen(u.map((x) => x.id)) }} title="숨겨 둔 공지 · 뉴스 카드에 새 긴급 공지가 있습니다">긴급 공지 {u.length}</button> : null })()}
         <button className="bad" onClick={() => run(() => api(`/calls/${id}:end`, { method: 'POST' }))}><Ic n="phone" />통화 종료</button>
       </section>
       {L.edit && <div className="editBar" role="region" aria-label="화면 편집">
@@ -263,6 +274,7 @@ export default function Console({ me }: { me: Me }) {
       </LayoutProvider>
       {menu && <LayoutMenu at={menu} ids={ids} L={L} onClose={closeMenu} />}
 
+      {ntc && <Dialog title="공지 · 뉴스" onClose={() => setNtc(null)}><NoticeList list={notices || []} pick={ntc} /></Dialog>}
       {dlg === 'paste' && <PasteDialog callId={id} onClose={() => setDlg(null)} say={say} speed={speed} />}
       {dlg === 'ccap' && <CcapDialog callId={id} onClose={() => setDlg(null)} />}
       {dlg === 'spec' && <SpecDialog onClose={() => setDlg(null)} />}
@@ -640,6 +652,29 @@ function MemoCard({ callId, init, ended }: { callId: string; init: string; ended
       onChange={(e) => { setV(e.target.value); MEMO.set(callId, e.target.value); save(e.target.value) }} />
     <p className="note">{st || (ended ? '요약 확정됨 · 고치면 상담 기록에도 반영됩니다' : 'AI Summary 의 [메모를 처리 내용에 넣기]로 요약에 옮길 수 있습니다')}</p>
   </div>
+}
+
+/** 공지 바: 한 줄로 흐르고(마우스를 올리면 멈춤), 움직임 줄이기 설정이면 5초마다 넘긴다. 누르면 전체 내용 */
+function NoticeBar({ list, onOpen }: { list: any[]; onOpen: (n: any) => void }) {
+  const [i, setI] = useState(0), [hold, setHold] = useState(false)
+  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => { if (!still || hold || list.length < 2) return; const t = setInterval(() => setI((x) => (x + 1) % list.length), 5000); return () => clearInterval(t) }, [still, hold, list.length])
+  if (!list.length) return <><h2><HIc n="msg" />공지 · 뉴스</h2><p className="empty ntcE0">지금 게시 중인 공지가 없습니다.</p></>
+  const it = (n: any) => <button key={n.id} type="button" className={'ntcI' + (n.urgent ? ' urg' : '')} onClick={() => onOpen(n)} title="눌러서 전체 내용 보기">{n.urgent && <span className="badge b">긴급</span>}<b>{n.title}</b><span className="mute">{n.body.split('\n')[0].slice(0, 80)}</span></button>
+  return <>
+    <h2><HIc n="msg" />공지 · 뉴스 <span className="sub">{list.length}건</span>{list.some((n) => n.urgent) && <span className="badge b">긴급 {list.filter((n) => n.urgent).length}</span>}</h2>
+    <div className={'ntcT' + (still ? ' still' : '')} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+      {still ? it(list[i % list.length]) : <div className="ntcR" style={{ animationDuration: `${Math.max(18, list.length * 12)}s` }}>{list.map(it)}{list.map((n) => <span key={'d' + n.id} aria-hidden="true" style={{ display: 'contents' }}>{it(n)}</span>)}</div>}
+    </div>
+  </>
+}
+function NoticeList({ list, pick }: { list: any[]; pick: any }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest' }) }, [])
+  return <div className="ntcL" ref={ref}>{list.map((n) => <article key={n.id} className={(n.id === pick?.id ? 'on' : '') + (n.urgent ? ' urg' : '')}>
+    <h3>{n.urgent && <span className="badge b">긴급</span>} {n.title}</h3>
+    <p className="mute">{n.team || '전체'} · {n.authorName} · {n.createdAt ? new Date(n.createdAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+    <p className="bd">{n.body}</p></article>)}</div>
 }
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
