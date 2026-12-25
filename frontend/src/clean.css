@@ -151,3 +151,5 @@
 .toast.undoT{opacity:.97;pointer-events:auto;font-size:13.5px;display:flex;align-items:center;gap:10px;z-index:1900}
 .toast.undoT button{min-height:0;height:26px;padding:0 10px;border-radius:6px;border:1px solid rgba(255,255,255,.35);background:none;color:inherit;font-weight:600;cursor:pointer}
 .toast.undoT .uX{border:0;width:24px;padding:0;opacity:.7}
+#wcon .wslot.hasX>.card.ntcC>.ntcT,#wcon .wslot.hasX>.card.ntcC>.ntcE0{margin-right:62px}
+#wcon .wslot.s-log>.blkX{right:26px}

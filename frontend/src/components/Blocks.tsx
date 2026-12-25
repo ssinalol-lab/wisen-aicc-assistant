@@ -85,7 +85,7 @@ const C = createContext<Ctx | null>(null)
 /** 배치는 상담사 계정에 저장한다 (서버 /me/prefs/console-layout, 단독 HTML 은 이 브라우저). 이 브라우저에도 사본을 두어 바로 그린다. */
 export function useLayout(user: string, input: boolean, onErr?: (m: string) => void) {
   const [lay, setLay] = useState<Layout>(() => cache(user))
-  const [undo, setUndo] = useState<BlockId | null>(null), undoT = useRef(0)
+  const [undo, setUndo] = useState<BlockId | null>(null), undoT = useRef(0), undoB = useRef<Layout['b'][BlockId]>(undefined)
   const [edit, setEdit] = useState(false), [tmpZ, setTmpZ] = useState<Partial<Record<BlockId, number>>>({})
   const timer = useRef(0)
   useEffect(() => {
@@ -119,13 +119,13 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   }
   /** 처음 화면으로: 자리·크기·순서·숨김 모두 기본 */
   const reset = () => { setTmpZ({}); set(() => structuredClone(EMPTY)) }
-  const close = (id: BlockId) => { set((l) => { l.b[id] = { ...l.b[id], hide: true }; return l }); setUndo(id); clearTimeout(undoT.current); undoT.current = window.setTimeout(() => setUndo(null), 7000) }
+  const close = (id: BlockId) => { undoB.current = lay.b[id] ? { ...lay.b[id] } : undefined; set((l) => { l.b[id] = { ...l.b[id], hide: true }; return l }); setUndo(id); clearTimeout(undoT.current); undoT.current = window.setTimeout(() => setUndo(null), 7000) }
   const ctx: Ctx = { lay, edit, input, set, pos, z: zOf, front, pin, close }
   const isDefault = !ALL.some((x) => lay.b[x]) && !lay.lock
   const hidden = ALL.filter((x) => hid(lay, x) && !DEF_HIDE.has(x))
   /** 새 카드를 처음 켤 때: 기본 자리가 이미 켜 둔 다른 새 카드와 겹치면 빈 자리 후보로 옮긴다 (추천 지식이 있는 가운데 위쪽은 마지막 후보) */
   const freeSpot = (l: Layout, id: BlockId): Pos | null => {
-    if (!DEF_HIDE.has(id) || l.b[id]?.x !== undefined) return null
+    if (!DEF_HIDE.has(id) || id === 'notice' || l.b[id]?.x !== undefined) return null  // 공지는 늘 기본 띠 자리
     const others = ALL.filter((o) => o !== id && DEF_HIDE.has(o) && !hid(l, o)).map((o) => { const b = l.b[o]; return b && b.x !== undefined ? (b as Pos) : def[o] })
     const ov = (a: Pos) => Math.max(0, ...others.map((b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? (w * h) / (a.w * a.h) : 0 }))
     const d = def[id], cand: Pos[] = [d, { x: 0.31, y: 0.60, w: d.w, h: 0.38 }, { x: 0.76 - d.w, y: 0.60, w: d.w, h: 0.38 }, { x: 0.76 - d.w, y: 0.06, w: d.w, h: 0.52 }, { x: 0.31, y: 0.06, w: d.w, h: 0.48 }]
@@ -141,7 +141,7 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
     return cov / area > 0.5
   })
   const setLock = (on: boolean) => set((l) => { if (on) l.lock = true; else delete l.lock; return l })
-  return { ctx, lay, edit, setEdit, reset, isDefault, setLock, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered, undo, undoHide: () => { if (undo) toggle(undo, true); setUndo(null) }, dropUndo: () => setUndo(null) }
+  return { ctx, lay, edit, setEdit, reset, isDefault, setLock, hidden, show: (id: BlockId) => toggle(id, true), toggle, covered, undo, undoHide: () => { const id = undo, b0 = undoB.current; if (id) set((l) => { if (b0) l.b[id] = { ...b0 }; else delete l.b[id]; return l }); setUndo(null) }, dropUndo: () => setUndo(null) }
 }
 
 export function LayoutProvider({ ctx, children }: { ctx: Ctx; children: ReactNode }) { return <C.Provider value={ctx}>{children}</C.Provider> }
