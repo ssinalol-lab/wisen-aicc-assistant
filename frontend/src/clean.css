@@ -110,3 +110,5 @@
 #wcon .wslot>.blkMin:hover,#wcon .wslot>.blkMin:focus-visible{background:var(--sub2);border-color:transparent}
 #wC .mtabs button .ic{width:16px;height:16px;flex:none}
 #wC .mtabs button[aria-selected=true] .ic{color:var(--acc)}
+:root:not([data-theme=dark]) #wcon :is(.cands li:not(.on) .rk,.cands .soft.sm){color:#4f5d70}
+:root:not([data-theme=dark]) #wcon :is(.cands li.on .nm small,.cands li.on .ok,.qr .soft.sm){color:var(--accD)}
