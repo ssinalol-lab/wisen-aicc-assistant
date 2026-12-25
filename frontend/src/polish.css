@@ -472,3 +472,14 @@ tr.clk{cursor:pointer}
 .riskLast.ack{background:var(--okS)}
 .riskLast b{color:var(--bad);margin-right:2px}
 .riskLast.ack b{color:var(--ok)}
+
+/* 민원 위험도 */
+.rkG{display:grid;gap:6px;margin:0 0 10px;font-size:13px}.rkE{margin:0 0 10px;font-size:13px}
+.rkH{display:flex;align-items:center;gap:8px}.rkN{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;margin-left:auto}
+.rkB{position:relative;height:8px;border-radius:4px;background:var(--soft)}
+.rkB i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ok);transition:width .3s}
+.rkG.warn .rkB i{background:var(--warn,#f79009)}.rkG.high .rkB i{background:var(--bad)}
+.rkB u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.45}
+.rkR{list-style:none;margin:0;padding:0;display:grid;gap:3px}.rkR li{display:flex;justify-content:space-between;gap:8px}.rkR b{font-variant-numeric:tabular-nums}
+.rk2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.rkF{display:grid;gap:8px}.rkF label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px}.rkF label>span{min-width:0}.rkF input,.rkF select{width:120px;flex-shrink:0;box-sizing:border-box}.rkF small{display:block;font-size:12px}

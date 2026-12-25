@@ -142,6 +142,8 @@ export type Host = {
   terms(): string[]
 }
 const mmss = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
+/** 감정 규칙 (백엔드 CallService.sentOf 와 비슷하게) */
+export const sentOf = (t: string) => (NEG.test(t) ? 'neg' : POS.test(t) ? 'pos' : 'neu')
 const NEG = /안 돼|안돼|안 되|안 와|못 받|왜|불량|화나|짜증|답답|빨리|아직|안 들어|잃어버|없어요/, POS = /감사|고맙|좋네|좋아요|알겠습니다|그럼 그렇게/
 const toks = (s: string) => [...new Set((s.match(/[가-힣A-Za-z0-9]{2,}/g) || []).filter((w) => !/^(네|예|아|음|그럼|지금|혹시|그리고|제가|저희|고객님|있는데요|있어요|해요|했어요|합니다|입니다)$/.test(w)))]
 
@@ -161,7 +163,7 @@ export class LiveCall {
     if (suspect) { const mk = maskText(t); this.h.push('segment', { idx: -1 - s.segments.filter((x: any) => x.suspect).length, r, t: mk.text, maskCount: mk.count, terms: [], at: mmss(Date.now() - s.startedAt), src, suspect, ...extra }); return }
     const mk = maskText(t), n = t.toLowerCase(), ks = [...new Set(this.h.terms().filter((w) => n.includes(w.toLowerCase())))]
     const terms = ks.filter((w) => !ks.some((o) => o !== w && o.toLowerCase().includes(w.toLowerCase()))).slice(0, 8)
-    const d = { idx: s.segments.filter((x: any) => !x.suspect).length, r, t: mk.text, maskCount: mk.count, terms, at: mmss(Date.now() - s.startedAt), src, sent: r === 'c' ? (NEG.test(t) ? 'neg' : POS.test(t) ? 'pos' : 'neu') : null, ...extra }
+    const d = { idx: s.segments.filter((x: any) => !x.suspect).length, r, t: mk.text, maskCount: mk.count, terms, at: mmss(Date.now() - s.startedAt), src, sent: r === 'c' ? sentOf(t) : null, ...extra }
     this.h.push('segment', d)
     this.analyze()
   }

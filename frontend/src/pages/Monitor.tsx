@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Me, Snapshot } from '../lib/types'
 import { HIc, Ic } from '../components/Ic'
+import { RiskBadge, RiskGauge } from '../components/RiskGauge'
 import { ChatCard, TranscriptView } from './Console'
 
 const EMO: Record<string, [string, string]> = { neg: ['b', '부정'], pos: ['g', '긍정'], neu: ['', '중립'] }
@@ -47,7 +48,7 @@ export default function Monitor({ me }: { me: Me }) {
               {(calls || []).map((c) => <tr key={c.callId} className={c.callId === cur ? 'on' : ''}>
                 <td><b>{c.agentName}</b><div className="mute">{c.team}</div></td>
                 <td>{c.title}<div className="mute">{c.ended ? '통화 종료' : c.startedAt ? c.status : '대화 시작 전'} · {c.lines}줄</div></td>
-                <td>{c.type || <span className="mute">분류 중</span>}<div>{c.emotion && <span className={'badge ' + EMO[c.emotion]?.[0]}>{EMO[c.emotion]?.[1]}</span>}{c.openAlerts > 0 && <span className="badge b">알림 {c.openAlerts}</span>}{asks(c.callId) > 0 && <span className="badge p">문의 {asks(c.callId)}</span>}</div></td>
+                <td>{c.type || <span className="mute">분류 중</span>}<div>{c.emotion && <span className={'badge ' + EMO[c.emotion]?.[0]}>{EMO[c.emotion]?.[1]}</span>}{c.risk && c.risk.level !== 'ok' && <RiskBadge r={c.risk} />}{c.openAlerts > 0 && <span className="badge b">알림 {c.openAlerts}</span>}{asks(c.callId) > 0 && <span className="badge p">문의 {asks(c.callId)}</span>}</div></td>
                 <td><button className="sm" onClick={() => open(c.callId)}>{c.callId === cur ? '보는 중' : '보기'}</button></td>
               </tr>)}</tbody></table>}
         </div>
@@ -63,6 +64,7 @@ export default function Monitor({ me }: { me: Me }) {
               <span><b>고객 감정</b> {ta ? <span className={'badge ' + EMO[ta.emotion]?.[0]}>{ta.emo || EMO[ta.emotion]?.[1]}</span> : '-'}{ta && ta.negCount > 0 && <span className="mute"> 부정 {ta.negCount}회</span>}</span>
               {a?.nextAction?.text && <span className="nx" title={a.nextAction.text}><b>다음 할 일</b> {a.nextAction.text}</span>}
             </div>
+            {ta && <RiskGauge r={ta.risk} />}
             {mine.length > 0 && <div className="monAl">{mine.map((r) => <span key={r.id} className={'badge ' + (r.ackAt ? '' : 'b')}><Ic n="alert" />{r.reason}{r.ackAt ? ' · 확인됨' : ''}</span>)}</div>}
             <div className="monTx"><TranscriptView snap={snap} partial={[]} /></div>
             {(a?.recommendations || []).length > 0 && <div className="monR"><b>상담사에게 추천된 지식</b>{(a?.recommendations || []).slice(0, 3).map((r) => <span key={r.n} className="chip">#{r.n} {r.title}</span>)}</div>}

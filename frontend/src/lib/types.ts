@@ -22,8 +22,10 @@ export interface Analysis {
   timing?: { taMs: number; assistMs: number }
   ta?: { emotion: 'neg' | 'pos' | 'neu'; trend: ('neg' | 'pos' | 'neu')[]; negCount: number; fromStt: boolean; intents: string[]
     /** AI 엔진 세부 감정 (분노·불만·불안·당황·중립·만족), 강도 1~3, 상담사 태도 */
-    emo?: string; emoLv?: number; emoConf?: number; trendNames?: string[]; agentEmo?: string; byEngine?: boolean } | null
+    emo?: string; emoLv?: number; emoConf?: number; trendNames?: string[]; agentEmo?: string; byEngine?: boolean; risk?: Risk | null } | null
 }
+/** 민원 위험도 0~100 (가중치·임계값은 관리자 설정) */
+export interface Risk { score: number; level: 'ok' | 'warn' | 'high'; reasons: { name: string; points: number; detail: string; segIdx?: number | null }[]; warnAt: number; highAt: number }
 export interface Summary {
   inquiry: string; action: string; result: string; keywords: string[]; recommendedKms: number[]
   consultType?: { code: string; large: string; middle: string; small: string; by?: string }; by: string; ms: number; confirmed: boolean; edited: boolean

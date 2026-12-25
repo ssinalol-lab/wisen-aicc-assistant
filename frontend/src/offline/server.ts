@@ -54,6 +54,8 @@ class Sim {
   }
   private send(type: string, data: any) {
     const e: Ev = { type, callId: this.id, seq: ++this.seq, data: clone(data) }
+    if (type === 'analysis' && e.data?.ta) e.data.ta.risk = OPS.riskOf(this.snap.segments) // 녹화에 없는 민원 위험도는 여기서 계산
+    if (type === 'summary_draft' && e.data) e.data.risk = OPS.riskOf(this.snap.segments)
     this.reduce(e); bus.emit(e)
   }
   private reduce(e: Ev) {

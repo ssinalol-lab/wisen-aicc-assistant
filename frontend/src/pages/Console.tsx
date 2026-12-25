@@ -10,6 +10,7 @@ import type { Me, Rec, Snapshot } from '../lib/types'
 import { Mark, Utter } from '../components/Hl'
 import { DocBadges, StatusBadge } from '../components/Badges'
 import { RecordingBar, type RecState } from '../components/Recording'
+import { RiskGauge } from '../components/RiskGauge'
 import { HIc, Ic } from '../components/Ic'
 import { Block, Canvas, LayoutMenu, LayoutProvider, useLayout, ALL, BLOCK_NAME, hid, DEF_HIDE, type BlockId } from '../components/Blocks'
 
@@ -205,6 +206,7 @@ export default function Console({ me }: { me: Me }) {
       case 'risk': return (
           <Block id="risk" className="card xc riskC" sig={(risks || []).map((r) => r.id + ':' + r.hits + ':' + (r.ackAt ? 1 : 0)).join(',')}>
             <h2 className="c-bad"><HIc n="alert" />위험 상담 알림 {(risks || []).some((r) => !r.ackAt) ? <span className="badge b">확인 대기 {(risks || []).filter((r) => !r.ackAt).length}</span> : (risks || []).length > 0 ? <span className="badge g">팀장 확인</span> : <span className="sub">팀장에게 바로 알림</span>}</h2>
+            <RiskGauge r={a.ta?.risk} />
             <RiskCard callId={id} list={risks || []} ended={!!snap.ended} say={say} />
           </Block>)
       case 'chat': return (
