@@ -33,7 +33,7 @@ export default function Monitor({ me }: { me: Me }) {
       <div className="col">
         <div className="card">
           <h2 className="c-bad"><HIc n="alert" />위험 상담 알림 <span className="sub">{me.role === 'lead' ? me.team : '전체 팀'}</span>{openN > 0 && <span className="badge b">확인 대기 {openN}</span>}</h2>
-          {al.length === 0 ? <p className="empty">아직 알림이 없습니다. 상담사가 [팀장 호출]을 누르거나 고객 발화에서 위험 표현이 감지되면 여기에 바로 뜹니다.</p>
+          {al.length === 0 ? <p className="empty">아직 알림이 없습니다. 상담사가 [호출](팀장 호출)을 누르거나 고객 발화에서 위험 표현이 감지되면 여기에 바로 뜹니다.</p>
             : <ul className="riskL monA">{al.slice(0, 30).map((r) => <li key={r.id} className={(r.ackAt ? 'ack' : '') + (r.callId === cur ? ' on' : '')}>
               <span className={'badge ' + (r.kind === 'call' ? 'b' : 'w')}>{r.kind === 'call' ? '호출' : '자동'}</span>
               <div><b>{r.agentName}</b> <span className="mute">· {r.team}</span><br />{r.reason}{r.hits > 1 && <span className="mute"> · {r.hits}회</span>}{r.text && <p className="mute">“{r.text}”</p>}</div>
