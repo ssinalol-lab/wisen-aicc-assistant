@@ -126,6 +126,7 @@ public class SttStreamer {
             if (nc > 0) extra.put("confidence", Math.round(conf / nc * 1000) / 1000.0);
             int no; synchronized (run) { no = ++run.finals; }
             calls.timing(run.s, "STT 확정 #" + no + " (" + ("a".equals(role) ? "상담사" : "고객") + ")", lat, 1500);
+            run.streams.stream().filter(x -> x.role.equals(role)).forEach(x -> x.dots.reset());
             calls.segment(run.s, new Line(role, text), label(), extra);
         }
 

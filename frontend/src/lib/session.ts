@@ -71,7 +71,7 @@ export const useCall = create<CallState>((set, get) => ({
         ;(next as any).recording = d; break
       }
       case 'notice': lg(`⚠ ${e.data.message}`); break
-      case 'call_ended': next.ended = true; next.playing = false; lg('통화 종료'); break
+      case 'call_ended': next.ended = true; next.playing = false; lg('통화 종료'); set({ partial: [] }); break
     }
     set({ snap: next })
   },

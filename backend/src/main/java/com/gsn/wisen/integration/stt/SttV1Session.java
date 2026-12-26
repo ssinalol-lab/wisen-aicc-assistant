@@ -137,6 +137,7 @@ final class SttV1Session implements WebSocket.Listener {
         calls.timing(s, "STT 확정 #" + no + " (" + ("a".equals(role) ? "상담사" : "고객") + ")", lat, 1500);
         String why = suspect(role, t.path("start").asDouble(-1), endSec, text);
         if (why != null) { extra.put("sttSuspect", why); log.info("STT 인식 의심 {} #{}: {} ({}자)", s.id, no, why, text.length()); }
+        if ("c".equals(role)) custDots.reset(); else if (agDots != null) agDots.reset();
         calls.segment(s, new Line(role, text), "WiseN STT (POC)", extra);
     }
 

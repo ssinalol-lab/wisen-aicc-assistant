@@ -152,7 +152,7 @@ export function maskText(t: string) { const m = DICT.mask(t); return { text: m.t
 
 /** WiseN STT 는 중간 자막이 없어, 보내는 음성에 말소리가 있으면 그 화자에 "인식 중 (…)" 말풍선을 띄운다 (서버 VoiceDots 와 같은 규칙) */
 class VoiceDots {
-  static ON = Math.pow(10, -50 / 20); static ONSET = 0.2; static RESEND = 400; static END = 5000
+  static ON = Math.pow(10, -50 / 20); static ONSET = 0.2; static RESEND = 400; static END = 3000
   private lastVoice = 0; private lastSent = 0; private run = 0; private on = false
   constructor(private push: (t: string, d: any) => void, private r: 'a' | 'c', private rate: number) {}
   feed(x: Float32Array, from: number, to: number) {
@@ -160,11 +160,12 @@ class VoiceDots {
     for (let i = Math.max(0, from), e = Math.min(x.length, to); i < e; i++) { sum += x[i] * x[i]; n++ }
     const voice = n > 0 && Math.sqrt(sum / n) > VoiceDots.ON
     this.run = voice ? this.run + n : 0
-    if (voice && (this.on || this.run >= this.rate * VoiceDots.ONSET)) {
+    if (voice && this.run >= this.rate * VoiceDots.ONSET) {
       this.lastVoice = now
       if (!this.on || now - this.lastSent > VoiceDots.RESEND) { this.push('partial', { r: this.r, t: '', v: true }); this.lastSent = now; this.on = true }
     } else if (!voice && this.on && now - this.lastVoice > VoiceDots.END) this.end()
   }
+  reset() { this.on = false; this.run = 0 }
   end() { if (this.on) { this.on = false; this.push('partial_end', { r: this.r }) } }
 }
 
@@ -278,6 +279,7 @@ export class LiveCall {
       } else if (m.type === 'final') {
         const k = Math.min(packets - 1, Math.max(0, Math.ceil((m.end ?? 0) * 10) - 1)), at = this.sent[k] || performance.now()
         this.finals++
+        ;(m.speaker === 'agent' ? da : dc)?.reset()
         this.seg(m.speaker === 'agent' ? 'a' : 'c', String(m.text || '').trim(), 'WiseN STT (POC)', { sttMs: Math.round(performance.now() - at), audioMs: { start: Math.round(m.start * 1000), end: Math.round(m.end * 1000) } })
       } else if (m.type === 'done') { if (m.failed_segments) this.h.push('notice', { level: 'warn', message: `STT 인식 실패 구간 ${m.failed_segments}개` }); this.finish() }
       else if (m.type === 'error') this.h.push('notice', { level: 'warn', message: 'STT 오류: ' + m.message })
