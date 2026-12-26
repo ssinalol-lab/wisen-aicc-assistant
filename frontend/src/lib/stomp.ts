@@ -25,7 +25,7 @@ export function useCallStream(callId: string | undefined) {
         client.subscribe(`/topic/call/${callId}`, (m) => {
           const ev = JSON.parse(m.body) as CallEvent
           const st = useCall.getState()
-          if (st.snap && ev.seq > st.snap.seq + 1 && ev.type !== 'partial') {
+          if (st.snap && ev.seq > st.snap.seq + 1 && ev.type !== 'partial' && ev.type !== 'partial_end') {
             api<Snapshot>(`/calls/${callId}/snapshot`).then((s) => useCall.getState().load(s))
             return
           }

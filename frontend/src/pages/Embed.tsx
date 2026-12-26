@@ -116,7 +116,7 @@ function EmbedBody({ target, fixedCall }: { target: string; fixedCall: string | 
       <div className="etk" aria-live="polite">
         <span className={'badge ' + (live ? 'live' : snap.ended ? 'g dot' : '')}>{snap.status}</span>
         {ssoOn && <span className="badge sso" title="CCAP 로그인 사용자로 SSO 연동 (재로그인 없음)">SSO · {me.name}</span>}
-        {last ? <span className="tx"><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b>{last.p && <i>인식 중</i>}{last.t}</span> : <span className="tx mute">통화가 시작되면 최근 발화가 여기에 보입니다</span>}
+        {last ? <span className="tx"><b className={last.r}>{last.r === 'c' ? '고객' : '상담사'}</b>{last.p && <i>인식 중</i>}{last.t || '…'}</span> : <span className="tx mute">통화가 시작되면 최근 발화가 여기에 보입니다</span>}
       </div>
       <div className="etabs" role="tablist" aria-label="AI Assist">
         <button role="tab" aria-selected={tab === 'stt'} onClick={() => setTab('stt')}>STT 대화록<small>{snap.segments.length}</small></button>

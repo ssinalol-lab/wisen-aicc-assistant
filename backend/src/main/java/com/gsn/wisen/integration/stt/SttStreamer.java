@@ -75,12 +75,14 @@ public class SttStreamer {
     /** 방향(TX·RX) 하나의 세션. */
     final class Stream implements WebSocket.Listener {
         final Run run; final int ch; final String dir, role; WebSocket ws; ScheduledFuture<?> task;
+        VoiceDots dots;
         final StringBuilder buf = new StringBuilder();
         final long[] sent; volatile int idx; volatile boolean done, ending;
         final CompletableFuture<Boolean> started = new CompletableFuture<>(), ended = new CompletableFuture<>();
         Stream(Run run, int ch, String dir) {
             this.run = run; this.ch = ch; this.dir = dir; this.role = "TX".equals(dir) ? "a" : "c";
             int per = cfg.payloadBytes() / 2; this.sent = new long[(run.audio.pcm()[ch].length + per - 1) / per];
+            this.dots = new VoiceDots(calls, run.s, role, run.audio.sampleRate());
         }
         String who() { return "a".equals(role) ? "상담사" : "고객"; }
 
@@ -209,6 +211,7 @@ public class SttStreamer {
                 if (i >= st.sent.length) { st.task.cancel(false); finish(st); return; }
                 st.ws.sendBinary(st.packet(i), true).join();
                 st.sent[i] = System.currentTimeMillis(); st.idx = i + 1;
+                { int per = cfg.payloadBytes() / 2; st.dots.feed(st.run.audio.pcm()[st.ch], i * per, (i + 1) * per); }
                 if ("TX".equals(st.dir) || st.run.streams.size() == 1) { int perSec = Math.max(1, 1000 / cfg.chunkMs()); if (i % perSec == 0) calls.recordingProgress(st.run.s, (i + 1) * cfg.chunkMs() / 1000.0); }
             } catch (Exception e) { log.warn("STT 송출 실패: {}", e.getMessage()); st.task.cancel(false); st.done = true; maybeFinish(st.run); }
         }, 0, period, TimeUnit.MILLISECONDS);
@@ -227,6 +230,7 @@ public class SttStreamer {
 
     private void maybeFinish(Run run) {
         if (run.streams.stream().allMatch(x -> x.done) && runs.remove(run.s.id, run)) {
+            run.streams.forEach(x -> x.dots.end());
             // 정지했으면 실제로 보낸 위치까지만 (파형·시간이 끝까지 차지 않도록)
             double pos = run.streams.stream().mapToInt(x -> x.idx).max().orElse(0) * cfg.chunkMs() / 1000.0;
             calls.recordingFinished(run.s, run.finals, System.currentTimeMillis() - run.t0, run.stopped, run.stopped ? pos : -1);

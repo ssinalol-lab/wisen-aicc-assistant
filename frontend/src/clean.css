@@ -154,3 +154,10 @@
 #wcon .wslot.hasX>.card.ntcC>.ntcT,#wcon .wslot.hasX>.card.ntcC>.ntcE0{margin-right:62px}
 #wcon .wslot.s-log>.blkX{right:26px}
 #wcon .wslot.hasX>.card.inpB>.card>h2{padding-right:64px}
+/* WiseN STT 말하는 중: 글자 없는 말풍선에 점 3개 (중간 자막이 없는 STT) */
+.typing .bub.dots{display:inline-flex;align-items:center;gap:4px;min-width:46px;min-height:30px;justify-content:center}
+.typing .bub.dots::after{display:none!important}
+.typing .bub.dots i{width:6px;height:6px;border-radius:50%;background:var(--co);opacity:.35;animation:wdot 1.2s ease-in-out infinite}
+.typing .bub.dots i:nth-child(2){animation-delay:.2s}.typing .bub.dots i:nth-child(3){animation-delay:.4s}
+@keyframes wdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.typing .bub.dots i{animation:none;opacity:.6}}

@@ -26,7 +26,13 @@ export const useCall = create<CallState>((set, get) => ({
     const lg = get().addLog
     switch (e.type) {
       case 'status': Object.assign(next, { status: e.data.status, playing: e.data.playing, position: e.data.position, customer: e.data.customer, source: e.data.source }); break
-      case 'partial': set({ partial: [...get().partial.filter((p) => p.r !== e.data.r), e.data], snap: next }); return
+      case 'partial': {
+        // 글자 없는 "말하는 중" 표시(v)는 이미 글자가 있는 자막을 덮지 않는다
+        const cur = get().partial.find((p) => p.r === e.data.r)
+        if (e.data.v && cur?.t) { set({ snap: next }); return }
+        set({ partial: [...get().partial.filter((p) => p.r !== e.data.r), { r: e.data.r, t: e.data.t || '' }], snap: next }); return
+      }
+      case 'partial_end': set({ partial: get().partial.filter((p) => p.r !== e.data.r || !!p.t), snap: next }); return
       case 'segment': {
         const sg = e.data as Segment
         next.segments = [...s.segments, sg]

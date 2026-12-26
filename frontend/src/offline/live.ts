@@ -150,6 +150,24 @@ const toks = (s: string) => [...new Set((s.match(/[가-힣A-Za-z0-9]{2,}/g) || [
 /** 개인정보 마스킹 (백엔드 Text.mask 와 같은 규칙: 통합 어드민 > 시스템 > 개인정보 마스킹의 규칙을 순서대로) */
 export function maskText(t: string) { const m = DICT.mask(t); return { text: m.text, count: m.count } }
 
+/** WiseN STT 는 중간 자막이 없어, 보내는 음성에 말소리가 있으면 그 화자에 "인식 중 (…)" 말풍선을 띄운다 (서버 VoiceDots 와 같은 규칙) */
+class VoiceDots {
+  static ON = Math.pow(10, -50 / 20); static ONSET = 0.2; static RESEND = 400; static END = 5000
+  private lastVoice = 0; private lastSent = 0; private run = 0; private on = false
+  constructor(private push: (t: string, d: any) => void, private r: 'a' | 'c', private rate: number) {}
+  feed(x: Float32Array, from: number, to: number) {
+    const now = performance.now(); let sum = 0, n = 0
+    for (let i = Math.max(0, from), e = Math.min(x.length, to); i < e; i++) { sum += x[i] * x[i]; n++ }
+    const voice = n > 0 && Math.sqrt(sum / n) > VoiceDots.ON
+    this.run = voice ? this.run + n : 0
+    if (voice && (this.on || this.run >= this.rate * VoiceDots.ONSET)) {
+      this.lastVoice = now
+      if (!this.on || now - this.lastSent > VoiceDots.RESEND) { this.push('partial', { r: this.r, t: '', v: true }); this.lastSent = now; this.on = true }
+    } else if (!voice && this.on && now - this.lastVoice > VoiceDots.END) this.end()
+  }
+  end() { if (this.on) { this.on = false; this.push('partial_end', { r: this.r }) } }
+}
+
 export class LiveCall {
   h: Host; ws: WebSocket | null = null; timer = 0; idx = 0; finals = 0; sent: number[] = []; t0 = 0; seconds = 0; stopped = false; done = false; cls: any = null; lastClsMs = 0
   constructor(h: Host) { this.h = h }
@@ -239,6 +257,8 @@ export class LiveCall {
     this.h.push('status', { status: '통화 중', playing: true, position: s.segments.length, customer: s.customer, source: s.source })
     this.h.push('recording', { state: 'streaming', seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, position: 0 })
     this.t0 = performance.now()
+    const push = (t: string, d: any) => this.h.push(t, d), dc = new VoiceDots(push, 'c', rate), da = mono ? null : new VoiceDots(push, 'a', rate)
+    this.dots = () => { dc.end(); da?.end() }
     const ws = new WebSocket(wsUrl(p)); ws.binaryType = 'arraybuffer'; this.ws = ws
     ws.onopen = () => ws.send(JSON.stringify({ type: 'start', sample_rate: rate, channels: 2, lang: 'ko', customer_channel: custLeft ? 'left' : 'right', key: this.h.id, api_key: p.apiKey }))
     ws.onmessage = (e) => {
@@ -250,6 +270,7 @@ export class LiveCall {
           const i = this.idx
           if (i >= packets) { clearInterval(this.timer); this.end(); return }
           ws.send(pk(i)); this.sent[i] = performance.now(); this.idx = i + 1
+          dc.feed(custLeft || mono ? ch0 : ch1!, i * per, (i + 1) * per); if (da && ch1) da.feed(custLeft ? ch1 : ch0, i * per, (i + 1) * per)
           if (i % 10 === 0) this.h.push('recording', { state: 'streaming', seconds: this.seconds, position: (i + 1) / 10 })
         }, period)
       } else if (m.type === 'partial') { // 명세 0.0.1 에는 없음. 오면 중간 자막으로만
@@ -321,8 +342,10 @@ export class LiveCall {
     try { this.ws?.send(JSON.stringify({ type: 'end' })) } catch { this.finish() }
   }
   stop() { this.stopped = true; clearInterval(this.timer); this.end() }
+  private dots: () => void = () => {}
   private finish() {
     if (this.done) return; this.done = true; clearInterval(this.timer)
+    this.dots()
     try { if (this.ws && this.ws.readyState === 1) this.ws.close(1000) } catch { /* */ }
     const pos = this.stopped ? this.idx / 10 : this.seconds, s = this.h.snap
     s.playing = false

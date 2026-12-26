@@ -233,6 +233,10 @@ public class CallService {
     // ---------- 외부 엔진(STT) 알림 ----------
     /** STT partial: 화면 자막만 갱신하고 분석은 하지 않는다. */
     public void partial(Session s, String r, String text) { if (!s.ended) send(s, "partial", Map.of("r", r, "t", Text.mask(text).text())); }
+    /** 중간 자막이 없는 STT(WiseN): 이 화자가 말하는 중이라는 표시만 (글자 없음). 화면은 "…" 말풍선으로 보인다 */
+    public void partialHint(Session s, String r) { if (!s.ended) send(s, "partial", Map.of("r", r, "t", "", "v", true)); }
+    /** 말이 멈췄는데 확정 문장이 오지 않을 때 "…" 말풍선을 내린다 */
+    public void partialEnd(Session s, String r) { if (!s.ended) send(s, "partial_end", Map.of("r", r)); }
     public void engineNotice(Session s, String msg) { send(s, "notice", Map.of("level", "warn", "message", msg)); }
     public synchronized void timing(Session s, String k, double v, int goal) { s.timings.add(Map.of("k", k, "v", v, "g", goal)); }
     public void recordingStarted(Session s, double sec, int rate, int ch, String label) {

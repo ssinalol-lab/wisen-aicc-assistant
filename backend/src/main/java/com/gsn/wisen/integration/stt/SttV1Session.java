@@ -43,6 +43,7 @@ final class SttV1Session implements WebSocket.Listener {
     private final int per, frames, custSrc, agSrc; private final boolean mono, custLeft; private final long[] sent; final long t0 = System.currentTimeMillis();
     private final StringBuilder buf = new StringBuilder();
     private final CompletableFuture<Boolean> ready = new CompletableFuture<>(), done = new CompletableFuture<>();
+    private final VoiceDots custDots, agDots;
     private volatile WebSocket ws; private volatile ScheduledFuture<?> task; volatile int idx; volatile boolean stopped, finished; private volatile boolean ending; int finals;
 
     SttV1Session(CallService.Session s, WavAudio src, double speed, LinkSettings.Poc cfg, CallService calls, ObjectMapper json, Breaker breaker, ScheduledExecutorService pacer, Runnable onDone) {
@@ -53,6 +54,8 @@ final class SttV1Session implements WebSocket.Listener {
         // 스테레오: 채널 0 = L, 1 = R. 모노: 고객 쪽에 넣는다.
         this.custSrc = mono ? 0 : (custLeft ? 0 : 1); this.agSrc = mono ? -1 : (custLeft ? 1 : 0);
         this.sent = new long[(frames + per - 1) / per];
+        // 모노는 고객 쪽에만 표시
+        this.custDots = new VoiceDots(calls, s, "c", audio.sampleRate()); this.agDots = mono ? null : new VoiceDots(calls, s, "a", audio.sampleRate());
     }
 
     int packets() { return sent.length; }
@@ -176,6 +179,7 @@ final class SttV1Session implements WebSocket.Listener {
                 if (i >= sent.length) { task.cancel(false); end(); return; }
                 ws.sendBinary(packet(i), true).join();
                 sent[i] = System.currentTimeMillis(); idx = i + 1;
+                custDots.feed(audio.pcm()[custSrc], i * per, (i + 1) * per); if (agDots != null) agDots.feed(audio.pcm()[agSrc], i * per, (i + 1) * per);
                 if (i % (1000 / CHUNK_MS) == 0) calls.recordingProgress(s, (i + 1) * CHUNK_MS / 1000.0);
             } catch (Exception e) { log.warn("STT 송출 실패: {}", e.getMessage()); if (task != null) task.cancel(false); calls.engineNotice(s, "STT 음성 전송 실패: " + rootMsg(e)); close(); finish(); }
         }, 0, period, TimeUnit.MILLISECONDS);
@@ -199,6 +203,7 @@ final class SttV1Session implements WebSocket.Listener {
     private synchronized void finish() {
         if (finished) return; finished = true;
         if (task != null) task.cancel(false);
+        custDots.end(); if (agDots != null) agDots.end();
         onDone.run();
     }
 
