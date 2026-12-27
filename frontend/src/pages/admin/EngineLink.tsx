@@ -124,15 +124,15 @@ export default function EngineLink() {
           <label className="fld">서버 주소</label>
           <input type="text" value={v.baseUrl} onChange={(e) => set({ baseUrl: e.target.value })} placeholder="https://hyundai-ezwell-poc.wisenstt.com" style={{ width: '100%' }} />
           <p className="note">WebSocket: {v.baseUrl.replace(/\/+$/, '').replace(/^https:/, 'wss:').replace(/^http:/, 'ws:')}/v1/stt · 인증 헤더 X-API-Key</p>
-          <label className="fld">API Key (서버용 키)</label>
+          <label className="fld">API Key ({(data as any)?.browser ? '웹 전용 키' : '서버용 키'})</label>
           <div className="row" style={{ flexWrap: 'nowrap' }}>
             <input type={show ? 'text' : 'password'} autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)}
-              placeholder={v.keySet ? `등록됨 ${v.keyHint} · 바꿀 때만 입력` : '발급받은 서버용 키를 붙여 넣으세요'} style={{ flex: 1 }} />
+              placeholder={v.keySet ? `등록됨 ${v.keyHint} · 바꿀 때만 입력` : ((data as any)?.browser ? '발급받은 웹 전용 키를 붙여 넣으세요' : '발급받은 서버용 키를 붙여 넣으세요')} style={{ flex: 1 }} />
             <button onClick={() => setShow(!show)}>{show ? '가리기' : '보기'}</button>
             {v.keySet && <button onClick={() => { if (confirm('저장된 API Key 를 지울까요? POC 서버로 보내던 기능이 모두 ' + fb + '으로 돌아갑니다.')) save({ apiKey: '' }) }}>키 삭제</button>}
           </div>
           {(data as any)?.browser
-            ? <p className="note">단독 HTML 데모: 설정은 <b>이 브라우저에만</b> 저장되고, 브라우저가 POC 서버를 직접 부릅니다. 그래서 서버용 키가 아니라 <b>웹 전용 키</b>를 넣으세요.</p>
+            ? <p className="note">단독 HTML 데모: 설정은 <b>이 브라우저에만</b> 저장되고, 브라우저가 POC 서버를 직접 부릅니다. 그래서 서버용 키가 아니라 <b>웹 전용 키</b>를 넣으세요. Claude 앱 미리보기처럼 외부 접속을 막는 곳에서 열면 연결되지 않으니, 파일을 Edge·Chrome으로 직접 여세요.</p>
             : <p className="note">키는 백엔드 DB에만 저장되고 화면에는 끝 4자리만 보입니다. 백엔드가 대신 호출하므로 웹 전용 키가 아니라 서버용 키를 씁니다.</p>}
 
           <h2 className="c-vio" style={{ marginTop: 16 }}><HIc n="checks" />POC 서버로 보낼 기능 <small className="mute">끄면 {fb}</small></h2>

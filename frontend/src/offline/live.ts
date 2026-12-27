@@ -49,7 +49,7 @@ async function qaFetch(url: string, body: any, ms: number) {
     const j = await r.json().catch(() => null)
     if (!r.ok) { const d = j?.detail; throw new Error(`HTTP ${r.status} · ${typeof d === 'string' ? d : d?.message || JSON.stringify(d ?? '')}`) }
     return j
-  } catch (e: any) { throw new Error(e?.name === 'AbortError' ? '응답 시간 초과' : e?.message === 'Failed to fetch' ? '연결 실패 (사내망·주소·CORS·https 페이지의 http 차단 확인)' : e?.message) } finally { clearTimeout(t) }
+  } catch (e: any) { throw new Error(e?.name === 'AbortError' ? '응답 시간 초과' : e?.message === 'Failed to fetch' ? '연결 실패 (사내망·주소·CORS·https 페이지의 http 차단 확인. 앱 미리보기에서는 외부 접속이 막히니 파일을 Edge·Chrome으로 직접 여세요)' : e?.message) } finally { clearTimeout(t) }
 }
 /** AutoQA 연결 시험: /health → /qa/score (첫인사 항목 1개) */
 export async function qaTest(b: any) {
@@ -100,7 +100,7 @@ async function call0(p: Poc, path: string, body?: any, ms = 10000) {
     const j = await r.json().catch(() => null)
     if (!r.ok) { const d = j?.detail; throw new Error(`HTTP ${r.status} · ${Array.isArray(d) ? d.map((x: any) => x.msg).join('; ') : typeof d === 'string' ? d : JSON.stringify(d ?? '')}`) }
     return j
-  } catch (e: any) { throw new Error(e?.name === 'AbortError' ? '응답 시간 초과' : e?.message === 'Failed to fetch' ? '연결 실패 (주소·네트워크·CORS 확인)' : e?.message) } finally { clearTimeout(t) }
+  } catch (e: any) { throw new Error(e?.name === 'AbortError' ? '응답 시간 초과' : e?.message === 'Failed to fetch' ? '연결 실패 (주소·네트워크 확인. 앱 미리보기에서는 외부 접속이 막히니 파일을 Edge·Chrome으로 직접 여세요)' : e?.message) } finally { clearTimeout(t) }
 }
 
 /** 연결 시험: /health → /v1/types → /v1/classify → /v1/summarize → WS /v1/stt. */
@@ -288,7 +288,7 @@ export class LiveCall {
       if (!this.done && e.code !== 1000) this.h.push('notice', { level: 'warn', message: 'STT 세션 종료: ' + ({ 1008: '인증 실패 또는 잘못된 파라미터 (API Key 확인)', 1013: '동시 세션 한도(키당 4개) 초과', 1001: '30초 동안 음성이 오지 않음', 1009: '최대 세션 길이(60분) 초과' } as any)[e.code] || '코드 ' + e.code })
       this.finish()
     }
-    ws.onerror = () => this.h.push('notice', { level: 'warn', message: 'STT 연결 오류 (주소·네트워크 확인)' })
+    ws.onerror = () => this.h.push('notice', { level: 'warn', message: 'STT 연결 오류 (주소·네트워크 확인. 앱 미리보기에서는 외부 접속이 막히니 파일을 Edge·Chrome으로 직접 여세요)' })
     return { seconds: this.seconds, sourceRate: a.sampleRate, channels: a.numberOfChannels, stt: 'WiseN STT (POC)', sendRate: rate, payloadBytes: per * 4, chunkMs: 100, speed, protocol: 'WS /v1/stt (브라우저 직접)' }
   }
   /** Amazon Transcribe 로 송출 (브라우저 → AWS 직접, SigV4 서명 주소). 이벤트 스트림 프레임 안에 PCM16 2채널 인터리브 100ms. */
