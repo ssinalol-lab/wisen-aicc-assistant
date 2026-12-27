@@ -28,6 +28,8 @@ cp .env.example .env      # Windows PowerShell: copy .env.example .env
 | ENGINE_API_KEY | 아무 긴 문자열 (백엔드↔엔진 인증, 밖에 줄 일 없음) |
 | LLM_BASE_URL / LLM_API_KEY | 서빙 문서의 vLLM 주소(`…/vllm/v1`)와 키 |
 | EMB_BASE_URL / EMB_API_KEY | 서빙 문서의 임베딩 주소(`…/v1`)와 서버용 키 |
+| POC_API_KEY (선택) | POC 상담 분석 서버 키 (STT·분류·요약 켜기는 화면에서) |
+| AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_REGION (선택) | 실시간 STT 엔진을 Amazon Transcribe 로 고를 때만 |
 
 키는 브라우저로 보내지 않는다. 엔진 서버 안에서만 쓴다.
 
@@ -52,8 +54,10 @@ docker compose logs -f ai-engine     # "KMS 동기화" 끝날 때까지 (처음 
 
 동시 통화가 많으면(예: 13건 4배속) TA 가 1.5초 제한을 넘겨 규칙 결과로 넘어간다. 시연은 1~2건씩.
 
-## 5. 끄기·초기화
+## 5. 끄기·초기화·업데이트
 ```
+docker compose exec -T db pg_dump -U wisen wisen > ../../wisen-db-백업.sql   # 업데이트 전 백업
+git pull && docker compose up -d --build app   # 새 버전 반영 (DB 변경은 자동 적용)
 docker compose down          # 데이터 유지
 docker compose down -v       # DB·벡터 모두 지우고 처음부터
 ```

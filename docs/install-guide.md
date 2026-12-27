@@ -23,6 +23,7 @@
 | DB 비밀번호, 엔진 인증 키 | `deploy/bmt/.env` | 아무 긴 문자열 |
 | Gemma 4(vLLM) 주소·키, BGE-M3 주소·서버용 키 | `deploy/bmt/.env` | BMT 서빙 정보 문서의 값 |
 | POC 상담 분석 서버 키 (선택) | `.env` 의 `POC_API_KEY` 또는 화면 | 화면에서 STT·분류·요약 켜기는 따로 |
+| Amazon Transcribe 키 (선택) | `.env` 의 `AWS_ACCESS_KEY_ID`·`AWS_SECRET_ACCESS_KEY`·`AWS_REGION` | 실시간 STT 엔진을 Transcribe 로 고를 때만. 필요한 권한: `transcribe:StartStreamTranscriptionWebSocket` |
 | POC 기능 선택(STT·분류·요약), 화면에서 바꾼 설정, 통화·QA 기록 | 각 설치의 DB | 옮겨지지 않음. 처음부터 시작 |
 
 키는 `.env` 에만 둔다. `.env` 는 저장소에 올라가지 않는다(.gitignore). 메일·메신저로 보내지 말고, USB 등으로 직접 옮긴다. 화면·브라우저에는 키를 보내지 않는다.
@@ -55,6 +56,8 @@ notepad .env
 | LLM_BASE_URL / LLM_API_KEY | 서빙 문서의 vLLM 주소(`…/vllm/v1`)와 키 |
 | EMB_BASE_URL / EMB_API_KEY | 서빙 문서의 임베딩 주소(`…/v1`)와 서버용 키 |
 | POC_API_KEY (선택) | POC 상담 분석 서버 키 |
+| AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_REGION (선택) | Amazon Transcribe 를 쓸 때만. 리전 기본 ap-northeast-2 |
+| WISEN_STT_* (선택) | WiseN STT 서버에 직접 붙일 때만(.env.example 설명 참고). 보통은 비워 두고 POC 서버 STT 사용 |
 
 저장 후 파일 이름이 `.env.txt` 로 바뀌지 않았는지 확인한다(탐색기 > 보기 > 파일 확장명 표시).
 
@@ -72,6 +75,9 @@ docker compose logs -f ai-engine
 - 관리자(S0001)로 로그인 > 통합 어드민 > 시스템 > 엔진 연동 설정.
 - POC 서버를 쓸 기능(STT·분류·요약)을 켜고 저장한 뒤 '연결 시험'.
 - 켜지 않으면 분류·요약은 WiseN AI 엔진(Gemma 4)이 처리하고, 녹취 파일 STT 는 실제 인식이 아닌 시연용 결과가 나온다.
+- 같은 화면의 '실시간 STT 엔진'에서 WiseN STT(기본)와 Amazon Transcribe 중 고른다. 배지는 실제 연결 상태를 보여 준다: 'WiseN STT · ① POC 서버 연결'이 정상, '내장 시뮬레이터 (STT 미연결)'이면 POC STT 가 꺼져 있다.
+- WiseN STT 는 POC 서버의 현대이지웰용 STT 사전(업무용어 교정 규칙)이 기본 적용된 결과다. Transcribe 는 사용자 지정 어휘를 비워 둔 기본 상태로 쓴다.
+- WiseN STT 는 말하는 도중 자막(partial)이 없어, 송출 음성의 음량으로 말하는 쪽에 점 세 개(…) 말풍선을 띄우고 확정 문장이 오면 바꾼다.
 
 ### A-6. 확인
 | 확인 | 방법 | 정상 |
@@ -85,9 +91,11 @@ docker compose logs -f ai-engine
 docker compose down            # 끄기 (데이터 유지)
 docker compose up -d           # 다시 켜기
 docker compose down -v         # DB·벡터까지 지우고 처음부터
+docker compose exec -T db pg_dump -U wisen wisen > ..\..\wisen-db-백업.sql   # 업데이트 전 DB 백업 (권장)
 git pull                        # 새 버전 받기 (C:\wisen 에서)
-docker compose up -d --build   # 새 버전 반영 (deploy\bmt 에서)
+docker compose up -d --build app   # 새 버전 반영 (deploy\bmt 에서). DB 변경은 시작할 때 자동 적용(Flyway)
 ```
+- 백업 파일과 백업 폴더는 저장소 밖에 두거나 이름을 `DB백업…` 으로 둔다(.gitignore 에 있음). 통화 기록에는 마스킹 전 전사가 있으니 밖으로 보내지 않는다.
 시연 중 바꾼 지식·상담유형은 지식 관리 화면의 'BMT 원본으로 복구' 로 되돌린다.
 
 ## B. 서버에 설치하고 원격 접속
@@ -192,4 +200,6 @@ PC 가 계속 켜져 있어야 하고, 회사 보안 정책상 써도 되는지 
 | AI QA 가 '규칙 채점 · 상담사 발화가 없어 AI 채점 불가' | 모노 녹취이거나 상담사 발화가 없음. 고객·상담사가 좌우로 나뉜 스테레오 녹취 사용 |
 | 녹취 STT 결과가 대본과 똑같음 | POC STT 를 켜지 않음. A-5 |
 | 동시 시연 시 결과가 규칙으로 바뀜 | 동시 통화가 많아 TA 1.5초 제한 초과. 1~2건씩 시연 |
+| 엔진 연동 설정 배지가 '내장 시뮬레이터 (STT 미연결)' | POC 키가 없거나 STT 를 켜지 않음. A-5 |
+| 단독 HTML 에서 POC 서버 연결 실패 | Claude 앱 미리보기 안에서는 외부 접속이 막힌다. 파일을 Edge·Chrome 으로 직접 열고, 웹 전용 키를 넣는다 |
 | Docker Hub 429 (이미지 받기 제한) | 잠시 뒤 다시, 또는 `docker login` |
