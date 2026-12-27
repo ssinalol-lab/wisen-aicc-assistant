@@ -15,3 +15,9 @@ __pycache__/
 *.whl
 frontend/dist-offline/
 /DB백업*/
+
+# DB 백업 파일 (POC 키 설정·통화 전사 포함) — 저장소 밖에 둘 것
+*.dump
+*.backup
+*백업*.sql
+wisen-db-*.sql

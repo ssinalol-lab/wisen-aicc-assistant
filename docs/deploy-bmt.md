@@ -56,8 +56,8 @@ docker compose logs -f ai-engine     # "KMS 동기화" 끝날 때까지 (처음 
 
 ## 5. 끄기·초기화·업데이트
 ```
-docker compose exec -T db pg_dump -U wisen wisen > ../../wisen-db-백업.sql   # 업데이트 전 백업
-git pull && docker compose up -d --build app   # 새 버전 반영 (DB 변경은 자동 적용)
+mkdir -p ~/wisen-backup && docker compose exec db pg_dump -U wisen -Fc -f /tmp/wisen.dump wisen && docker compose cp db:/tmp/wisen.dump ~/wisen-backup/wisen.dump   # 업데이트 전 백업 (저장소 밖)
+git pull && docker compose up -d --build   # 새 버전 반영 (app·ai-engine, DB 변경은 자동 적용)
 docker compose down          # 데이터 유지
 docker compose down -v       # DB·벡터 모두 지우고 처음부터
 ```

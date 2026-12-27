@@ -92,11 +92,17 @@ docker compose logs -f ai-engine
 docker compose down            # 끄기 (데이터 유지)
 docker compose up -d           # 다시 켜기
 docker compose down -v         # DB·벡터까지 지우고 처음부터
-docker compose exec -T db pg_dump -U wisen wisen > ..\..\wisen-db-백업.sql   # 업데이트 전 DB 백업 (권장)
 git pull                        # 새 버전 받기 (C:\wisen 에서)
-docker compose up -d --build app   # 새 버전 반영 (deploy\bmt 에서). DB 변경은 시작할 때 자동 적용(Flyway)
+docker compose up -d --build   # 새 버전 반영 (deploy\bmt 에서). app·ai-engine 모두 다시 빌드, DB 변경은 시작할 때 자동 적용(Flyway)
 ```
-- 백업 파일과 백업 폴더는 저장소 밖에 두거나 이름을 `DB백업…` 으로 둔다(.gitignore 에 있음). 통화 기록에는 마스킹 전 전사가 있으니 밖으로 보내지 않는다.
+업데이트 전 DB 백업(권장). 백업 파일은 컨테이너 안에서 만든 뒤 **저장소 밖** 폴더로 꺼낸다. PowerShell 의 `>` 로 받으면 한글이 깨져 복구에 쓸 수 없다.
+```
+mkdir C:\WiseN백업
+docker compose exec db pg_dump -U wisen -Fc -f /tmp/wisen.dump wisen
+docker compose cp db:/tmp/wisen.dump C:\WiseN백업\wisen-20261227.dump
+```
+- 복구: `docker compose cp C:\WiseN백업\wisen-20261227.dump db:/tmp/wisen.dump` → `docker compose exec db pg_restore -U wisen -d wisen --clean --if-exists /tmp/wisen.dump`
+- 백업에는 POC 키 설정과 마스킹 전 통화 전사가 들어 있다. 저장소 폴더 안에 두지 말고, 메일·메신저로 보내지 않는다.
 시연 중 바꾼 지식·상담유형은 지식 관리 화면의 'BMT 원본으로 복구' 로 되돌린다.
 
 ## B. 서버에 설치하고 원격 접속
@@ -177,7 +183,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ### B-8. 운영 메모
 - **접속 제한은 필수.** 시연 로그인은 비밀번호 없이 계정만 고르는 방식이라, 제한이 없으면 주소를 아는 누구나 관리자로 들어온다.
-- 업데이트: `cd /opt/wisen && git pull && cd deploy/bmt && docker compose up -d --build`
+- 업데이트: `cd /opt/wisen && git pull && cd deploy/bmt && docker compose up -d --build` (먼저 A-7 방식으로 DB 를 저장소 밖에 백업)
 - 로그: `docker compose logs --tail 200 app` / `ai-engine`
 - (선택) 같은 서버라면 LLM·임베딩을 서버 안쪽 주소로 부를 수도 있다. 서버 담당자에게 vLLM·임베딩 내부 포트를 받고, compose 의 ai-engine 에 `extra_hosts: ["host.docker.internal:host-gateway"]` 를 넣은 뒤 `.env` 주소를 `http://host.docker.internal:<포트>/…` 로 바꾼다. 바꾸지 않고 지금 https 주소를 그대로 써도 동작한다.
 
