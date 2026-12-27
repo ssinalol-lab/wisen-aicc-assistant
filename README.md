@@ -114,7 +114,7 @@ frontend/  React 19 · TypeScript · Vite · TanStack Query · zustand · @stomp
 
 ## 아직 없는 것
 
-- Amazon Connect, 실시간 STT, CCAP, SSO 실연동 (모두 시나리오 재생과 미리보기로 대체)
+- Amazon Connect, CCAP, SSO 실연동 (시나리오 재생과 미리보기로 대체). 실시간 STT 는 녹취 파일 송출로 WiseN STT(POC 서버)·Amazon Transcribe 에 실제 연결됨
 - 어드민 전용 대시보드(센터 KPI·IPCC 통계), 공지·스크립트 관리, 개인정보 열람 이력
 - pgvector 컬럼 기반 벡터 검색 (현재는 메모리 색인, DB는 PostgreSQL 호환)
 
