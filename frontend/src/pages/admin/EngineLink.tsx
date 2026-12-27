@@ -32,6 +32,8 @@ const MAP: [string, string, string, string][] = [
 export default function EngineLink() {
   const qc = useQueryClient()
   const { data } = useQuery({ queryKey: ['engine-link'], queryFn: () => api<Link>('/admin/engine-link') })
+  // 실시간 STT 의 실제 상태 (백엔드: WiseN STT 서버가 설정돼 있는지, 아니면 내장 시뮬레이터인지)
+  const { data: eng0 } = useQuery({ queryKey: ['engines'], queryFn: () => api<any>('/system/engines'), enabled: !!data && !(data as any).browser })
   const [v, setV] = useState<Link | null>(null), [key, setKey] = useState(''), [show, setShow] = useState(false)
   const [msg, setMsg] = useState(''), [busy, setBusy] = useState(''), [res, setRes] = useState<{ ok: boolean; steps: Step[]; wsUrl: string } | null>(null)
   const [tSum, setTSum] = useState(true), [tStt, setTStt] = useState(true)
@@ -92,7 +94,11 @@ export default function EngineLink() {
   return (
     <div className="page iset elink">
       <section className="stack">
-        {tr && <div className="card"><h2 className="ai"><HIc n="mic" />실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : <span className="badge g dot">WiseN STT</span>}</span></h2>
+        {tr && <div className="card"><h2 className="ai"><HIc n="mic" />실시간 STT 엔진 <span className="r">{tr.provider === 'transcribe' ? (data?.transcribe?.keySet ? <span className="badge g dot">AWS 키 {data.transcribe.keyHint}</span> : <span className="badge b dot">AWS 키 없음</span>) : data?.active?.stt ? <span className="badge g dot">WiseN STT · ① POC 서버 연결</span>
+            : (data as any)?.browser ? <span className="badge b dot" title="시연 시나리오 재생은 녹화 결과라 그대로 됩니다">WiseN STT · 키·실시간 STT 필요</span>
+            : eng0?.stt?.mode === 'wisen' ? <span className="badge g dot">WiseN STT 서버</span>
+            : eng0?.stt?.mode === 'sim' ? <span className="badge b dot" title="녹취를 열면 실제 STT 가 아니라 연습용 시뮬레이터로 동작합니다">내장 시뮬레이터 (STT 미연결)</span>
+            : <span className="badge dot">WiseN STT</span>}</span></h2>
           <p className="note" style={{ marginTop: 0 }}>상담 지원 화면에서 녹취 파일을 스트리밍할 때 쓸 STT 를 고릅니다. 유형 분류 · 지식 추천 · 요약 · AI QA 와 개인정보 마스킹은 어느 쪽이든 그대로 WiseN 이 처리합니다.</p>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'wisen'} onChange={() => setTr({ ...tr, provider: 'wisen' })} /> <b>WiseN STT</b> <span className="mute">아래 ① POC 서버(실시간 STT 켬) 또는 WiseN STT 서버</span></label>
           <label className="chk"><input type="radio" name="sttp" checked={tr.provider === 'transcribe'} onChange={() => setTr({ ...tr, provider: 'transcribe' })} /> <b>Amazon Transcribe</b> <span className="mute">실시간 스트리밍 · 한국어(ko-KR) · 2채널 화자 분리</span></label>
