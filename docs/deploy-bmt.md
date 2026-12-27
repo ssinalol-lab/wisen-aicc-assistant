@@ -56,7 +56,7 @@ docker compose logs -f ai-engine     # "KMS 동기화" 끝날 때까지 (처음 
 
 ## 5. 끄기·초기화·업데이트
 ```
-mkdir -p ~/wisen-backup && docker compose exec db pg_dump -U wisen -Fc -f /tmp/wisen.dump wisen && docker compose cp db:/tmp/wisen.dump ~/wisen-backup/wisen.dump   # 업데이트 전 백업 (저장소 밖)
+mkdir -p ~/wisen-backup && docker compose exec db pg_dump -U wisen -Fc -f /tmp/wisen.dump wisen && docker compose cp db:/tmp/wisen.dump ~/wisen-backup/wisen.dump && docker compose exec db rm /tmp/wisen.dump   # 업데이트 전 백업 (저장소 밖)
 git pull && docker compose up -d --build   # 새 버전 반영 (app·ai-engine, DB 변경은 자동 적용)
 docker compose down          # 데이터 유지
 docker compose down -v       # DB·벡터 모두 지우고 처음부터
@@ -64,5 +64,5 @@ docker compose down -v       # DB·벡터 모두 지우고 처음부터
 시연 중 바꾼 지식·상담유형은 지식 관리 화면의 'BMT 원본으로 복구' 로 되돌린다.
 
 ## 6. BMT 서버에 올릴 때
-- 같은 명령으로 띄우고, app 포트(127.0.0.1:8080)를 nginx 로 HTTPS 공개한다. 예시: `deploy/bmt/nginx-wisen.conf` (`/ws` WebSocket 포함).
+- 같은 명령으로 띄우고, app 포트(127.0.0.1:8080)를 nginx 로 HTTPS 공개한다. 별도 주소는 `deploy/bmt/nginx-wisen-subdomain.conf`, 포트 방식은 `deploy/bmt/nginx-wisen.conf` (`/ws` WebSocket 포함). 절차는 install-guide.md B-6.
 - 시연 로그인은 비밀번호 없는 계정 선택이므로 nginx 기본 인증이나 IP 허용 목록을 반드시 건다.
