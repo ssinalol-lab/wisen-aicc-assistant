@@ -1,0 +1,27 @@
+/* 움직임: 처음 나타날 때와 값이 바뀔 때만 짧게. 화면을 줄이거나 숨긴 설정(동작 줄이기)에서는 모두 끈다 */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.98)}}
+@keyframes dlg{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes slideR{from{transform:translateX(40px);opacity:0}}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes growX{from{transform:scaleX(0)}}
+@keyframes draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes ping{70%,to{box-shadow:0 0 0 7px transparent}}
+@keyframes run{to{background-position:14px 0}}
+@keyframes bump{40%{transform:scale(1.35)}}
+@keyframes warnG{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--badC) 22%,transparent)}}
+main>*{animation:rise .32s cubic-bezier(.2,.7,.3,1) backwards}main>:nth-child(2){animation-delay:.04s}main>:nth-child(3){animation-delay:.08s}main>:nth-child(4){animation-delay:.12s}main>:nth-child(5){animation-delay:.16s}
+.tiles>*,.qcards>*,.setG>*,.walls>*,.board>*,.starts>*,.askL>*{animation:rise .34s cubic-bezier(.2,.7,.3,1) backwards;animation-delay:calc(var(--i,0)*.04s)}:is(.tiles,.qcards,.setG,.walls,.board,.starts,.askL)>:nth-child(2){--i:1}:is(.tiles,.qcards,.setG,.walls,.board,.starts,.askL)>:nth-child(3){--i:2}:is(.tiles,.qcards,.setG,.walls,.board,.starts,.askL)>:nth-child(4){--i:3}:is(.tiles,.qcards,.setG,.walls,.board,.starts,.askL)>:nth-child(5){--i:4}:is(.tiles,.qcards,.setG,.walls,.board,.starts,.askL)>:nth-child(n+6){--i:5}
+.pill{transition:left .28s cubic-bezier(.3,.8,.3,1),width .28s cubic-bezier(.3,.8,.3,1)}.sideL{animation:fade .25s}.side a,.nav a{transition:background .15s,color .15s}
+.pulse{box-shadow:0 0 0 0 #3cc7ad99;animation:ping 2s infinite}.pulse.off{animation:none}.tIc b{animation:bump .45s}
+.modal[open]{animation:dlg .2s cubic-bezier(.2,.7,.3,1)}.modal[open]::backdrop{animation:fade .2s}.mpop,.pop{animation:pop .14s}.drawer{animation:slideR .22s cubic-bezier(.2,.7,.3,1)}.toasts p{animation:dlg .22s}
+button,.btn{transition:background .12s,border-color .12s,color .12s,transform .08s}button:active:not(:disabled,[draggable=true],.thumb){transform:scale(.97)}
+/* 그래프: 막대는 바닥에서 자라고 선은 왼쪽부터 그려진다. 새 값이 오면 이어서 움직인다 */
+.chart .col{transform-box:fill-box;transform-origin:50% 100%;animation:grow .5s cubic-bezier(.2,.8,.3,1) backwards;animation-delay:calc(var(--i)*18ms)}.chart .col path,.chart .ln,.chart .ar{transition:d .5s ease}.chart .ln{animation:draw .9s ease-out}.chart .ar{animation:fade .9s .3s backwards}
+.hb .tr i{transform-origin:0 50%;animation:growX .5s cubic-bezier(.2,.8,.3,1) backwards;transition:width .5s ease}.split .bar i,.wst .bar i{transition:flex-grow .6s ease}.split .bar{transform-origin:0 50%;animation:growX .5s cubic-bezier(.2,.8,.3,1)}.wgauge .fg{animation:draw .9s ease-out;transition:d .5s}
+/* 업무 단계: 전화가 흐르는 방향으로 점선이 흐른다 */
+.flow li:not(:last-child)::after{border:0;height:3px;margin-top:-1px;background:radial-gradient(circle,var(--pri) 1.4px,transparent 1.8px) 0 0/7px 3px repeat-x;animation:run 1s linear infinite}.flow .CRIT,.qc.crit,.tile.crit{animation:warnG 1.8s ease-in-out infinite}
+.stage .slot{animation:rise .45s cubic-bezier(.2,.7,.3,1) backwards;animation-delay:calc(var(--i,0)*45ms)}.thumb *,.wedit .stage .slot,.pgT *{animation:none!important}
+@media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{animation:none!important;transition:none!important}}
+@media print{*{animation:none!important}}

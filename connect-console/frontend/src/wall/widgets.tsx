@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { clock, fmt, hm, useApp, useNow, useQuery } from '../lib'
 import ReportView, { autoChart } from '../ReportView'
+import Num from '../Num'
 import { stages, stateColor, STATES } from '../pages/Dash'
 import type { Doc, LiveData, Spec, Wall, Widget } from '../types'
 
@@ -55,11 +56,11 @@ export function WidgetView(p: P) {
 }
 const Kpi = ({ w, wall, W, H }: P) => {
   const m = useInfo()(w.metric ?? 'waiting'), v = useValue(w, wall), t = tone(w, v, m.dir), s = show(m, v), unit = ['건', '명', '점'].includes(m.unit) && v != null ? m.unit : '', head = Math.min(38, Math.max(19, H * .17)), size = Math.min((H - head * 1.5 - (t ? 14 : 6)) * .74, (W - 36) / (s.length * .62 + (unit ? .5 : 0)))
-  return <div className={'wkpi ' + t}><span style={{ fontSize: head }}>{w.title || m.name}{t && <em>{t === 'crit' ? '경고' : '주의'}</em>}</span><b style={{ fontSize: size }}><span>{s}{unit && <small>{unit}</small>}</span></b></div>
+  return <div className={'wkpi ' + t}><span style={{ fontSize: head }}>{w.title || m.name}{t && <em>{t === 'crit' ? '경고' : '주의'}</em>}</span><b style={{ fontSize: size }}><span><Num t={s} />{unit && <small>{unit}</small>}</span></b></div>
 }
 const Gauge = ({ w, wall, W, H }: P) => {
   const m = useInfo()(w.metric ?? 'sl'), v = useValue(w, wall), t = tone(w, v, m.dir), max = m.unit === '%' ? 100 : m.unit === '점' ? 5 : Math.max((w.crit ?? 10) * 1.5, v ?? 0, 1), r = Math.min(W / 2 - 34, H - 34), cx = W / 2, cy = Math.min(H - 14, (H + r) / 2 + 4), pt = (x: number, q: number) => { const a = Math.PI * (1 - Math.min(1, Math.max(0, x / max))); return [cx + Math.cos(a) * q, cy - Math.sin(a) * q] }, arc = (to: number) => { const [x, y] = pt(to, r); return `M${cx - r},${cy}A${r},${r} 0 0 1 ${x},${y}` }, th = Math.max(16, r * .17), s = show(m, v)
-  return <svg width={W} height={H} className={'wgauge ' + t} role="img" aria-label={`${w.title || m.name} ${s}`}><path d={arc(max)} className="tr" strokeWidth={th} />{!!v && <path d={arc(v)} className="fg" strokeWidth={th} />}
+  return <svg width={W} height={H} className={'wgauge ' + t} role="img" aria-label={`${w.title || m.name} ${s}`}><path d={arc(max)} className="tr" strokeWidth={th} />{!!v && <path d={arc(v)} className="fg" pathLength={1} strokeWidth={th} />}
     {([['warn', w.warn], ['crit', w.crit]] as const).map(([k, x]) => x != null && x < max && <line key={k} className={k} x1={pt(x, r - th * .8)[0]} y1={pt(x, r - th * .8)[1]} x2={pt(x, r + th * .8)[0]} y2={pt(x, r + th * .8)[1]} />)}
     <text x={cx} y={cy - r * .12} fontSize={Math.min(r * .5, r * 2.4 / s.length)} textAnchor="middle">{s}</text>{t && <text x={cx} y={cy - r * .62} fontSize={Math.max(16, r * .14)} textAnchor="middle" className="lv">{t === 'crit' ? '경고' : '주의'}</text>}</svg>
 }

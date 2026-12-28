@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NavLink, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { call, get, OFFLINE, post } from '../api'
 import { Modal } from '../controls'
 import { dur, eul, useApp } from '../lib'
@@ -17,8 +17,7 @@ function useRefs(kind: Kind) {
 }
 export default function Ops() {
   const { boot, can } = useApp(), { kind = 'queue' } = useParams(), def = boot.ops.find(k => k.key === kind && !k.custom && can(k.perm)) ?? boot.ops.find(k => !k.custom && can(k.perm)); if (!def) return null
-  const tabs = boot.ops.filter(k => k.group === def.group && !k.custom)
-  return <>{tabs.length > 1 && <div className="tabs wrap">{tabs.map(k => <NavLink key={k.key} to={'/ops/' + k.key} className={k.key === def.key ? 'on' : ''}>{k.name}</NavLink>)}</div>}{def.key === 'batch' ? <Batch key="batch" def={def} /> : <List key={def.key} def={def} />}</>
+  return def.key === 'batch' ? <Batch key="batch" def={def} /> : <List key={def.key} def={def} />
 }
 function List({ def }: { def: Kind }) {
   const { boot, toast, reload } = useApp(), nav = useNavigate(), own = boot.me.centerId, opts = useRefs(def), [rows, set] = useState<Doc[] | null>(null), [q, setQ] = useState(''), [page, setPage] = useState(0), [st, setSt] = useState(''), [edit, setEdit] = useState<Doc | null>(null), [del, setDel] = useState<Doc | null>(null), [sel, setSel] = useState<string[]>([]), [bulk, setBulk] = useState(false)

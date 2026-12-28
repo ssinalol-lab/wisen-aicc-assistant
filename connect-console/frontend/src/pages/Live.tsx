@@ -5,6 +5,8 @@ import { Split } from '../charts'
 import { Modal, Multi } from '../controls'
 import { clock, fmt, useApp, useNow, hms } from '../lib'
 import { SlCell, STATES, stateColor } from './Dash'
+import { Ic } from '../Ic'
+import Num from '../Num'
 
 export default function Live() {
   const { live, boot, can, toast } = useApp(), nav = useNavigate(), now = useNow(live?.at), [team, setTeam] = useState<string[]>([]), [q, setQ] = useState<string[]>([]), [state, setState] = useState<string | null>(null), [sort, setSort] = useState('state'), [pick, setPick] = useState<string | null>(null), [msg, setMsg] = useState('')
@@ -15,12 +17,12 @@ export default function Live() {
   const over = (id: string) => live.alarms.find(a => a.target_id === id), age = (now - new Date(live.at).getTime()) / 1000, sel = pick ? live.agents.find(a => a.id === pick) : null
   const monitor = async (capability: string) => { try { const r = await post('/monitor', { contactId: sel!.now.contactId, agentId: sel!.id, capability }); setMsg(r.message); if (r.ccpUrl) open(r.ccpUrl, 'wisen-ccp', 'width=420,height=640') } catch (e) { toast((e as Error).message, true) } }
   return <>
-    <section className="card"><h2>상담그룹<span className="r">{age > 20 ? <span className="badge w">{Math.round(age)}초째 새 값 없음</span> : `${hms(live.at)} 기준 · 5초마다 새로 받음`}</span></h2>
+    <section className="card"><h2><Ic n="headset" s={17} />상담그룹<span className="r">{age > 20 ? <span className="badge w">{Math.round(age)}초째 새 값 없음</span> : `${hms(live.at)} 기준 · 5초마다 새로 받음`}</span></h2>
       <div className="qcards">{live.queues.map(x => { const d = boot.queues.find(k => k.id === x.id)!, v = (k: string) => x.today[live.queueKeys.indexOf(k)] ?? null, old = x.now.waiting ? x.now.oldestSec + age : 0, al = live.alarms.filter(a => a.target_id === x.id), lv = al.some(a => a.level === 'CRIT') ? 'crit' : al.length ? 'warn' : ''
-        return <article key={x.id} className={'qc ' + lv} title={al.map(a => a.text).join('\n')}><header><b>{d.name}</b>{lv && <em>{lv === 'crit' ? '경고' : '주의'}</em>}</header><div className="big"><div><span>대기</span><strong>{x.now.waiting}</strong></div><div><span>최장</span><strong>{x.now.waiting ? clock(old) : '–'}</strong></div><div><span>수신 가능</span><strong>{x.now.available}</strong></div></div>
+        return <article key={x.id} className={'qc ' + lv} title={al.map(a => a.text).join('\n')}><header><b>{d.name}</b>{lv && <em>{lv === 'crit' ? '경고' : '주의'}</em>}</header><div className="big"><div><span>대기</span><strong><Num t={String(x.now.waiting)} /></strong></div><div><span>최장</span><strong>{x.now.waiting ? clock(old) : '–'}</strong></div><div><span>수신 가능</span><strong><Num t={String(x.now.available)} /></strong></div></div>
           <p>통화 {x.now.onContact} · 후처리 {x.now.acw} · 그 밖 {x.now.aux}</p><dl><dt>오늘 서비스레벨</dt><dd><SlCell v={v('sl')} target={d.slTarget} /></dd><dt>응답률</dt><dd>{fmt(M('ansRate'), v('ansRate'))}</dd><dt>연결 요청</dt><dd>{fmt(M('offered'), v('offered'))}</dd></dl></article> })}</div>
       <p className="note">한 상담사가 여러 상담그룹을 맡으면 각 그룹에 모두 세어집니다.</p></section>
-    <section className="card"><h2>상담사<span className="sub">{list.length}명</span><span className="r tools"><Multi name="팀" dim="team" value={team} onChange={setTeam} /><Multi name="통화 중인 상담그룹" dim="queue" value={q} onChange={setQ} /><select aria-label="정렬" value={sort} onChange={e => setSort(e.target.value)}><option value="state">상태 순</option><option value="time">경과 시간 순</option><option value="calls">처리 건수 순</option><option value="name">이름 순</option></select></span></h2>
+    <section className="card"><h2><Ic n="users" s={17} />상담사<span className="sub">{list.length}명</span><span className="r tools"><Multi name="팀" dim="team" value={team} onChange={setTeam} /><Multi name="통화 중인 상담그룹" dim="queue" value={q} onChange={setQ} /><select aria-label="정렬" value={sort} onChange={e => setSort(e.target.value)}><option value="state">상태 순</option><option value="time">경과 시간 순</option><option value="calls">처리 건수 순</option><option value="name">이름 순</option></select></span></h2>
       <Split parts={STATES.map(([k, c]) => ({ key: k, name: L[k], value: base.filter(a => a.now.state === k).length, color: c }))} active={state} onPick={k => setState(state === k ? null : k)} />
       <div className="agents">{list.map(a => { const d = A(a.id), al = over(a.id); return <button key={a.id} type="button" className={'ag' + (al ? al.level === 'CRIT' ? ' crit' : ' warn' : '') + (a.now.state === 'OFFLINE' ? ' off' : '')} onClick={() => { setPick(a.id); setMsg('') }}><i style={{ background: stateColor(a.now.state) }} /><b>{d.name}</b><time>{a.now.since && a.now.state !== 'OFFLINE' ? clock(el(a.now.since)) : ''}</time><span>{L[a.now.state]}{a.now.queueId ? ` · ${boot.queues.find(k => k.id === a.now.queueId)?.name ?? ''}` : ''}</span><small>{a.today[0] ?? 0}건</small></button> })}</div>
       {!list.length && <p className="empty">조건에 맞는 상담사가 없습니다.</p>}</section>

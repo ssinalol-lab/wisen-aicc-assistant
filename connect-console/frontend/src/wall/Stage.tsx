@@ -12,7 +12,7 @@ export default function Stage({ wall, page, over, onScale, foot = true }: { wall
   const box = useRef<HTMLDivElement>(null), [s, set] = useState(0), g = grid(wall), notices = useNotices(wall.center)
   useLayoutEffect(() => { const el = box.current!, f = () => { const k = Math.min(el.clientWidth / g.W, el.clientHeight / g.H); set(k); onScale?.(k) }; f(); const o = new ResizeObserver(f); o.observe(el); return () => o.disconnect() }, [g.W, g.H])
   return <div className="stageBox" ref={box}><div className="stageFit" style={{ width: g.W * s, height: g.H * s }}>{s > 0 && <div className="stage" data-theme={wall.theme} style={{ width: g.W, height: g.H, transform: `scale(${s})` }}>
-    {page.widgets.map(w => <div key={w.id} className="slot" style={{ left: w.x * CELL, top: w.y * g.ch, width: w.w * CELL, height: w.h * g.ch }}><WidgetView w={w} wall={wall} W={w.w * CELL - 40} H={w.h * g.ch - 28} notices={notices} /></div>)}
+    {page.widgets.map((w, i) => <div key={w.id} className="slot" style={{ '--i': i, left: w.x * CELL, top: w.y * g.ch, width: w.w * CELL, height: w.h * g.ch } as never}><WidgetView w={w} wall={wall} W={w.w * CELL - 40} H={w.h * g.ch - 28} notices={notices} /></div>)}
     {over?.(s, g.ch)}{g.foot > 0 && foot && <Foot wall={wall} notices={notices} />}</div>}</div></div>
 }
 /** 맨 아래 띠: 경고가 있으면 경고를, 없으면 공지를 흘려 보낸다 */
