@@ -161,3 +161,14 @@
 .typing .bub.dots i:nth-child(2){animation-delay:.2s}.typing .bub.dots i:nth-child(3){animation-delay:.4s}
 @keyframes wdot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.typing .bub.dots i{animation:none;opacity:.6}}
+/* 카드 가장자리·모서리를 끌어 크기 조절 (보이지 않는 띠, 커서만 바뀜) */
+#wcon .wslot>.blkE_{position:absolute;z-index:25;touch-action:none;background:transparent}
+#wcon .wslot>.e-n{top:0;left:12px;right:12px;height:5px;cursor:ns-resize}
+#wcon .wslot>.e-s{bottom:0;left:12px;right:24px;height:5px;cursor:ns-resize}
+#wcon .wslot>.e-e{right:0;top:12px;bottom:24px;width:5px;cursor:ew-resize}
+#wcon .wslot>.e-w{left:0;top:12px;bottom:12px;width:5px;cursor:ew-resize}
+#wcon .wslot>.e-ne{top:0;right:0;width:10px;height:10px;cursor:nesw-resize}
+#wcon .wslot>.e-nw{top:0;left:0;width:10px;height:10px;cursor:nwse-resize}
+#wcon .wslot>.e-sw{bottom:0;left:0;width:10px;height:10px;cursor:nesw-resize}
+#wcon .wslot.mini>.e-e,#wcon .wslot.mini>.e-w{top:4px;bottom:4px}
+body.blkDrag *{user-select:none}

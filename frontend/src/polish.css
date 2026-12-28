@@ -256,7 +256,7 @@ header.top .sys.warn::before{background:#f79009}
   #wcon .wslot{position:static!important;width:auto!important;height:auto!important;min-width:0!important}
   #wcon .wslot>.card,#wcon .wslot>.mainB{flex:none!important;max-height:70vh!important}
   #wcon .wslot.s-tx>.card{height:420px}#wcon .wslot.s-main>.mainB{min-height:520px!important}
-  .blkR{display:none}
+  .blkR,#wcon .wslot>.blkE_{display:none}
 }
 /* 다음 할 일 제목 줄은 한 줄 유지 (카드를 좁혀도) */
 .card.nxt>h2{flex-wrap:nowrap;white-space:nowrap;min-width:0}

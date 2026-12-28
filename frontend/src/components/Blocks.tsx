@@ -22,6 +22,9 @@ export const hid = (l: Layout, id: BlockId) => l.b[id]?.hide ?? DEF_HIDE.has(id)
 const MIN_W: Partial<Record<BlockId, number>> = { main: 360, tx: 240 }
 const MIN_H: Partial<Record<BlockId, number>> = { tx: 160, nxt: 110, kms: 140, ta: 140, log: 44, input: 110, main: 260, chk: 120, memo: 120, hist: 140, notice: 44, risk: 100, chat: 180, sim: 140 }
 const GAP = 12, SNAP = 8
+/** 카드 크기 조절 손잡이: 네 변과 네 모서리 (오른쪽 아래는 점 손잡이 blkR) */
+type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+const EDGES: Edge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'sw']
 
 /** 기본 배치 (세 칸 모습). 발화 직접 입력 카드가 있으면 왼쪽을 나눈다. */
 export function defaults(input: boolean): Record<BlockId, Pos> {
@@ -188,8 +191,8 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
   useEffect(() => { if (!mini) setDot(false) }, [mini])
   const toggleMin = () => c.set((l) => { l.b[id] = { ...l.b[id], min: !l.b[id]?.min }; if (!l.b[id]!.min) delete l.b[id]!.min; return l })
   /** 끌기 시작: 이름 막대는 바로, 카드 제목 줄은 4px 넘게 움직였을 때부터 (단추·입력칸 누름은 그대로) */
-  const start = (mode: 'm' | 'r', soft = false) => (e: React.PointerEvent) => {
-    if (!movable || e.button !== 0 || (mode === 'r' && mini)) return
+  const start = (mode: 'm' | Edge, soft = false) => (e: React.PointerEvent) => {
+    if (!movable || e.button !== 0 || (mode !== 'm' && mini && /[ns]/.test(mode))) return
     const n = slot.current as HTMLDivElement, can = n?.parentElement as HTMLElement; if (!n || !can) return
     if (soft) {
       const t = e.target as HTMLElement
@@ -215,11 +218,15 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     const mv = (ev: PointerEvent) => {
       const dx = ev.clientX - x0, dy = ev.clientY - y0
       if (mode === 'm') cur = { ...r0, x: snap1(r0.x + dx, r0.w, xs, W), y: snap1(r0.y + dy, r0.h, ys, H) }
-      else if (mini) cur = { ...r0, x: snap1(r0.x + dx, r0.w, xs, W), y: snap1(r0.y + dy, r0.h, ys, H) }
       else {
+        // 가장자리·모서리 끌기: 움직이는 변만 바꾸고, 반대쪽 변은 그대로 둔다
         const sn = (v: number, lines: number[]) => { let b = v, d = SNAP + 1; for (const L of lines) if (Math.abs(v - L) < d) { d = Math.abs(v - L); b = L } return b }
-        const rgt = Math.min(W, sn(r0.x + r0.w + dx, xs)), bot = Math.min(H, sn(r0.y + r0.h + dy, ys))
-        cur = { ...r0, w: Math.max(minW, rgt - r0.x), h: Math.max(minH, bot - r0.y) }
+        let l = r0.x, t = r0.y, r = r0.x + r0.w, b = r0.y + r0.h
+        if (mode.includes('e')) r = Math.max(l + minW, Math.min(W, sn(r + dx, xs)))
+        if (mode.includes('w')) l = Math.min(r - minW, Math.max(0, sn(l + dx, xs)))
+        if (mode.includes('s')) b = Math.max(t + minH, Math.min(H, sn(b + dy, ys)))
+        if (mode.includes('n')) t = Math.min(b - minH, Math.max(0, sn(t + dy, ys)))
+        cur = { x: l, y: t, w: r - l, h: b - t }
       }
       n.style.left = cur.x + 'px'; n.style.top = cur.y + 'px'; n.style.width = cur.w + 'px'; n.style.height = cur.h + 'px'
     }
@@ -246,7 +253,8 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     <div {...r2} ref={setRef} data-blk={id} className={className + ' fixh'} style={style}>{children}</div>
     {!c.edit && id !== 'log' && <button type="button" className={'blkMin' + (dot ? ' dot' : '')} onClick={() => { toggleMin(); if (mini) c.front(id, false) }} aria-expanded={!mini} title={mini ? '원래 크기로 펼치기' : '제목 줄만 남기고 접기'} aria-label={BLOCK_NAME[id] + (mini ? ' 펼치기' : ' 접기')}>{mini ? <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg> : <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}</button>}
     {!c.edit && id !== 'main' && <button type="button" className="blkX" onClick={() => c.close(id)} title="카드 닫기 (오른쪽 클릭 메뉴에서 다시 열기)" aria-label={BLOCK_NAME[id] + ' 닫기'}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg></button>}
-    {movable && !mini && <div className="blkR" onPointerDown={start('r')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
+    {movable && !mini && <div className="blkR" onPointerDown={start('se')} title="끌어서 크기 조절" aria-label={BLOCK_NAME[id] + ' 크기 조절'} />}
+    {movable && EDGES.filter((g) => !mini || g === 'e' || g === 'w').map((g) => <div key={g} className={'blkE_ e-' + g} onPointerDown={start(g)} aria-hidden="true" />)}
   </div>
 }
 
