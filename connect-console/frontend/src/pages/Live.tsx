@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { post } from '../api'
+import { get, post } from '../api'
 import { Split } from '../charts'
 import { Modal, Multi } from '../controls'
 import { clock, fmt, useApp, useNow, hms } from '../lib'
@@ -26,5 +26,12 @@ export default function Live() {
       {!list.length && <p className="empty">조건에 맞는 상담사가 없습니다.</p>}</section>
     {sel && <Modal title={A(sel.id).name} onClose={() => setPick(null)} foot={<><button type="button" onClick={() => nav('/contacts', { state: { agents: [sel.id], preset: 'today' } })}>오늘 통화 보기</button>{can('monitor') && <><button type="button" className="pri" disabled={sel.now.state !== 'ON_CONTACT'} onClick={() => monitor('SILENT_MONITOR')}>감청</button><button type="button" disabled={sel.now.state !== 'ON_CONTACT'} onClick={() => monitor('BARGE')}>통화 개입</button></>}</>}>
       <dl className="kv"><dt>소속</dt><dd>{A(sel.id).team}</dd><dt>상태</dt><dd><i className="dot" style={{ background: stateColor(sel.now.state) }} />{L[sel.now.state]} {sel.now.since && sel.now.state !== 'OFFLINE' && clock(el(sel.now.since))}</dd>{sel.now.queueId && <><dt>상담그룹</dt><dd>{boot.queues.find(k => k.id === sel.now.queueId)?.name}</dd><dt>상담 ID</dt><dd className="mono">{sel.now.contactId}</dd></>}<dt>오늘 처리</dt><dd>{sel.today[0] ?? 0}건</dd><dt>평균 통화</dt><dd>{fmt(M('att'), sel.today[1])}</dd><dt>평균 후처리</dt><dd>{fmt(M('acwAvg'), sel.today[2])}</dd></dl>
-      {over(sel.id) && <p className="callout warn">{over(sel.id)!.text}</p>}{msg && <p className="callout">{msg}</p>}{can('monitor') && sel.now.state !== 'ON_CONTACT' && <p className="note">감청과 개입은 통화 중일 때만 할 수 있습니다.</p>}</Modal>}</>
+      {can('monitor') && sel.now.state === 'ON_CONTACT' && <Coach key={sel.now.contactId} contactId={sel.now.contactId!} agentId={sel.id} queueId={sel.now.queueId ?? ''} sec={el(sel.now.since)} />}{over(sel.id) && <p className="callout warn">{over(sel.id)!.text}</p>}{msg && <p className="callout">{msg}</p>}{can('monitor') && sel.now.state !== 'ON_CONTACT' && <p className="note">감청과 개입은 통화 중일 때만 할 수 있습니다.</p>}</Modal>}</>
+}
+/** 진행 중인 상담을 글로 보고 상담사에게 짧은 메시지를 보낸다 */
+function Coach({ contactId, agentId, queueId, sec }: { contactId: string; agentId: string; queueId: string; sec: number }) {
+  const { toast } = useApp(), [d, set] = useState<{ lines: [number, string, string][]; note: string } | null>(null), [t, setT] = useState(''), [sent, setSent] = useState<string[]>([]); useEffect(() => { get(`/talk/${encodeURIComponent(contactId)}?queue=${queueId}&agent=${agentId}`).then(set, e => toast(e.message, true)) }, [contactId])
+  const lines = d?.lines.filter(l => l[0] <= sec) ?? [], send = async (text: string) => { if (!text.trim()) return; try { const r = await post('/coach', { agentId, contactId, text: text.trim() }); setSent([...sent, text.trim()]); setT(''); toast(r.message) } catch (e) { toast((e as Error).message, true) } }
+  return <><h3 className="mt">실시간 상담 내용</h3><div className="talk" ref={e => { if (e) e.scrollTop = e.scrollHeight }}>{d?.note ? <p className="note">{d.note}</p> : lines.length ? lines.map(l => <p key={l[0]} className={l[1] === 'A' ? 'a' : ''}><small>{l[1] === 'A' ? '상담사' : '고객'} {clock(l[0])}</small>{l[2]}</p>) : <p className="note">통화를 막 시작했습니다.</p>}</div>
+    <h3 className="mt">코칭 메시지</h3>{sent.map((s, i) => <p key={i} className="sentM">{s}</p>)}<form className="coachF" onSubmit={e => { e.preventDefault(); send(t) }}><input aria-label="코칭 메시지" maxLength={200} placeholder="상담사 화면에 띄울 말" value={t} onChange={e => setT(e.target.value)} /><button type="submit" className="pri" disabled={!t.trim()}>보내기</button></form><div className="plist">{['고객 말을 한 번 더 확인해 주세요', '환불 규정을 안내해 주세요', '제가 통화를 이어받겠습니다'].map(x => <button key={x} type="button" onClick={() => send(x)}>{x}</button>)}</div></>
 }

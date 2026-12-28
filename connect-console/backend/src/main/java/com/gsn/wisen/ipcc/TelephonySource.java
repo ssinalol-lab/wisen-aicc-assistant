@@ -15,6 +15,8 @@ public interface TelephonySource {
     int ingest();
     /** 최근 15분 상담그룹별 [기준시간 안 응답, 응답, 기준시간 넘겨 포기]. 서비스레벨 알림에 쓴다 */
     Map<String, int[]> recentSl(LocalDateTime at, int slSec);
+    /** 최근 30분 상담그룹별 [저품질 통화, 품질을 잰 통화]. 통화 품질 알림에 쓴다 */
+    Map<String, int[]> recentQuality(LocalDateTime at);
     /** 지난 시각의 상태를 다시 계산할 수 있으면 돌려준다 (모의 데이터만) */
     default Model.Snapshot snapshotAt(LocalDateTime at) { return null; }
     /** 구성요소 상태를 이 어댑터가 직접 알 때 {구성요소: [상태, 설명]} */

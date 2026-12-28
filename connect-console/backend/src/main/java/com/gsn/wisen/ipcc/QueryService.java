@@ -21,9 +21,9 @@ public class QueryService {
         Map.entry("year", "d.yr"), Map.entry("quarter", "d.qtr"), Map.entry("month", "d.mon"), Map.entry("week", "d.week"), Map.entry("day", "f.ymd"), Map.entry("dow", "d.dow"),
         Map.entry("hour", "f.tmin/60"), Map.entry("min30", "f.tmin/30*30"), Map.entry("min15", "f.tmin/15*15"), Map.entry("min1", "f.tmin"),
         Map.entry("center", "f.center_id"), Map.entry("team", "f.team"), Map.entry("agent", "f.agent_id"), Map.entry("queue", "f.queue_id"), Map.entry("dnis", "f.dnis"), Map.entry("method", "f.method"),
-        Map.entry("ctype", "f.ctype"), Map.entry("outcome", "f.outcome"), Map.entry("ivrStage", "f.ivr_stage"),
+        Map.entry("channel", "case when f.method in('CHAT','MAIL') then f.method else 'VOICE' end"), Map.entry("xferTo", "f.xfer_to"), Map.entry("xferCenter", "f.xfer_center"), Map.entry("ctype", "f.ctype"), Map.entry("outcome", "f.outcome"), Map.entry("ivrStage", "f.ivr_stage"),
         Map.entry("waitBand", "case when f.method<>'INBOUND' or f.outcome not in('ANSWERED','QUEUE_ABANDON') then null when f.queue_sec<=10 then 0 when f.queue_sec<=20 then 1 when f.queue_sec<=30 then 2 when f.queue_sec<=60 then 3 when f.queue_sec<=120 then 4 else 5 end"));
-    private static final String HANDLED = "f.outcome in('ANSWERED','CONNECTED')", OFFERED = "f.method='INBOUND' and f.outcome in('ANSWERED','QUEUE_ABANDON')";
+    private static final String TEXT = "f.method in('CHAT','MAIL')", HANDLED = "f.outcome in('ANSWERED','CONNECTED')", OFFERED = "f.method='INBOUND' and f.outcome in('ANSWERED','QUEUE_ABANDON')";
 
     private final JdbcTemplate db; private final Catalog cat; private final Directory dir;
     public QueryService(JdbcTemplate db, Catalog cat, Directory dir) { this.db = db; this.cat = cat; this.dir = dir; }
@@ -42,6 +42,9 @@ public class QueryService {
             case "obTry" -> cnt("f.method='OUTBOUND'"); case "obConn" -> cnt("f.method='OUTBOUND' and f.outcome='CONNECTED'");
             case "cbReq" -> cnt("f.cb_request"); case "cbTry" -> cnt("f.method='CALLBACK'"); case "cbDone" -> cnt("f.method='CALLBACK' and f.outcome='CONNECTED'");
             case "aiSum" -> cnt("f.ai_summary"); case "aiRisk" -> cnt("f.ai_risk"); case "aiNeg" -> cnt("f.ai_negative");
+            case "allIn" -> cnt("f.method='INBOUND' or " + TEXT); case "allDone" -> cnt("f.outcome in('ANSWERED','CONNECTED','DONE')"); case "txtIn" -> cnt(TEXT); case "txtDone" -> cnt("f.outcome='DONE'"); case "txtWait" -> sum("f.txt_wait", "f.outcome='DONE'"); case "txtSec" -> "sum(f.txt_sec)";
+            case "latSum" -> "sum(coalesce(f.latency_ms,0))"; case "jitSum" -> "sum(coalesce(f.jitter_ms,0))"; case "lossSum" -> "sum(coalesce(f.loss_pct,0))"; case "netCnt" -> "count(f.latency_ms)";
+            case "csatSent" -> cnt("f.csat_sent"); case "csatCnt" -> "count(f.csat)"; case "csatSum" -> "sum(coalesce(f.csat,0))"; case "csatHigh" -> cnt("f.csat>=4"); case "csatLow" -> cnt("f.csat<=2");
             case "login" -> sum("f.seconds", "f.state='LOGIN'"); case "aux" -> sum("f.seconds", "f.state<>'LOGIN'");
             case "stBreak" -> sum("f.seconds", "f.state='BREAK'"); case "stMeal" -> sum("f.seconds", "f.state='MEAL'"); case "stTrain" -> sum("f.seconds", "f.state='TRAINING'");
             case "stAway" -> sum("f.seconds", "f.state in('AWAY','MISSED')"); case "stWork" -> sum("f.seconds", "f.state='WORK'");
@@ -127,14 +130,14 @@ public class QueryService {
     public String label(String dim, String k) {
         if (k == null) return cat.label(dim, null);
         return switch (dim) {
-            case "center" -> dir.centers().containsKey(k) ? dir.centers().get(k).name() : k; case "queue" -> dir.queues().containsKey(k) ? dir.queues().get(k).name() : k; case "agent" -> dir.agents().containsKey(k) ? dir.agents().get(k).name() : k;
+            case "center", "xferCenter" -> dir.centers().containsKey(k) ? dir.centers().get(k).name() : cat.label(dim, k); case "queue", "xferTo" -> dir.queues().containsKey(k) ? dir.queues().get(k).name() : cat.label(dim, k); case "agent" -> dir.agents().containsKey(k) ? dir.agents().get(k).name() : k;
             case "hour" -> "%02d시".formatted(Integer.parseInt(k)); case "min30", "min15", "min1" -> "%02d:%02d".formatted(Integer.parseInt(k) / 60, Integer.parseInt(k) % 60);
             case "quarter" -> k.replace("-Q", "년 ") + "분기"; case "year" -> k + "년"; case "week" -> k.substring(5).replace("-", "/") + " 주";
             default -> cat.label(dim, k); };
     }
     private static final Set<String> NUMERIC = Set.of("dow", "hour", "min30", "min15", "min1", "waitBand");
     private Comparator<Row> order(List<String> dims) {
-        List<Map<String, Integer>> rank = dims.stream().map(d -> { Map<String, Integer> m = new HashMap<>(); int i = 0; for (String k : switch (d) { case "center" -> dir.centers().keySet(); case "queue" -> dir.queues().keySet(); case "agent" -> dir.agents().keySet(); default -> Set.<String>of(); }) m.put(k, i++); return m; }).toList();
+        List<Map<String, Integer>> rank = dims.stream().map(d -> { Map<String, Integer> m = new HashMap<>(); int i = 0; for (String k : switch (d) { case "center", "xferCenter" -> dir.centers().keySet(); case "queue", "xferTo" -> dir.queues().keySet(); case "agent" -> dir.agents().keySet(); default -> Set.<String>of(); }) m.put(k, i++); return m; }).toList();
         return (a, b) -> {
             for (int i = 0; i < dims.size(); i++) {
                 String x = a.keys().get(i), y = b.keys().get(i); if (Objects.equals(x, y)) continue; if (x == null) return 1; if (y == null) return -1;

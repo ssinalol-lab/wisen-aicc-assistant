@@ -20,6 +20,8 @@ for (const who of ['admin', 'partner']) {
   const live = await srv('GET', '/live'); t = sec(live.at); const mine = await off.handle('GET', '/live')
   for (const k of ['total', 'queues', 'agents', 'hours', 'health', 'concurrent']) check(`${who} live.${k}`, k === 'health' ? live[k].map(h => h.status) : live[k], k === 'health' ? mine[k].map(h => h.status) : mine[k])
   const s = { from: day(-7), to: day(-1), page: 1, size: 50, sort: 'time', queues: ['Q04', 'Q06'], outcomes: ['QUEUE_ABANDON'], minWait: 20 }, a = await srv('POST', '/contacts', s), b = await off.handle('POST', '/contacts', s); check(`${who} 통화이력 건수`, a.total, b.total)
+  for (const k of data.opsSchema.filter(k => !['batchlog', 'check', 'msg', 'wallkey'].includes(k.key))) { const strip = l => Array.isArray(l) ? l.map(({ _by, _at, ...d }) => d) : 'x', o = await off.handle('GET', '/ops/' + k.key).catch(() => null); check(`${who} 운영 ${k.key}`, strip(await srv('GET', '/ops/' + k.key)), strip(o)) }
+  if (who === 'admin') for (const by of ['day', 'month', 'quarter', 'year', 'dow', 'queue']) { const p = `/legacy?from=2024-03-05&to=2026-08-20&by=${by}&queues=${encodeURIComponent(data.legacy.queues[1])}`; check(`기존 통계 ${by}`, await srv('GET', p), await off.handle('GET', p)) }
   const pick = x => x.rows.map(({ contact_id, initiated_at, customer_disp, queue_sec }) => ({ contact_id, initiated_at: initiated_at.slice(0, 16), customer_disp, queue_sec })).sort((x, y) => x.contact_id < y.contact_id ? -1 : 1); check(`${who} 통화이력 내용`, pick(a), pick(b))
 }
 console.log(bad ? `${n}개 중 ${bad}개가 다릅니다` : `${n}개 모두 같습니다`); process.exit(bad ? 1 : 0)

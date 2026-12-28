@@ -19,8 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class ContactStore {
     private static final String COLS = "contact_id,ymd,tmin,initiated_at,method,outcome,dnis,ivr_stage,queue_id,agent_id,center_id,team,ctype,customer_key,customer_disp,"
-        + "ivr_sec,queue_sec,talk_sec,hold_sec,acw_sec,transferred,cb_request,gap_prev_min,gap_next_min,quality,quality_issue,ai_summary,ai_risk,ai_negative,end_reason,updated_at";
-    private static final String INSERT = "insert into cc_contact(" + COLS + ") values(" + "?,".repeat(30) + "?)";
+        + "ivr_sec,queue_sec,talk_sec,hold_sec,acw_sec,transferred,cb_request,gap_prev_min,gap_next_min,quality,quality_issue,ai_summary,ai_risk,ai_negative,end_reason,updated_at,xfer_to,xfer_center,latency_ms,jitter_ms,loss_pct,csat_sent,csat,txt_wait,txt_sec";
+    private static final String INSERT = "insert into cc_contact(" + COLS + ") values(" + "?,".repeat(39) + "?)";
     private final JdbcTemplate db; private final Directory dir;
 
     public ContactStore(JdbcTemplate db, Directory dir) { this.db = db; this.dir = dir; }
@@ -72,10 +72,12 @@ public class ContactStore {
         // 센터 구분: 응답한 통화는 상담사 소속, 연결 전에 끝난 통화는 상담그룹(없으면 대표번호) 소속
         String center = a != null ? a.centerId() : q != null ? q.centerId()
             : c.dnis() == null ? null : dir.queues().values().stream().filter(x -> c.dnis().equals(x.dnis())).map(Queue::centerId).findFirst().orElse(null);
+        Extra x = c.extra(); Queue to = x.xferTo() == null ? null : dir.queues().get(x.xferTo());
         Object[] v = {c.id(), Date.valueOf(c.initiatedAt().toLocalDate()), c.initiatedAt().getHour() * 60 + c.initiatedAt().getMinute(), Timestamp.valueOf(c.initiatedAt()), c.method(), c.outcome(),
             c.dnis(), c.ivrStage(), c.queueId(), c.agentId(), center, a == null ? null : a.team(), c.ctype(), c.customerKey(), c.customerDisp(), c.ivrSec(), c.queueSec(), c.talkSec(), c.holdSec(), c.acwSec(),
-            c.transferred(), c.cbRequest(), prev, next, c.quality(), c.qualityIssue(), c.aiSummary(), c.aiRisk(), c.aiNegative(), c.endReason(), Timestamp.valueOf(c.updatedAt())};
-        for (int i = 0; i < v.length; i++) if (v[i] == null) ps.setNull(i + 1, i == 22 || i == 23 ? Types.INTEGER : i == 24 ? Types.NUMERIC : Types.VARCHAR); else ps.setObject(i + 1, v[i]);
+            c.transferred(), c.cbRequest(), prev, next, c.quality(), c.qualityIssue(), c.aiSummary(), c.aiRisk(), c.aiNegative(), c.endReason(), Timestamp.valueOf(c.updatedAt()),
+            x.xferTo(), x.xferTo() == null ? null : to == null ? "EXT" : to.centerId(), x.latency(), x.jitter(), x.loss(), x.csatSent(), x.csat(), x.txtWait(), x.txtSec()};
+        for (int i = 0; i < v.length; i++) if (v[i] == null) ps.setNull(i + 1, i == 22 || i == 23 || i == 33 || i == 34 || i == 37 ? Types.INTEGER : i == 24 || i == 35 ? Types.NUMERIC : Types.VARCHAR); else ps.setObject(i + 1, v[i]);
     }
 
     /** 상태 구간을 30분 단위 시간으로 바꿔 그날 값을 통째로 다시 쓴다 */

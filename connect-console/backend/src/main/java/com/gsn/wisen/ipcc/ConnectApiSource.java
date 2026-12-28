@@ -130,6 +130,12 @@ public class ConnectApiSource implements TelephonySource {
             r -> { out.put(r.getString(1), new int[]{r.getInt(2), r.getInt(3), r.getInt(4)}); }, slSec, slSec, java.sql.Date.valueOf(at.toLocalDate()), Timestamp.valueOf(at.minusMinutes(15)));
         return out;
     }
+    @Override public Map<String, int[]> recentQuality(LocalDateTime at) {
+        Map<String, int[]> out = new HashMap<>();
+        db.query("select queue_id, sum(case when quality<3.5 then 1 else 0 end), count(quality) from cc_contact where ymd=? and updated_at>? and queue_id is not null and quality is not null group by queue_id",
+            r -> { out.put(r.getString(1), new int[]{r.getInt(2), r.getInt(3)}); }, java.sql.Date.valueOf(at.toLocalDate()), Timestamp.valueOf(at.minusMinutes(30)));
+        return out;
+    }
     @Override public MonitorResult monitor(String contactId, String userId, String capability) {
         if (userId == null || userId.isBlank()) return new MonitorResult(false, false, "이 계정에 Amazon Connect 사용자 ID가 연결돼 있지 않습니다.", null);
         connect.monitorContact(b -> b.instanceId(cfg.instanceId()).contactId(contactId).userId(userId).allowedMonitorCapabilities(MonitorCapability.SILENT_MONITOR, MonitorCapability.BARGE));

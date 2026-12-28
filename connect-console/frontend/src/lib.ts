@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { Boot, LiveData, Metric, Query, Result, Spec } from './types'
 import { post } from './api'
 
-export type Ctx = { boot: Boot; live: LiveData | null; liveOk: boolean; toast(msg: string, bad?: boolean): void; can(p: string): boolean }
+export type Ctx = { boot: Boot; live: LiveData | null; liveOk: boolean; toast(msg: string, bad?: boolean): void; can(p: string): boolean; reload(): Promise<void> }
 export const AppCtx = createContext<Ctx>(null as never)
 export const useApp = () => useContext(AppCtx)
 
@@ -31,9 +31,9 @@ export const dur = (sec: number) => { const s = Math.round(sec); return s < 60 ?
 export const clock = (sec: number) => { const s = Math.max(0, Math.floor(sec)); return s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 export function fmt(m: Pick<Metric, 'unit' | 'dec'>, v: number | null | undefined): string {
   if (v == null) return '–'
-  switch (m.unit) { case '초': return dur(v); case '%': return num(v, m.dec) + '%'; case '시간': return num(v, m.dec) + '시간'; case '점': return num(v, 2); default: return num(v, m.dec) }
+  switch (m.unit) { case '초': return dur(v); case '%': return num(v, m.dec) + '%'; case '시간': return num(v, m.dec) + '시간'; case '점': return num(v, 2); case 'ms': return num(v, m.dec) + 'ms'; default: return num(v, m.dec) }
 }
-export const compact = (v: number, unit: string) => unit === '%' ? `${+v.toFixed(1)}%` : unit === '초' ? (v >= 120 ? `${+(v / 60).toFixed(1)}분` : `${+v.toFixed(0)}초`) : Math.abs(v) >= 10000 ? `${+(v / 10000).toFixed(1)}만` : num(v, v % 1 ? 1 : 0)
+export const compact = (v: number, unit: string) => unit === '점' ? String(+v.toFixed(2)) : unit === '%' ? `${+v.toFixed(1)}%` : unit === '초' ? (v >= 120 ? `${+(v / 60).toFixed(1)}분` : `${+v.toFixed(0)}초`) : Math.abs(v) >= 10000 ? `${+(v / 10000).toFixed(1)}만` : num(v, v % 1 ? 1 : 0)
 export const hm = (t: string | null | undefined) => t ? t.slice(11, 16) : ''
 export const hms = (t: string | null | undefined) => t ? t.slice(11, 19) : ''
 export const secs = (a: string, b: string) => (new Date(b.replace('Z', '')).getTime() - new Date(a.replace('Z', '')).getTime()) / 1000

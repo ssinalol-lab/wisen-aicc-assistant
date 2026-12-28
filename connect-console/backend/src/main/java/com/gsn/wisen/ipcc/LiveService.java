@@ -26,7 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class LiveService {
     private static final Logger log = LoggerFactory.getLogger(LiveService.class);
-    static final List<String> TOTAL = List.of("ivrIn", "offered", "answered", "abandoned", "ansRate", "abdRate", "sl", "asa", "waitMax", "aht", "acwAvg", "transferred", "obTry", "obConn", "cbReq", "cbDone", "aiSum", "aiSumRate", "aiRisk", "aiNegRate", "fcr", "quality", "handled", "selfDone", "ivrAbd");
+    static final List<String> TOTAL = List.of("ivrIn", "offered", "answered", "abandoned", "ansRate", "abdRate", "sl", "asa", "waitMax", "aht", "acwAvg", "transferred", "obTry", "obConn", "cbReq", "cbDone", "aiSum", "aiSumRate", "aiRisk", "aiNegRate", "fcr", "quality", "handled", "selfDone", "ivrAbd", "allIn", "allDone", "txtIn", "txtDone", "csat", "csatCnt", "latency", "jitter", "loss", "qualLow", "obRate", "cbRate");
     static final List<String> QUEUE = List.of("offered", "answered", "abandoned", "ansRate", "abdRate", "sl", "asa"), AGENT = List.of("handled", "att", "acwAvg", "talk"), HOUR = List.of("offered", "answered", "abandoned", "sl");
     private static final Map<String, String> STATE = Map.of("AVAILABLE", "대기", "ON_CONTACT", "통화 시작", "ACW", "후처리", "BREAK", "휴식", "MEAL", "식사", "TRAINING", "교육", "AWAY", "이석", "WORK", "업무", "MISSED", "미응답", "OFFLINE", "로그아웃");
 
@@ -80,7 +80,7 @@ public class LiveService {
             ev.add(event(r.getTimestamp(9).toLocalDateTime(), "CALL", r.getBoolean(7) ? "WARN" : "INFO", r.getString(3), name, text + " · " + r.getString(1)));
         }, java.sql.Date.valueOf(s.at().toLocalDate()), Timestamp.valueOf(last), Timestamp.valueOf(s.at()));
         src.health(s.at()).forEach((c, v) -> health(c, v[0], v[1], s.at(), ev));
-        for (var c : alarms.evaluate(rules(), s, src.recentSl(s.at(), 30), dir.queues(), dir.agents())) { save(c, live); if (!c.type().equals("CLEAR") || c.alarm().level.equals("CRIT"))
+        for (var c : alarms.evaluate(rules(), s, src.recentSl(s.at(), 30), src.recentQuality(s.at()), props.trunkLines(), dir.queues(), dir.agents())) { save(c, live); if (!c.type().equals("CLEAR") || c.alarm().level.equals("CRIT"))
             ev.add(event(s.at(), "ALARM", c.type().equals("CLEAR") ? "INFO" : c.alarm().level, c.alarm().centerId, c.alarm().target, c.alarm().rule.name() + (c.type().equals("CLEAR") ? " 해제" : " · " + c.alarm().text))); }
         if (!ev.isEmpty()) db.batchUpdate("insert into cc_event(at,kind,level,center_id,target,text) values(?,?,?,?,?,?)", ev);
         last = s.at();
@@ -113,12 +113,14 @@ public class LiveService {
     }
     /** Teams 로 보낸다. 주소가 없으면 보내지 않고 그대로 기록한다 */
     private String send(AlarmEngine.Alarm a) {
-        if (!a.rule.channels().contains("Teams")) return "대시보드";
-        if (props.alert().teamsWebhook().isBlank()) return "대시보드 (Teams 주소 미설정)";
+        // 문자·메일은 고객사 발송 서버 규격을 받은 뒤 이 자리에서 보낸다. 지금은 모의 데이터에서 보낸 것으로만 적는다
+        String to = "대시보드" + java.util.stream.Stream.of("문자", "메일").filter(a.rule.channels()::contains).map(x -> ", " + x + (src.status().simulated() ? "(모의)" : "(발송 서버 미설정)")).collect(java.util.stream.Collectors.joining());
+        if (!a.rule.channels().contains("Teams")) return to;
+        if (props.alert().teamsWebhook().isBlank()) return to + ", Teams(주소 미설정)";
         String body = om.writeValueAsString(Map.of("text", "[%s] %s · %s: %s".formatted(a.level.equals("CRIT") ? "경고" : "주의", a.target, a.rule.name(), a.text)));
         http.sendAsync(HttpRequest.newBuilder(URI.create(props.alert().teamsWebhook())).timeout(Duration.ofSeconds(10)).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.discarding())
-            .whenComplete((r, e) -> { if (e != null || r.statusCode() >= 300) { log.warn("Teams 발송 실패: {}", e != null ? e.toString() : r.statusCode()); db.update("update cc_alarm set sent=? where id=?", "대시보드, Teams 발송 실패", a.dbId); } });
-        return "대시보드, Teams";
+            .whenComplete((r, e) -> { if (e != null || r.statusCode() >= 300) { log.warn("Teams 발송 실패: {}", e != null ? e.toString() : r.statusCode()); db.update("update cc_alarm set sent=? where id=?", to + ", Teams 발송 실패", a.dbId); } });
+        return to + ", Teams";
     }
 
     // ── 화면으로 보내기 ──
@@ -131,6 +133,7 @@ public class LiveService {
         SseEmitter out = new SseEmitter(0L); Client c = new Client(out, center); out.onCompletion(() -> clients.remove(c)); out.onTimeout(() -> clients.remove(c)); out.onError(e -> clients.remove(c)); clients.add(c); push(c); return out;
     }
     public Object latest(String center) { return payload.get(center == null ? "" : center); }
+    int lines() { return props.trunkLines(); }
     public boolean ready() { return ready; }
     public String error() { return error; }
     public int clients() { return clients.size(); }

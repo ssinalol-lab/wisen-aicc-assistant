@@ -29,6 +29,7 @@ public class Directory {
         agents = index(db.query("select id,name,center_id,team from cc_agent where active order by sort_no,name",
             (r, i) -> new Agent(r.getString(1), r.getString(2), r.getString(3), r.getString(4))), Agent::id);
     }
+    boolean known(String table, String id) { return db.queryForObject("select count(*) from " + table + " where id=?", Integer.class, id) > 0; }
     private static <T> Map<String, T> index(List<T> l, Function<T, String> id) { return l.stream().collect(Collectors.toMap(id, x -> x, (a, b) -> a, LinkedHashMap::new)); }
 
     /** 이름이 바뀐 것은 고치고 없던 것은 넣는다. 사라진 것은 과거 통계를 위해 지우지 않는다. 새로 생긴 이름을 돌려준다 */

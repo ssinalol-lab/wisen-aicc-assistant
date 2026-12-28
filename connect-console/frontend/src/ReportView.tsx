@@ -27,7 +27,7 @@ function narrow(s: Spec, dims: string[], keys: (string | null)[], today: string)
   })
   return { ...s, from, to, preset: undefined, filters }
 }
-const LINK: Record<string, string> = { center: 'centers', queue: 'queues', agent: 'agents', method: 'methods', outcome: 'outcomes', ctype: 'ctypes', ivrStage: 'stages', dnis: 'dnis', dow: 'dows', hour: 'hours' }
+const LINK: Record<string, string> = { center: 'centers', queue: 'queues', agent: 'agents', method: 'methods', outcome: 'outcomes', ctype: 'ctypes', ivrStage: 'stages', dnis: 'dnis', dow: 'dows', hour: 'hours', channel: 'channels', xferTo: 'xferTos', xferCenter: 'xferCenters' }
 
 export default function ReportView({ spec: root, height, compactView, tick, onResult }: { spec: Spec; height?: number; compactView?: boolean; tick?: unknown; onResult?(r: Result | null, s: Spec): void }) {
   const { boot, can } = useApp(), nav = useNavigate(), cat = boot.catalog
@@ -91,7 +91,7 @@ function Chart({ kind, data, rows, mets, ri, spec, height, onPick }: { kind: Cha
     {g.length < 2 && panels.some(x => x.length > 1) && <div className="legend" />}<Legend items={g.map((i, k) => ({ name: mets[i].name, color: color(k) }))} />
     <XYChart kind={kind === 'stack' && !mets[g[0]].den.length ? 'stack' : kind === 'line' || mets[g[0]].den.length > 0 && panels.length > 1 ? 'line' : 'bar'} labels={labels} series={g.map(i => ({ name: mets[i].name, values: rows.map(r => r.values[i]) }))} unit={mets[g[0]].unit} height={height ?? (panels.length > 1 ? 210 : 270)} format={(v, s) => fmt(mets[g[s] ?? g[0]], v)} onPick={go} prev={g.length === 1 ? prevOf(g[0]) : null} target={g.length === 1 ? target(mets[g[0]]) : null} /></section>)}</div>
 }
-const order = (b: { queues: { id: string }[]; centers: { id: string }[] }, d: string, k: string | null) => { if (k == null) return 98; const i = d === 'queue' ? b.queues.findIndex(q => q.id === k) : d === 'center' ? b.centers.findIndex(q => q.id === k) : /^\d+$/.test(k) ? +k : -1; return i < 0 ? 97 : i }
+const order = (b: { queues: { id: string }[]; centers: { id: string }[] }, d: string, k: string | null) => { if (k == null) return 98; const i = k === 'EXT' ? 96 : d === 'queue' || d === 'xferTo' ? b.queues.findIndex(q => q.id === k) : d === 'center' || d === 'xferCenter' ? b.centers.findIndex(q => q.id === k) : /^\d+$/.test(k) ? +k : -1; return i < 0 ? 97 : i }
 /** 이전 기간 맞추기: 날짜는 순서대로, 그 밖의 항목은 같은 이름끼리 */
 function align(rows: Row[], prev: Row[], dims: string[], k: number) {
   if (dims.some(d => ['day', 'week', 'month', 'quarter', 'year'].includes(d))) return rows.map((_, i) => dims.length > 1 ? null : i).map(i => i == null ? null : prev[i]?.values[k] ?? null)

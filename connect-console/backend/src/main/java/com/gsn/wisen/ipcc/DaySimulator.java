@@ -51,7 +51,8 @@ final class DaySimulator {
     /** 통화 1건의 진행. 시각은 하루 중 초 */
     static final class Call {
         String id, method, outcome, stage, ctype, issue, end; int cust, q, agent = -1, start, enq = -1, assign = -1, connect = -1, hangup, done, hold;
-        boolean transfer, cbReq, risk, neg, summary; double quality;
+        boolean transfer, cbReq, risk, neg, summary; double quality; Model.Extra extra = Model.Extra.NONE;
+        boolean text() { return method.equals("CHAT") || method.equals("MAIL"); }
         boolean waitingAt(int t) { return enq >= 0 && enq <= t && t < (assign >= 0 ? assign : hangup); }
     }
     record Aux(int agent, String state, int from, int to) {}
@@ -105,8 +106,32 @@ final class DaySimulator {
             }
         }
         calls.removeIf(c -> c.outcome == null);     // 업무가 끝날 때까지 걸지 못한 아웃바운드
+        extras((int) volume);
         calls.sort(Comparator.comparingInt(c -> c.start));
         for (int i = 0; i < calls.size(); i++) calls.get(i).id = "SIM-%s-%05d".formatted(day.toString().replace("-", ""), i + 1);
+    }
+    /** 전환 받은 곳, 통화망 품질, 만족도, 채팅·메일. 전화 흐름의 난수와 섞이지 않게 따로 뽑는다 */
+    private void extras(int volume) {
+        Random x = new Random(day.toEpochDay() * 104729L + 5); for (int i = 0; i < 40; i++) x.nextInt();
+        for (Call c : calls) {
+            if (c.connect < 0) continue; String to = null;
+            if (c.transfer) { int q = x.nextDouble() < .16 ? -1 : pickQueue(x.nextDouble()); if (q == c.q) q = (q + 1) % QUEUES.size(); to = q < 0 ? "EXT" : QUEUES.get(q).id(); }
+            double bad = Math.max(0, 4.5 - c.quality); boolean loss = "패킷 손실".equals(c.issue);
+            int lat = (int) (45 + Math.abs(x.nextGaussian()) * 18 + bad * (c.issue == null ? 20 : loss ? 45 : 150)), jit = (int) (4 + Math.abs(x.nextGaussian()) * 4 + bad * (c.issue == null ? 4 : loss ? 8 : 26));
+            double pl = Math.round((Math.abs(x.nextGaussian()) * .15 + bad * (c.issue == null ? .2 : loss ? 2.6 : .5)) * 100) / 100.0;
+            boolean sent = c.method.equals("INBOUND") && !c.transfer && x.nextDouble() < .7; Integer score = null;
+            if (sent && x.nextDouble() < .34) { double s = 4.55 - (c.neg ? 1.7 : 0) - (c.connect - c.enq > 60 ? .5 : 0) - (c.agent * 53 % 10) / 22.0 + x.nextGaussian() * .8; score = (int) Math.clamp(Math.round(s), 1, 5); }
+            c.extra = new Model.Extra(to, lat, jit, pl, sent, score, 0, 0);
+        }
+        for (int i = 0, m = (int) (volume * .13); i < m; i++) {
+            Call c = new Call(); boolean chat = x.nextDouble() < .72; c.method = chat ? "CHAT" : "MAIL"; c.cust = x.nextInt(260_000); c.q = pickQueue(x.nextDouble()); c.start = OPEN + (int) (x.nextDouble() * (CLOSE - OPEN - 1200));
+            int wait = (int) Math.min(chat ? 900 : 14400, Math.exp((chat ? 3.6 : 7.6) + x.nextGaussian() * .8)), sec = (int) Math.min(5400, Math.exp((chat ? 6.0 : 5.6) + x.nextGaussian() * .5));
+            if (chat && x.nextDouble() < .06) { c.outcome = "TXT_LEFT"; c.end = "고객 종료"; c.hangup = c.done = c.start + Math.min(wait, 400); calls.add(c); continue; }
+            List<Integer> can = new ArrayList<>(); for (int a = 0; a < n; a++) if (has(a, c.q)) can.add(a);
+            if (c.start + wait + sec > CLOSE) continue;                   // 다음 날 답하는 문의는 세지 않는다
+            c.agent = can.get(x.nextInt(can.size())); c.outcome = "DONE"; c.end = "상담 완료"; c.hangup = c.done = c.start + wait + sec; String[] ct = CTYPES[c.q]; c.ctype = ct[(int) (ct.length * Math.pow(x.nextDouble(), 1.5))];
+            boolean sent = chat && x.nextDouble() < .8; c.extra = new Model.Extra(null, null, null, null, sent, sent && x.nextDouble() < .4 ? Integer.valueOf((int) Math.clamp(Math.round(4.3 + x.nextGaussian() * .8), 1, 5)) : null, wait, sec); calls.add(c);
+        }
     }
     private static int Q(String id) { return Integer.parseInt(id.substring(1)) - 1; }
     private int pickQueue(double x) { for (int i = 0; i < Q_WEIGHT.length; i++) if ((x -= Q_WEIGHT[i]) < 0) return i; return 0; }
@@ -202,12 +227,12 @@ final class DaySimulator {
 
     Contact contact(Call c) {
         boolean talked = c.connect >= 0; int tail = c.cust * 7 % 10000;
-        Queue q = c.enq >= 0 || c.agent >= 0 ? QUEUES.get(c.q) : null;
-        return new Contact(c.id, time(c.start), c.method, c.outcome, QUEUES.get(c.q).dnis(), c.method.equals("INBOUND") ? c.stage : null,
+        Queue q = c.enq >= 0 || c.agent >= 0 || c.text() ? QUEUES.get(c.q) : null;
+        return new Contact(c.id, time(c.start), c.method, c.outcome, c.text() ? null : QUEUES.get(c.q).dnis(), c.method.equals("INBOUND") ? c.stage : null,
             q == null ? null : q.id(), c.agent < 0 ? null : AGENTS.get(c.agent).id(), c.ctype, "C" + c.cust, "010-****-%04d".formatted(tail),
             c.method.equals("INBOUND") ? (c.enq >= 0 ? c.enq : c.hangup) - c.start : 0,
             c.enq < 0 ? 0 : (talked ? c.connect : c.hangup) - c.enq, talked ? c.hangup - c.connect - c.hold : 0, c.hold, talked ? c.done - c.hangup : 0,
-            c.transfer, c.cbReq, talked ? c.quality : null, c.issue, talked && c.summary, c.risk, c.neg, c.end, time(c.done));
+            c.transfer, c.cbReq, talked ? c.quality : null, c.issue, talked && c.summary, c.risk, c.neg, c.end, time(c.done), c.extra);
     }
     List<Span> spansUntil(int t) {
         List<Span> out = new ArrayList<>();
@@ -222,6 +247,12 @@ final class DaySimulator {
             int[] v = out.computeIfAbsent(QUEUES.get(c.q).id(), k -> new int[3]);
             if (c.connect >= 0) { v[1]++; if (end - c.enq <= sl) v[0]++; } else if (end - c.enq > sl) v[2]++;
         }
+        return out;
+    }
+    /** 최근 30분 상담그룹별 [저품질 통화, 품질을 잰 통화] */
+    Map<String, int[]> recentQuality(int t) {
+        Map<String, int[]> out = new HashMap<>();
+        for (Call c : calls) if (c.connect >= 0 && c.done <= t && c.done > t - 1800) { int[] v = out.computeIfAbsent(QUEUES.get(c.q).id(), k -> new int[2]); v[1]++; if (c.quality < 3.5) v[0]++; }
         return out;
     }
     /** 녹취 저장이 잠시 늦어지는 상황을 하나 넣어 단계별 상태 화면을 보여준다 */
@@ -241,6 +272,7 @@ final class DaySimulator {
         int[] waiting = new int[QUEUES.size()], oldest = new int[QUEUES.size()]; int concurrent = 0;
         for (Call c : calls) {
             if (c.start > t) break;                              // 시작 시각 순
+            if (c.text()) continue;
             if (c.waitingAt(t)) { waiting[c.q]++; oldest[c.q] = Math.max(oldest[c.q], t - c.enq); }
             if (t < c.hangup) concurrent++;
             if (c.agent < 0 || c.assign > t) continue;

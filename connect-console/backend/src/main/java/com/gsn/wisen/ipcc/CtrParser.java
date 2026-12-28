@@ -40,7 +40,7 @@ final class CtrParser {
         LocalDateTime updated = time(n, "/LastUpdateTimestamp");
         return Optional.of(new Contact(text(n, "/ContactId"), init, method, outcome, dnis, stage, id(text(n, "/Queue/ARN")), id(text(n, "/Agent/ARN")), text(n, "/Attributes/" + cfg.attrCtype()),
             hash(phone), mask(phone), method.equals("INBOUND") && sys != null ? sec(sys, enq != null ? enq : end) : 0, queue, talk, hold, acw, time(n, "/TransferCompletedTimestamp") != null || conn != null && text(n, "/NextContactId") != null, "true".equals(text(n, "/Attributes/callbackRequested")),
-            quality, issue, false, false, false, reason.isEmpty() ? null : reason.length() > 40 ? reason.substring(0, 40) : reason, updated != null ? updated : end));
+            quality, issue, false, false, false, reason.isEmpty() ? null : reason.length() > 40 ? reason.substring(0, 40) : reason, updated != null ? updated : end, Model.Extra.NONE));
     }
     static String id(String arn) { return arn == null ? null : arn.substring(arn.lastIndexOf('/') + 1); }
     static LocalDateTime kst(Instant i) { return i == null ? null : LocalDateTime.ofInstant(i, SimSource.KST).withNano(0); }

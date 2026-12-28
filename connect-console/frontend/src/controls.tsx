@@ -14,6 +14,7 @@ export function useOptions(dim: string): Opt[] {
   useEffect(() => { if (remote) get<string[]>('/values/' + dim).then(set, () => set([])) }, [dim])
   if (dim === 'center') return boot.centers.map(c => ({ value: c.id, label: c.name }))
   if (dim === 'queue') return boot.queues.map(c => ({ value: c.id, label: c.name }))
+  if (dim === 'xferTo' || dim === 'xferCenter') return [...(dim === 'xferTo' ? boot.queues : boot.centers).map(c => ({ value: c.id, label: c.name })), { value: 'EXT', label: L[dim].EXT }]
   if (dim === 'agent') return boot.agents.map(c => ({ value: c.id, label: c.name, group: c.team }))
   if (dim === 'hour') return Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: `${String(i).padStart(2, '0')}시` }))
   return remote ? ext.map(v => ({ value: v, label: v })) : Object.entries(L[dim] ?? {}).map(([value, label]) => ({ value, label }))

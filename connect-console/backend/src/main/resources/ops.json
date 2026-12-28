@@ -1,0 +1,3265 @@
+[
+{
+"key": "queue",
+"group": "운영 설정",
+"name": "상담그룹",
+"perm": "ops",
+"desc": "상담그룹을 만들고 목표와 배정 방식을 정합니다. 새 그룹은 통계 필터, 보고서, 전광판에 바로 나타납니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"req": true,
+"list": true
+},
+{
+"key": "dnis",
+"name": "대표번호",
+"type": "select",
+"opts": [
+"복지몰 대표",
+"복지카드",
+"휴양·건강",
+"기업 고객"
+],
+"free": true,
+"list": true
+},
+{
+"key": "slTarget",
+"name": "서비스레벨 목표",
+"type": "number",
+"unit": "%",
+"min": 0,
+"max": 100,
+"req": true,
+"list": true
+},
+{
+"key": "slSec",
+"name": "기준 시간",
+"type": "number",
+"unit": "초",
+"min": 5,
+"max": 600
+},
+{
+"key": "maxWait",
+"name": "최대 대기",
+"type": "number",
+"unit": "초",
+"min": 10,
+"max": 3600,
+"list": true
+},
+{
+"key": "cbAfter",
+"name": "콜백 안내 시점",
+"type": "number",
+"unit": "초",
+"min": 0,
+"max": 3600,
+"help": "이 시간을 넘기면 콜백을 안내합니다. 0이면 안내하지 않습니다."
+},
+{
+"key": "strategy",
+"name": "배정 방식",
+"type": "select",
+"opts": [
+"가장 오래 쉰 상담사",
+"업무량이 적은 상담사",
+"서비스레벨 우선"
+],
+"list": true
+},
+{
+"key": "priority",
+"name": "우선순위",
+"type": "number",
+"min": 1,
+"max": 10,
+"help": "숫자가 작을수록 먼저 연결합니다.",
+"list": true
+}
+],
+"seed": [],
+"connect": true,
+"center": true
+},
+{
+"key": "agent",
+"group": "운영 설정",
+"name": "상담사·스킬",
+"perm": "ops",
+"desc": "상담사 소속과 스킬을 바꿉니다. 여러 명을 골라 스킬을 한꺼번에 바꿀 수 있습니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"req": true,
+"list": true
+},
+{
+"key": "team",
+"name": "팀",
+"type": "select",
+"opts": [],
+"free": true,
+"req": true,
+"list": true
+},
+{
+"key": "skills",
+"name": "스킬",
+"type": "multi",
+"ref": "queue",
+"list": true,
+"bulk": true
+},
+{
+"key": "main",
+"name": "전담 업무",
+"type": "ref",
+"ref": "queue",
+"bulk": true,
+"help": "이 상담그룹의 전화를 먼저 받습니다.",
+"list": true
+},
+{
+"key": "limit",
+"name": "동시 채팅 수",
+"type": "number",
+"min": 0,
+"max": 5
+},
+{
+"key": "place",
+"name": "근무지",
+"type": "select",
+"opts": [
+"센터",
+"재택"
+],
+"bulk": true,
+"list": true
+}
+],
+"seed": [],
+"connect": true,
+"center": true
+},
+{
+"key": "route",
+"group": "운영 설정",
+"name": "라우팅 규칙",
+"perm": "ops",
+"desc": "위에서부터 먼저 맞는 규칙을 적용합니다.",
+"fields": [
+{
+"key": "name",
+"name": "규칙 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "order",
+"name": "순서",
+"type": "number",
+"min": 1,
+"max": 99,
+"req": true,
+"list": true
+},
+{
+"key": "type",
+"name": "종류",
+"type": "select",
+"opts": [
+"직전 상담사 연결",
+"VIP 우선",
+"서비스레벨 기준",
+"업무량 분산",
+"예상 대기시간",
+"종료 전 대기고객 연결",
+"센터 배분"
+],
+"req": true,
+"list": true
+},
+{
+"key": "queues",
+"name": "대상 상담그룹",
+"type": "multi",
+"ref": "queue",
+"help": "고르지 않으면 모든 그룹에 적용합니다.",
+"list": true
+},
+{
+"key": "cond",
+"name": "조건",
+"type": "text",
+"list": true
+},
+{
+"key": "act",
+"name": "동작",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "r1",
+"name": "차단 고객 확인",
+"order": 1,
+"type": "서비스레벨 기준",
+"queues": [],
+"cond": "차단 목록에 있는 번호",
+"act": "통화 불가 안내 후 종료",
+"on": true
+},
+{
+"id": "r2",
+"name": "VIP 전담 연결",
+"order": 2,
+"type": "VIP 우선",
+"queues": [
+"Q08"
+],
+"cond": "VIP 목록에 있는 고객",
+"act": "지정 상담사, 없으면 전담 그룹 맨 앞",
+"on": true
+},
+{
+"id": "r3",
+"name": "당일 직전 상담사",
+"order": 3,
+"type": "직전 상담사 연결",
+"queues": [],
+"cond": "같은 날 통화한 상담사가 수신 가능",
+"act": "그 상담사에게 20초 먼저 연결",
+"on": true
+},
+{
+"id": "r4",
+"name": "대기 60초 초과 확장",
+"order": 4,
+"type": "예상 대기시간",
+"queues": [
+"Q01",
+"Q02",
+"Q03"
+],
+"cond": "예상 대기 60초 초과",
+"act": "보조 스킬 상담사까지 넓혀 배정",
+"on": true
+},
+{
+"id": "r5",
+"name": "도급센터 편중 방지",
+"order": 5,
+"type": "센터 배분",
+"queues": [
+"Q01",
+"Q03"
+],
+"cond": "센터별 점유율 차이 15%p 초과",
+"act": "점유율이 낮은 센터로 배정",
+"on": true
+},
+{
+"id": "r6",
+"name": "후처리 중 미리 연결",
+"order": 6,
+"type": "종료 전 대기고객 연결",
+"queues": [
+"Q01"
+],
+"cond": "후처리 30초 경과, 대기 고객 3명 이상",
+"act": "후처리가 끝나면 바로 연결 예약",
+"on": false
+}
+],
+"connect": true
+},
+{
+"key": "hours",
+"group": "운영 설정",
+"name": "운영시간",
+"perm": "ops",
+"desc": "운영시간 밖의 전화는 안내 멘트를 들려주고 끝내거나 콜백을 받습니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "queues",
+"name": "상담그룹",
+"type": "multi",
+"ref": "queue",
+"list": true
+},
+{
+"key": "days",
+"name": "요일",
+"type": "multi",
+"opts": [
+"월",
+"화",
+"수",
+"목",
+"금",
+"토",
+"일"
+],
+"req": true,
+"list": true
+},
+{
+"key": "open",
+"name": "시작",
+"type": "time",
+"req": true,
+"list": true
+},
+{
+"key": "close",
+"name": "종료",
+"type": "time",
+"req": true,
+"list": true
+},
+{
+"key": "lunchFrom",
+"name": "점심 시작",
+"type": "time"
+},
+{
+"key": "lunchTo",
+"name": "점심 종료",
+"type": "time"
+},
+{
+"key": "ment",
+"name": "운영시간 밖 멘트",
+"type": "ref",
+"ref": "ment",
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "h1",
+"name": "기본 운영시간",
+"queues": [
+"Q01",
+"Q02",
+"Q03",
+"Q04",
+"Q07"
+],
+"days": [
+"월",
+"화",
+"수",
+"목",
+"금"
+],
+"open": "09:00",
+"close": "18:00",
+"lunchFrom": "",
+"lunchTo": "",
+"ment": "m2",
+"on": true
+},
+{
+"id": "h2",
+"name": "휴양·건강 운영시간",
+"queues": [
+"Q05",
+"Q06"
+],
+"days": [
+"월",
+"화",
+"수",
+"목",
+"금"
+],
+"open": "09:00",
+"close": "18:00",
+"lunchFrom": "12:00",
+"lunchTo": "13:00",
+"ment": "m2",
+"on": true
+},
+{
+"id": "h3",
+"name": "기업 고객 전담",
+"queues": [
+"Q08"
+],
+"days": [
+"월",
+"화",
+"수",
+"목",
+"금"
+],
+"open": "08:30",
+"close": "18:30",
+"lunchFrom": "",
+"lunchTo": "",
+"ment": "m2",
+"on": true
+}
+],
+"connect": true
+},
+{
+"key": "holiday",
+"group": "운영 설정",
+"name": "휴일",
+"perm": "ops",
+"desc": "휴일에는 운영시간과 상관없이 휴일 멘트를 들려줍니다.",
+"fields": [
+{
+"key": "date",
+"name": "날짜",
+"type": "date",
+"req": true,
+"list": true
+},
+{
+"key": "name",
+"name": "휴일 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "queues",
+"name": "상담그룹",
+"type": "multi",
+"ref": "queue",
+"help": "고르지 않으면 모든 그룹이 쉽니다.",
+"list": true
+},
+{
+"key": "ment",
+"name": "안내 멘트",
+"type": "ref",
+"ref": "ment",
+"list": true
+}
+],
+"seed": [
+{
+"id": "d1",
+"date": "2027-01-01",
+"name": "신정",
+"queues": [],
+"ment": "m3"
+},
+{
+"id": "d2",
+"date": "2027-02-08",
+"name": "설날 연휴",
+"queues": [],
+"ment": "m3"
+},
+{
+"id": "d3",
+"date": "2027-02-09",
+"name": "설날 대체공휴일",
+"queues": [],
+"ment": "m3"
+},
+{
+"id": "d4",
+"date": "2027-03-01",
+"name": "삼일절",
+"queues": [],
+"ment": "m3"
+},
+{
+"id": "d5",
+"date": "2027-05-05",
+"name": "어린이날",
+"queues": [],
+"ment": "m3"
+}
+],
+"connect": true
+},
+{
+"key": "ment",
+"group": "운영 설정",
+"name": "안내 멘트",
+"perm": "ops",
+"desc": "글을 넣으면 음성으로 바꿔 들려줍니다. 고치면 다음 전화부터 적용됩니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "stage",
+"name": "나오는 때",
+"type": "select",
+"opts": [
+"첫 인사",
+"운영시간 밖",
+"휴일",
+"대기 중",
+"긴급",
+"통화 불가",
+"종료 인사"
+],
+"req": true,
+"list": true
+},
+{
+"key": "dnis",
+"name": "대표번호",
+"type": "select",
+"opts": [
+"전체",
+"복지몰 대표",
+"복지카드",
+"휴양·건강",
+"기업 고객"
+],
+"list": true
+},
+{
+"key": "text",
+"name": "멘트",
+"type": "area",
+"req": true,
+"list": true,
+"max": 500
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "m1",
+"name": "첫 인사",
+"stage": "첫 인사",
+"dnis": "전체",
+"text": "안녕하세요. 고객센터입니다. 통화 내용은 상담 품질을 위해 녹음됩니다. 원하시는 서비스 번호를 눌러 주세요.",
+"on": true
+},
+{
+"id": "m2",
+"name": "운영시간 안내",
+"stage": "운영시간 밖",
+"dnis": "전체",
+"text": "지금은 상담 시간이 아닙니다. 상담 시간은 평일 오전 9시부터 오후 6시까지입니다.",
+"on": true
+},
+{
+"id": "m3",
+"name": "휴일 안내",
+"stage": "휴일",
+"dnis": "전체",
+"text": "오늘은 고객센터 휴무일입니다. 다음 영업일에 다시 전화해 주세요.",
+"on": true
+},
+{
+"id": "m4",
+"name": "대기 안내",
+"stage": "대기 중",
+"dnis": "전체",
+"text": "모든 상담사가 통화 중입니다. 잠시만 기다려 주시면 순서대로 연결해 드리겠습니다.",
+"on": true
+},
+{
+"id": "m5",
+"name": "콜백 안내",
+"stage": "대기 중",
+"dnis": "전체",
+"text": "기다리지 않고 전화를 받으시려면 1번을 눌러 주세요. 순서가 되면 상담사가 전화드리겠습니다.",
+"on": true
+},
+{
+"id": "m6",
+"name": "접속 장애 안내",
+"stage": "긴급",
+"dnis": "복지몰 대표",
+"text": "현재 일부 서비스 접속이 원활하지 않아 복구하고 있습니다. 이용에 불편을 드려 죄송합니다.",
+"on": false
+},
+{
+"id": "m7",
+"name": "통화 불가 안내",
+"stage": "통화 불가",
+"dnis": "전체",
+"text": "고객님은 상담사 연결이 제한되어 있습니다.",
+"on": true
+}
+],
+"connect": true
+},
+{
+"key": "notice",
+"group": "운영 설정",
+"name": "공지",
+"perm": "ops",
+"desc": "상담사 화면과 전광판에 보여 줄 공지입니다. 기간이 지나면 자동으로 내려갑니다.",
+"fields": [
+{
+"key": "title",
+"name": "제목",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "text",
+"name": "내용",
+"type": "area",
+"max": 500,
+"list": true
+},
+{
+"key": "level",
+"name": "구분",
+"type": "select",
+"opts": [
+"일반",
+"긴급"
+],
+"req": true,
+"list": true
+},
+{
+"key": "where",
+"name": "보이는 곳",
+"type": "multi",
+"opts": [
+"전광판",
+"상담사 화면"
+],
+"req": true,
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"help": "고르지 않으면 모든 센터에 보입니다.",
+"list": true
+},
+{
+"key": "from",
+"name": "시작일",
+"type": "date",
+"list": true
+},
+{
+"key": "to",
+"name": "종료일",
+"type": "date",
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "n1",
+"title": "연말정산 문의 집중 기간",
+"text": "복지포인트 사용 내역 문의는 새 스크립트로 안내해 주세요.",
+"level": "일반",
+"where": [
+"전광판",
+"상담사 화면"
+],
+"center": "",
+"from": "2026-12-01",
+"to": "2027-02-28",
+"on": true
+},
+{
+"id": "n2",
+"title": "검진 예약 마감 임박",
+"text": "올해 건강검진 예약은 12월 31일에 마감됩니다.",
+"level": "긴급",
+"where": [
+"전광판"
+],
+"center": "",
+"from": "2026-12-15",
+"to": "2026-12-31",
+"on": true
+},
+{
+"id": "n3",
+"title": "도급센터 교육 안내",
+"text": "신규 상담사 교육이 매주 수요일 오후 3시에 있습니다.",
+"level": "일반",
+"where": [
+"전광판",
+"상담사 화면"
+],
+"center": "PARTNER",
+"from": "2026-12-01",
+"to": "2027-03-31",
+"on": true
+}
+],
+"center": true
+},
+{
+"key": "reason",
+"group": "운영 설정",
+"name": "상태·사유코드",
+"perm": "ops",
+"desc": "상담사가 고르는 이석 사유와 후처리 시간을 정합니다.",
+"fields": [
+{
+"key": "code",
+"name": "코드",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "stat",
+"name": "통계 분류",
+"type": "select",
+"opts": [
+"대기",
+"후처리",
+"휴식",
+"식사",
+"교육",
+"이석",
+"업무"
+],
+"req": true,
+"list": true
+},
+{
+"key": "max",
+"name": "최대 시간",
+"type": "number",
+"unit": "분",
+"min": 0,
+"max": 480,
+"list": true
+},
+{
+"key": "auto",
+"name": "시간을 넘기면",
+"type": "select",
+"opts": [
+"그대로 둠",
+"관리자 알림",
+"대기로 자동 변경"
+],
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "c1",
+"code": "ACW",
+"name": "후처리",
+"stat": "후처리",
+"max": 5,
+"auto": "대기로 자동 변경",
+"on": true
+},
+{
+"id": "c2",
+"code": "BRK",
+"name": "휴식",
+"stat": "휴식",
+"max": 15,
+"auto": "관리자 알림",
+"on": true
+},
+{
+"id": "c3",
+"code": "MEAL",
+"name": "식사",
+"stat": "식사",
+"max": 60,
+"auto": "관리자 알림",
+"on": true
+},
+{
+"id": "c4",
+"code": "TRN",
+"name": "교육",
+"stat": "교육",
+"max": 60,
+"auto": "그대로 둠",
+"on": true
+},
+{
+"id": "c5",
+"code": "OUT",
+"name": "이석",
+"stat": "이석",
+"max": 15,
+"auto": "관리자 알림",
+"on": true
+},
+{
+"id": "c6",
+"code": "MTG",
+"name": "회의",
+"stat": "업무",
+"max": 60,
+"auto": "그대로 둠",
+"on": true
+},
+{
+"id": "c7",
+"code": "CHAT",
+"name": "채팅 전담",
+"stat": "업무",
+"max": 0,
+"auto": "그대로 둠",
+"on": true
+},
+{
+"id": "c8",
+"code": "SYS",
+"name": "시스템 문제",
+"stat": "이석",
+"max": 30,
+"auto": "관리자 알림",
+"on": true
+}
+],
+"connect": true
+},
+{
+"key": "ext",
+"group": "운영 설정",
+"name": "내선·단말",
+"perm": "ops",
+"desc": "내선번호와 단말을 관리합니다.",
+"fields": [
+{
+"key": "no",
+"name": "내선번호",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "type",
+"name": "종류",
+"type": "select",
+"opts": [
+"상담사",
+"관리자",
+"회의실",
+"팩스"
+],
+"req": true,
+"list": true
+},
+{
+"key": "agent",
+"name": "사용자",
+"type": "ref",
+"ref": "agent",
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"list": true
+},
+{
+"key": "device",
+"name": "단말",
+"type": "select",
+"opts": [
+"소프트폰",
+"IP 전화기"
+],
+"list": true
+},
+{
+"key": "state",
+"name": "등록 상태",
+"type": "select",
+"opts": [
+"정상",
+"끊김",
+"미등록"
+],
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [],
+"connect": true,
+"center": true
+},
+{
+"key": "dial",
+"group": "운영 설정",
+"name": "발신 규칙",
+"perm": "ops",
+"desc": "누른 번호에 따라 거는 방법과 보여 줄 번호를 정합니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "pattern",
+"name": "번호 형태",
+"type": "text",
+"req": true,
+"list": true,
+"help": "N은 숫자 하나, *는 나머지 모두입니다."
+},
+{
+"key": "act",
+"name": "동작",
+"type": "select",
+"opts": [
+"외부 발신",
+"내선 연결",
+"차단",
+"승인 후 발신"
+],
+"req": true,
+"list": true
+},
+{
+"key": "cid",
+"name": "보여 줄 번호",
+"type": "text",
+"list": true
+},
+{
+"key": "who",
+"name": "쓸 수 있는 사람",
+"type": "select",
+"opts": [
+"모두",
+"관리자",
+"본사"
+],
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "p1",
+"name": "휴대전화",
+"pattern": "010*",
+"act": "외부 발신",
+"cid": "대표번호",
+"who": "모두",
+"on": true
+},
+{
+"id": "p2",
+"name": "시내·시외",
+"pattern": "0NN*",
+"act": "외부 발신",
+"cid": "대표번호",
+"who": "모두",
+"on": true
+},
+{
+"id": "p3",
+"name": "내선",
+"pattern": "7NNN",
+"act": "내선 연결",
+"cid": "",
+"who": "모두",
+"on": true
+},
+{
+"id": "p4",
+"name": "국제전화",
+"pattern": "00*",
+"act": "승인 후 발신",
+"cid": "대표번호",
+"who": "관리자",
+"on": true
+},
+{
+"id": "p5",
+"name": "유료 정보 번호",
+"pattern": "060*",
+"act": "차단",
+"cid": "",
+"who": "모두",
+"on": true
+}
+],
+"connect": true
+},
+{
+"key": "vip",
+"group": "운영 설정",
+"name": "VIP 고객",
+"perm": "ops",
+"desc": "전담 상담그룹이나 지정 상담사에게 먼저 연결할 고객입니다. 번호는 가려서 보입니다.",
+"fields": [
+{
+"key": "phone",
+"name": "전화번호",
+"type": "phone",
+"req": true,
+"list": true
+},
+{
+"key": "name",
+"name": "표시 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "grade",
+"name": "등급",
+"type": "select",
+"opts": [
+"VIP",
+"기업 담당자",
+"임원"
+],
+"list": true
+},
+{
+"key": "queue",
+"name": "전담 그룹",
+"type": "ref",
+"ref": "queue",
+"list": true
+},
+{
+"key": "agent",
+"name": "지정 상담사",
+"type": "ref",
+"ref": "agent",
+"list": true
+},
+{
+"key": "memo",
+"name": "메모",
+"type": "area",
+"max": 200
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "v1",
+"phone": "010-****-1180",
+"name": "기업 담당자 A",
+"grade": "기업 담당자",
+"queue": "Q08",
+"agent": "A003",
+"memo": "",
+"on": true
+},
+{
+"id": "v2",
+"phone": "010-****-4472",
+"name": "기업 담당자 B",
+"grade": "기업 담당자",
+"queue": "Q08",
+"agent": "",
+"memo": "",
+"on": true
+},
+{
+"id": "v3",
+"phone": "010-****-9035",
+"name": "VIP 고객 C",
+"grade": "VIP",
+"queue": "Q08",
+"agent": "A001",
+"memo": "",
+"on": true
+}
+]
+},
+{
+"key": "block",
+"group": "운영 설정",
+"name": "차단 고객",
+"perm": "ops",
+"desc": "상담사 연결을 막을 고객입니다. 등록하면 통화 불가 멘트를 들려주고 끝냅니다.",
+"fields": [
+{
+"key": "phone",
+"name": "전화번호",
+"type": "phone",
+"req": true,
+"list": true
+},
+{
+"key": "member",
+"name": "회원번호",
+"type": "text",
+"list": true
+},
+{
+"key": "reason",
+"name": "사유",
+"type": "select",
+"opts": [
+"욕설·폭언",
+"성희롱",
+"업무 방해",
+"장난 전화"
+],
+"req": true,
+"list": true
+},
+{
+"key": "level",
+"name": "제한",
+"type": "select",
+"opts": [
+"상담사 연결 차단",
+"관리자에게 연결",
+"경고 멘트 후 연결"
+],
+"req": true,
+"list": true
+},
+{
+"key": "to",
+"name": "해제일",
+"type": "date",
+"list": true
+},
+{
+"key": "memo",
+"name": "메모",
+"type": "area",
+"max": 200
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "b1",
+"phone": "010-****-6621",
+"member": "",
+"reason": "욕설·폭언",
+"level": "상담사 연결 차단",
+"to": "2027-06-30",
+"memo": "3회 경고 뒤 등록",
+"on": true
+},
+{
+"id": "b2",
+"phone": "010-****-0914",
+"member": "",
+"reason": "업무 방해",
+"level": "관리자에게 연결",
+"to": "2027-03-31",
+"memo": "",
+"on": true
+}
+]
+},
+{
+"key": "survey",
+"group": "운영 설정",
+"name": "만족도 조사",
+"perm": "ops",
+"desc": "상담이 끝난 뒤 보낼 만족도 조사를 정합니다. 결과는 콜 통계의 고객 만족도에서 봅니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "via",
+"name": "방법",
+"type": "select",
+"opts": [
+"통화 뒤 IVR",
+"문자",
+"알림톡"
+],
+"req": true,
+"list": true
+},
+{
+"key": "queues",
+"name": "상담그룹",
+"type": "multi",
+"ref": "queue",
+"list": true
+},
+{
+"key": "ask",
+"name": "질문",
+"type": "area",
+"req": true,
+"max": 300,
+"list": true
+},
+{
+"key": "scale",
+"name": "점수",
+"type": "select",
+"opts": [
+"1~5점",
+"예·아니요"
+],
+"list": true
+},
+{
+"key": "rate",
+"name": "조사 비율",
+"type": "number",
+"unit": "%",
+"min": 0,
+"max": 100,
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "s1",
+"name": "통화 만족도",
+"via": "통화 뒤 IVR",
+"queues": [],
+"ask": "오늘 상담에 얼마나 만족하셨나요? 1점부터 5점까지 눌러 주세요.",
+"scale": "1~5점",
+"rate": 70,
+"on": true
+},
+{
+"id": "s2",
+"name": "채팅 만족도",
+"via": "알림톡",
+"queues": [],
+"ask": "상담이 도움이 되셨나요? 별점을 남겨 주세요.",
+"scale": "1~5점",
+"rate": 80,
+"on": true
+},
+{
+"id": "s3",
+"name": "검진 예약 만족도",
+"via": "문자",
+"queues": [
+"Q06"
+],
+"ask": "검진 예약 상담은 어떠셨나요?",
+"scale": "1~5점",
+"rate": 30,
+"on": false
+}
+]
+},
+{
+"key": "recv",
+"group": "운영 설정",
+"name": "알림 받는 사람",
+"perm": "ops",
+"desc": "장애와 운영 알림을 받을 사람입니다. 긴급은 문자와 메일, 일반은 메일로 보냅니다.",
+"fields": [
+{
+"key": "name",
+"name": "그룹 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "people",
+"name": "받는 사람",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "kinds",
+"name": "받을 알림",
+"type": "multi",
+"opts": [
+"긴급 장애",
+"일반 장애",
+"서비스레벨",
+"상담사 상태",
+"통화 품질",
+"배치 실패",
+"일일 점검"
+],
+"req": true,
+"list": true
+},
+{
+"key": "via",
+"name": "보내는 방법",
+"type": "multi",
+"opts": [
+"문자",
+"메일",
+"Teams"
+],
+"req": true,
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "g1",
+"name": "운영 책임자",
+"people": "박정우",
+"kinds": [
+"긴급 장애",
+"일반 장애",
+"일일 점검"
+],
+"via": [
+"문자",
+"메일",
+"Teams"
+],
+"center": "",
+"on": true
+},
+{
+"id": "g2",
+"name": "상담그룹 담당 팀장",
+"people": "팀장 4명",
+"kinds": [
+"서비스레벨",
+"상담사 상태"
+],
+"via": [
+"Teams"
+],
+"center": "",
+"on": true
+},
+{
+"id": "g3",
+"name": "통신 담당",
+"people": "통신 운영 2명",
+"kinds": [
+"긴급 장애",
+"통화 품질"
+],
+"via": [
+"문자",
+"메일"
+],
+"center": "",
+"on": true
+},
+{
+"id": "g4",
+"name": "시스템 담당",
+"people": "시스템 운영 3명",
+"kinds": [
+"긴급 장애",
+"일반 장애",
+"배치 실패",
+"일일 점검"
+],
+"via": [
+"문자",
+"메일"
+],
+"center": "",
+"on": true
+},
+{
+"id": "g5",
+"name": "도급센터 운영자",
+"people": "김도윤",
+"kinds": [
+"서비스레벨",
+"상담사 상태"
+],
+"via": [
+"Teams"
+],
+"center": "PARTNER",
+"on": true
+}
+],
+"center": true
+},
+{
+"key": "account",
+"group": "계정·권한",
+"name": "계정",
+"perm": "setting",
+"desc": "계정마다 볼 수 있는 센터와 쓸 수 있는 메뉴를 정합니다. 저장하면 다음 화면 이동부터 적용됩니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "title",
+"name": "직책",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "dept",
+"name": "부서",
+"type": "ref",
+"ref": "dept",
+"list": true
+},
+{
+"key": "center",
+"name": "조회 범위",
+"type": "ref",
+"ref": "center",
+"none": "전체 센터",
+"list": true
+},
+{
+"key": "perms",
+"name": "쓸 수 있는 메뉴",
+"type": "multi",
+"opts": [
+[
+"live",
+"실시간 현황"
+],
+[
+"event",
+"이벤트·알림"
+],
+[
+"rule",
+"알림 기준 변경"
+],
+[
+"contact",
+"통화이력"
+],
+[
+"stats",
+"통계"
+],
+[
+"report",
+"리포트 만들기"
+],
+[
+"export",
+"내려받기"
+],
+[
+"monitor",
+"감청·코칭"
+],
+[
+"wall",
+"전광판 편집"
+],
+[
+"ops",
+"운영 설정"
+],
+[
+"msg",
+"문자·알림톡"
+],
+[
+"batch",
+"배치·점검"
+],
+[
+"setting",
+"계정·연동 관리"
+]
+],
+"req": true,
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": []
+},
+{
+"key": "dept",
+"group": "계정·권한",
+"name": "부서",
+"perm": "setting",
+"desc": "계정이 속한 부서입니다.",
+"fields": [
+{
+"key": "name",
+"name": "부서 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "up",
+"name": "상위 부서",
+"type": "ref",
+"ref": "dept",
+"list": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center",
+"list": true
+},
+{
+"key": "head",
+"name": "부서장",
+"type": "text",
+"list": true
+}
+],
+"seed": [
+{
+"id": "t1",
+"name": "상담운영본부",
+"up": "",
+"center": "",
+"head": "박정우"
+},
+{
+"id": "t2",
+"name": "본사 상담팀",
+"up": "t1",
+"center": "HQ",
+"head": "이수민"
+},
+{
+"id": "t3",
+"name": "도급센터 운영팀",
+"up": "t1",
+"center": "PARTNER",
+"head": "김도윤"
+},
+{
+"id": "t4",
+"name": "복지기획팀",
+"up": "",
+"center": "",
+"head": "최은정"
+}
+]
+},
+{
+"key": "batch",
+"group": "배치·점검",
+"name": "배치 작업",
+"perm": "batch",
+"desc": "여러 시스템의 배치를 한곳에서 보고 실행합니다.",
+"fields": [
+{
+"key": "name",
+"name": "작업 이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "sys",
+"name": "시스템",
+"type": "select",
+"opts": [
+"IPCC",
+"AICC",
+"녹취",
+"CRM",
+"통계"
+],
+"req": true,
+"list": true
+},
+{
+"key": "cycle",
+"name": "주기",
+"type": "select",
+"opts": [
+"5분마다",
+"1시간마다",
+"매일",
+"매주 월요일",
+"매월 1일"
+],
+"req": true,
+"list": true
+},
+{
+"key": "time",
+"name": "실행 시각",
+"type": "time",
+"list": true
+},
+{
+"key": "sec",
+"name": "평균 소요",
+"type": "number",
+"unit": "초",
+"min": 1,
+"max": 86400
+},
+{
+"key": "after",
+"name": "먼저 끝나야 할 작업",
+"type": "ref",
+"ref": "batch"
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "j1",
+"name": "상담 기록 적재 점검",
+"sys": "통계",
+"cycle": "5분마다",
+"time": "",
+"sec": 4,
+"after": "",
+"on": true
+},
+{
+"id": "j2",
+"name": "일 통계 마감",
+"sys": "통계",
+"cycle": "매일",
+"time": "00:30",
+"sec": 95,
+"after": "j1",
+"on": true
+},
+{
+"id": "j3",
+"name": "녹취 파일 이관",
+"sys": "녹취",
+"cycle": "1시간마다",
+"time": "",
+"sec": 210,
+"after": "",
+"on": true
+},
+{
+"id": "j4",
+"name": "조직·사용자 동기화",
+"sys": "IPCC",
+"cycle": "매일",
+"time": "05:00",
+"sec": 18,
+"after": "",
+"on": true
+},
+{
+"id": "j5",
+"name": "상담 요약 재생성",
+"sys": "AICC",
+"cycle": "매일",
+"time": "01:00",
+"sec": 340,
+"after": "j3",
+"on": true
+},
+{
+"id": "j6",
+"name": "고객 등급 받기",
+"sys": "CRM",
+"cycle": "매일",
+"time": "04:30",
+"sec": 42,
+"after": "",
+"on": true
+},
+{
+"id": "j7",
+"name": "지식 문서 색인",
+"sys": "AICC",
+"cycle": "매일",
+"time": "02:00",
+"sec": 620,
+"after": "",
+"on": true
+},
+{
+"id": "j8",
+"name": "월 통계 마감",
+"sys": "통계",
+"cycle": "매월 1일",
+"time": "01:30",
+"sec": 260,
+"after": "j2",
+"on": true
+},
+{
+"id": "j9",
+"name": "기존 통계 이관 검증",
+"sys": "통계",
+"cycle": "매주 월요일",
+"time": "03:00",
+"sec": 180,
+"after": "",
+"on": false
+}
+]
+},
+{
+"key": "batchlog",
+"group": "배치·점검",
+"name": "실행 이력",
+"perm": "batch",
+"desc": "실패한 작업은 다시 실행할 수 있습니다.",
+"fields": [
+{
+"key": "at",
+"name": "시작",
+"type": "at",
+"list": true
+},
+{
+"key": "job",
+"name": "작업",
+"type": "ref",
+"ref": "batch",
+"list": true
+},
+{
+"key": "state",
+"name": "결과",
+"type": "state",
+"list": true
+},
+{
+"key": "sec",
+"name": "걸린 시간",
+"type": "sec",
+"list": true
+},
+{
+"key": "rows",
+"name": "처리 건수",
+"type": "number",
+"list": true
+},
+{
+"key": "how",
+"name": "실행 방법",
+"type": "text",
+"list": true
+},
+{
+"key": "msg",
+"name": "내용",
+"type": "text",
+"list": true
+}
+],
+"seed": [],
+"readonly": true
+},
+{
+"key": "check",
+"group": "배치·점검",
+"name": "일일 점검",
+"perm": "batch",
+"desc": "업무 시작 전 08:30에 자동으로 점검하고 결과를 메일로 보냅니다.",
+"fields": [
+{
+"key": "at",
+"name": "점검 시각",
+"type": "at",
+"list": true
+},
+{
+"key": "item",
+"name": "점검 항목",
+"type": "text",
+"list": true
+},
+{
+"key": "state",
+"name": "결과",
+"type": "state",
+"list": true
+},
+{
+"key": "msg",
+"name": "내용",
+"type": "text",
+"list": true
+}
+],
+"seed": [],
+"readonly": true
+},
+{
+"key": "msg",
+"group": "문자·알림톡",
+"name": "발송 이력",
+"perm": "msg",
+"desc": "IVR과 상담 중에 보낸 문자·알림톡입니다.",
+"fields": [
+{
+"key": "at",
+"name": "발송 시각",
+"type": "at",
+"list": true
+},
+{
+"key": "via",
+"name": "종류",
+"type": "select",
+"opts": [
+"SMS",
+"LMS",
+"알림톡"
+],
+"list": true
+},
+{
+"key": "tmpl",
+"name": "템플릿",
+"type": "ref",
+"ref": "tmpl",
+"list": true
+},
+{
+"key": "phone",
+"name": "받는 번호",
+"type": "text",
+"list": true
+},
+{
+"key": "from",
+"name": "보낸 곳",
+"type": "select",
+"opts": [
+"IVR",
+"상담사",
+"만족도 조사",
+"콜백"
+],
+"list": true
+},
+{
+"key": "state",
+"name": "결과",
+"type": "state",
+"list": true
+},
+{
+"key": "msg",
+"name": "사유",
+"type": "text",
+"list": true
+}
+],
+"seed": [],
+"readonly": true
+},
+{
+"key": "tmpl",
+"group": "문자·알림톡",
+"name": "발송 템플릿",
+"perm": "msg",
+"desc": "고객명, 상담그룹, 예약번호, 링크 같은 값은 #{고객명} 모양으로 넣습니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "via",
+"name": "종류",
+"type": "select",
+"opts": [
+"SMS",
+"LMS",
+"알림톡"
+],
+"req": true,
+"list": true
+},
+{
+"key": "use",
+"name": "쓰는 곳",
+"type": "select",
+"opts": [
+"IVR",
+"상담사",
+"만족도 조사",
+"콜백"
+],
+"req": true,
+"list": true
+},
+{
+"key": "text",
+"name": "내용",
+"type": "area",
+"req": true,
+"max": 1000,
+"list": true
+},
+{
+"key": "ok",
+"name": "알림톡 심사",
+"type": "select",
+"opts": [
+"해당 없음",
+"심사 중",
+"승인",
+"반려"
+],
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [
+{
+"id": "k1",
+"name": "앱 바로가기 안내",
+"via": "SMS",
+"use": "IVR",
+"text": "[고객센터] 아래 주소에서 바로 처리할 수 있습니다. #{링크}",
+"ok": "해당 없음",
+"on": true
+},
+{
+"id": "k2",
+"name": "콜백 접수 안내",
+"via": "알림톡",
+"use": "콜백",
+"text": "#{고객명}님, 콜백 요청을 받았습니다. 순서가 되면 상담사가 전화드리겠습니다.",
+"ok": "승인",
+"on": true
+},
+{
+"id": "k3",
+"name": "만족도 조사",
+"via": "알림톡",
+"use": "만족도 조사",
+"text": "오늘 상담은 어떠셨나요? 아래에서 점수를 남겨 주세요. #{링크}",
+"ok": "승인",
+"on": true
+},
+{
+"id": "k4",
+"name": "검진 예약 확인",
+"via": "LMS",
+"use": "상담사",
+"text": "[검진 예약] #{고객명}님\n예약번호: #{예약번호}\n변경은 예약일 3일 전까지 가능합니다.",
+"ok": "해당 없음",
+"on": true
+},
+{
+"id": "k5",
+"name": "환불 접수 안내",
+"via": "알림톡",
+"use": "상담사",
+"text": "#{고객명}님, 환불을 접수했습니다. 처리가 끝나면 다시 알려 드리겠습니다.",
+"ok": "심사 중",
+"on": false
+}
+]
+},
+{
+"key": "wallkey",
+"group": "전광판",
+"name": "TV 연결",
+"perm": "wall",
+"desc": "TV나 외부 시스템이 로그인 없이 전광판 값을 볼 수 있게 하는 주소입니다. 조회만 할 수 있습니다.",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true,
+"list": true
+},
+{
+"key": "center",
+"name": "볼 수 있는 센터",
+"type": "ref",
+"ref": "center",
+"none": "전체 센터",
+"list": true
+},
+{
+"key": "key",
+"name": "연결 키",
+"type": "key",
+"list": true
+},
+{
+"key": "on",
+"name": "사용",
+"type": "bool",
+"list": true
+}
+],
+"seed": [],
+"center": true
+},
+{
+"key": "wall",
+"group": "전광판",
+"name": "전광판 화면",
+"perm": "wall",
+"desc": "",
+"fields": [
+{
+"key": "name",
+"name": "이름",
+"type": "text",
+"req": true
+},
+{
+"key": "center",
+"name": "센터",
+"type": "ref",
+"ref": "center"
+}
+],
+"seed": [
+{
+"id": "w1",
+"name": "종합 상황판",
+"center": "",
+"theme": "dark",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "센터 종합",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "고객센터 종합 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "kpi0_2",
+"type": "kpi",
+"x": 0,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "지금 대기 고객",
+"metric": "waiting",
+"warn": 5,
+"crit": 10
+},
+{
+"id": "kpi8_2",
+"type": "kpi",
+"x": 8,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "서비스레벨",
+"metric": "sl",
+"warn": 75,
+"crit": 70
+},
+{
+"id": "kpi16_2",
+"type": "kpi",
+"x": 16,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "응답률",
+"metric": "ansRate",
+"warn": 90,
+"crit": 85
+},
+{
+"id": "kpi24_2",
+"type": "kpi",
+"x": 24,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "수신 가능 상담사",
+"metric": "available"
+},
+{
+"id": "queues0_7",
+"type": "queues",
+"x": 0,
+"y": 7,
+"w": 20,
+"h": 11,
+"title": "상담그룹 현황",
+"cols": [
+"waiting",
+"oldest",
+"available",
+"offered",
+"ansRate",
+"sl"
+]
+},
+{
+"id": "states20_7",
+"type": "states",
+"x": 20,
+"y": 7,
+"w": 12,
+"h": 5,
+"title": "상담사 상태"
+},
+{
+"id": "alarms20_12",
+"type": "alarms",
+"x": 20,
+"y": 12,
+"w": 12,
+"h": 6,
+"title": "켜진 알림"
+}
+]
+},
+{
+"id": "p2",
+"name": "인입 추이",
+"sec": 15,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "오늘 인입과 응대",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "chart0_2",
+"type": "chart",
+"x": 0,
+"y": 2,
+"w": 20,
+"h": 8,
+"title": "시간대별 인입",
+"spec": {
+"rows": [
+"hour"
+],
+"series": null,
+"metrics": [
+"answered",
+"abandoned"
+],
+"chart": "stack",
+"preset": "today",
+"filters": {}
+}
+},
+{
+"id": "kpi20_2",
+"type": "kpi",
+"x": 20,
+"y": 2,
+"w": 6,
+"h": 4,
+"title": "연결 요청",
+"metric": "offered"
+},
+{
+"id": "kpi26_2",
+"type": "kpi",
+"x": 26,
+"y": 2,
+"w": 6,
+"h": 4,
+"title": "응답",
+"metric": "answered"
+},
+{
+"id": "kpi20_6",
+"type": "kpi",
+"x": 20,
+"y": 6,
+"w": 6,
+"h": 4,
+"title": "포기",
+"metric": "abandoned"
+},
+{
+"id": "kpi26_6",
+"type": "kpi",
+"x": 26,
+"y": 6,
+"w": 6,
+"h": 4,
+"title": "포기율",
+"metric": "abdRate",
+"warn": 8,
+"crit": 12
+},
+{
+"id": "chart0_10",
+"type": "chart",
+"x": 0,
+"y": 10,
+"w": 20,
+"h": 8,
+"title": "시간대별 서비스레벨",
+"spec": {
+"rows": [
+"hour"
+],
+"series": null,
+"metrics": [
+"sl"
+],
+"chart": "line",
+"preset": "today",
+"filters": {}
+}
+},
+{
+"id": "kpi20_10",
+"type": "kpi",
+"x": 20,
+"y": 10,
+"w": 12,
+"h": 4,
+"title": "평균 대기시간",
+"metric": "asa",
+"warn": 30,
+"crit": 60
+},
+{
+"id": "kpi20_14",
+"type": "kpi",
+"x": 20,
+"y": 14,
+"w": 6,
+"h": 4,
+"title": "콜백 처리율",
+"metric": "cbRate"
+},
+{
+"id": "kpi26_14",
+"type": "kpi",
+"x": 26,
+"y": 14,
+"w": 6,
+"h": 4,
+"title": "호전환",
+"metric": "transferred"
+}
+]
+},
+{
+"id": "p3",
+"name": "센터 비교",
+"sec": 15,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "본사·도급센터 비교",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "centers0_2",
+"type": "centers",
+"x": 0,
+"y": 2,
+"w": 32,
+"h": 7,
+"title": "센터별 콜 현황",
+"cols": [
+"offered",
+"answered",
+"abandoned",
+"ansRate",
+"sl",
+"transferred",
+"cbReq",
+"cbRate"
+]
+},
+{
+"id": "chart0_9",
+"type": "chart",
+"x": 0,
+"y": 9,
+"w": 16,
+"h": 9,
+"title": "팀별 처리 건수",
+"spec": {
+"rows": [
+"team"
+],
+"series": null,
+"metrics": [
+"handled"
+],
+"chart": "hbar",
+"preset": "today",
+"filters": {}
+}
+},
+{
+"id": "chart16_9",
+"type": "chart",
+"x": 16,
+"y": 9,
+"w": 16,
+"h": 9,
+"title": "상담그룹별 서비스레벨",
+"spec": {
+"rows": [
+"queue"
+],
+"series": null,
+"metrics": [
+"sl"
+],
+"chart": "hbar",
+"preset": "today",
+"filters": {}
+}
+}
+]
+}
+]
+},
+{
+"id": "w2",
+"name": "상담사 현황판",
+"center": "",
+"theme": "dark",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "상담사 상태",
+"sec": 30,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "상담사 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "kpi0_2",
+"type": "kpi",
+"x": 0,
+"y": 2,
+"w": 5,
+"h": 4,
+"title": "근무 인원",
+"metric": "staffed"
+},
+{
+"id": "kpi5_2",
+"type": "kpi",
+"x": 5,
+"y": 2,
+"w": 5,
+"h": 4,
+"title": "대기",
+"metric": "available"
+},
+{
+"id": "kpi10_2",
+"type": "kpi",
+"x": 10,
+"y": 2,
+"w": 5,
+"h": 4,
+"title": "통화 중",
+"metric": "onContact"
+},
+{
+"id": "kpi15_2",
+"type": "kpi",
+"x": 15,
+"y": 2,
+"w": 5,
+"h": 4,
+"title": "후처리",
+"metric": "acw"
+},
+{
+"id": "kpi20_2",
+"type": "kpi",
+"x": 20,
+"y": 2,
+"w": 4,
+"h": 4,
+"title": "휴식",
+"metric": "BREAK"
+},
+{
+"id": "kpi24_2",
+"type": "kpi",
+"x": 24,
+"y": 2,
+"w": 4,
+"h": 4,
+"title": "식사",
+"metric": "MEAL"
+},
+{
+"id": "kpi28_2",
+"type": "kpi",
+"x": 28,
+"y": 2,
+"w": 4,
+"h": 4,
+"title": "이석",
+"metric": "AWAY",
+"warn": 5,
+"crit": 8
+},
+{
+"id": "agents0_6",
+"type": "agents",
+"x": 0,
+"y": 6,
+"w": 32,
+"h": 12,
+"title": "상담사별 상태"
+}
+]
+}
+]
+},
+{
+"id": "w3",
+"name": "도급센터 상황판",
+"center": "PARTNER",
+"theme": "navy",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "도급센터 현황",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "도급센터 운영 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "kpi0_2",
+"type": "kpi",
+"x": 0,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "지금 대기 고객",
+"metric": "waiting",
+"warn": 5,
+"crit": 10
+},
+{
+"id": "kpi8_2",
+"type": "kpi",
+"x": 8,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "서비스레벨",
+"metric": "sl",
+"warn": 75,
+"crit": 70
+},
+{
+"id": "kpi16_2",
+"type": "kpi",
+"x": 16,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "응답률",
+"metric": "ansRate",
+"warn": 90,
+"crit": 85
+},
+{
+"id": "kpi24_2",
+"type": "kpi",
+"x": 24,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "수신 가능 상담사",
+"metric": "available"
+},
+{
+"id": "queues0_7",
+"type": "queues",
+"x": 0,
+"y": 7,
+"w": 20,
+"h": 11,
+"title": "상담그룹 현황",
+"cols": [
+"waiting",
+"oldest",
+"available",
+"onContact",
+"offered",
+"ansRate",
+"sl"
+]
+},
+{
+"id": "gauge20_7",
+"type": "gauge",
+"x": 20,
+"y": 7,
+"w": 12,
+"h": 6,
+"title": "서비스레벨",
+"metric": "sl",
+"warn": 75,
+"crit": 70
+},
+{
+"id": "notice20_13",
+"type": "notice",
+"x": 20,
+"y": 13,
+"w": 12,
+"h": 5,
+"title": "공지"
+}
+]
+},
+{
+"id": "p2",
+"name": "도급센터 상담사",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "도급센터 상담사",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "agents0_2",
+"type": "agents",
+"x": 0,
+"y": 2,
+"w": 32,
+"h": 16,
+"title": "상담사별 상태"
+}
+]
+}
+]
+},
+{
+"id": "w4",
+"name": "본사센터 상황판",
+"center": "HQ",
+"theme": "light",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "본사센터 현황",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "본사센터 운영 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "kpi0_2",
+"type": "kpi",
+"x": 0,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "지금 대기 고객",
+"metric": "waiting",
+"warn": 5,
+"crit": 10
+},
+{
+"id": "kpi8_2",
+"type": "kpi",
+"x": 8,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "서비스레벨",
+"metric": "sl",
+"warn": 75,
+"crit": 70
+},
+{
+"id": "kpi16_2",
+"type": "kpi",
+"x": 16,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "응답률",
+"metric": "ansRate",
+"warn": 90,
+"crit": 85
+},
+{
+"id": "kpi24_2",
+"type": "kpi",
+"x": 24,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "수신 가능 상담사",
+"metric": "available"
+},
+{
+"id": "queues0_7",
+"type": "queues",
+"x": 0,
+"y": 7,
+"w": 20,
+"h": 6,
+"title": "상담그룹 현황",
+"cols": [
+"waiting",
+"oldest",
+"available",
+"offered",
+"ansRate",
+"sl"
+]
+},
+{
+"id": "chart0_13",
+"type": "chart",
+"x": 0,
+"y": 13,
+"w": 20,
+"h": 5,
+"title": "시간대별 인입",
+"spec": {
+"rows": [
+"hour"
+],
+"series": null,
+"metrics": [
+"answered",
+"abandoned"
+],
+"chart": "stack",
+"preset": "today",
+"filters": {}
+}
+},
+{
+"id": "states20_7",
+"type": "states",
+"x": 20,
+"y": 7,
+"w": 12,
+"h": 5,
+"title": "상담사 상태"
+},
+{
+"id": "agents20_12",
+"type": "agents",
+"x": 20,
+"y": 12,
+"w": 12,
+"h": 6,
+"title": "상담사별 상태"
+}
+]
+}
+]
+},
+{
+"id": "w5",
+"name": "AICC·품질 상황판",
+"center": "",
+"theme": "dark",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "AI 상담 지원",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "AI 상담 지원과 품질",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "kpi0_2",
+"type": "kpi",
+"x": 0,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "AI 요약",
+"metric": "aiSum"
+},
+{
+"id": "kpi8_2",
+"type": "kpi",
+"x": 8,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "요약 생성률",
+"metric": "aiSumRate"
+},
+{
+"id": "kpi16_2",
+"type": "kpi",
+"x": 16,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "위험 상담 감지",
+"metric": "aiRisk",
+"warn": 10,
+"crit": 20
+},
+{
+"id": "kpi24_2",
+"type": "kpi",
+"x": 24,
+"y": 2,
+"w": 8,
+"h": 5,
+"title": "부정 감정 비율",
+"metric": "aiNegRate"
+},
+{
+"id": "chart0_7",
+"type": "chart",
+"x": 0,
+"y": 7,
+"w": 16,
+"h": 11,
+"title": "많이 들어온 상담유형",
+"spec": {
+"rows": [
+"ctype"
+],
+"series": null,
+"metrics": [
+"handled"
+],
+"chart": "hbar",
+"preset": "today",
+"filters": {
+"outcome": [
+"ANSWERED"
+]
+}
+}
+},
+{
+"id": "kpi16_7",
+"type": "kpi",
+"x": 16,
+"y": 7,
+"w": 8,
+"h": 5,
+"title": "만족도 점수",
+"metric": "csat",
+"warn": 4,
+"crit": 3.5
+},
+{
+"id": "kpi24_7",
+"type": "kpi",
+"x": 24,
+"y": 7,
+"w": 8,
+"h": 5,
+"title": "통화 품질 점수",
+"metric": "quality",
+"warn": 4,
+"crit": 3.5
+},
+{
+"id": "flow16_12",
+"type": "flow",
+"x": 16,
+"y": 12,
+"w": 16,
+"h": 6,
+"title": "업무 단계별 상태"
+}
+]
+}
+]
+},
+{
+"id": "w6",
+"name": "회선·채널 상황판",
+"center": "",
+"theme": "navy",
+"ratio": "16:9",
+"rotate": true,
+"notice": true,
+"alert": true,
+"from": "",
+"to": "",
+"on": true,
+"pages": [
+{
+"id": "p1",
+"name": "회선과 채널",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "회선과 채널 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "gauge0_2",
+"type": "gauge",
+"x": 0,
+"y": 2,
+"w": 10,
+"h": 8,
+"title": "회선 사용률",
+"metric": "lineUse",
+"warn": 70,
+"crit": 85
+},
+{
+"id": "kpi10_2",
+"type": "kpi",
+"x": 10,
+"y": 2,
+"w": 6,
+"h": 4,
+"title": "동시 통화",
+"metric": "concurrent"
+},
+{
+"id": "kpi10_6",
+"type": "kpi",
+"x": 10,
+"y": 6,
+"w": 6,
+"h": 4,
+"title": "전체 접수",
+"metric": "allIn"
+},
+{
+"id": "chart16_2",
+"type": "chart",
+"x": 16,
+"y": 2,
+"w": 16,
+"h": 8,
+"title": "채널별 접수",
+"spec": {
+"rows": [
+"hour"
+],
+"series": "channel",
+"metrics": [
+"allIn"
+],
+"chart": "stack",
+"preset": "today",
+"filters": {}
+}
+},
+{
+"id": "kpi0_10",
+"type": "kpi",
+"x": 0,
+"y": 10,
+"w": 6,
+"h": 4,
+"title": "평균 지연",
+"metric": "latency",
+"warn": 100,
+"crit": 150
+},
+{
+"id": "kpi6_10",
+"type": "kpi",
+"x": 6,
+"y": 10,
+"w": 5,
+"h": 4,
+"title": "평균 지터",
+"metric": "jitter",
+"warn": 20,
+"crit": 30
+},
+{
+"id": "kpi11_10",
+"type": "kpi",
+"x": 11,
+"y": 10,
+"w": 5,
+"h": 4,
+"title": "패킷 손실률",
+"metric": "loss",
+"warn": 1,
+"crit": 3
+},
+{
+"id": "kpi0_14",
+"type": "kpi",
+"x": 0,
+"y": 14,
+"w": 16,
+"h": 4,
+"title": "저품질 통화",
+"metric": "qualLow"
+},
+{
+"id": "chart16_10",
+"type": "chart",
+"x": 16,
+"y": 10,
+"w": 16,
+"h": 8,
+"title": "시간대별 통화 품질",
+"spec": {
+"rows": [
+"hour"
+],
+"series": null,
+"metrics": [
+"quality"
+],
+"chart": "line",
+"preset": "today",
+"filters": {}
+}
+}
+]
+}
+]
+}
+],
+"center": true,
+"custom": true
+}
+]

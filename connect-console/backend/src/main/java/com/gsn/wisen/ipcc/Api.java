@@ -1,6 +1,7 @@
 package com.gsn.wisen.ipcc;
 
 import com.gsn.wisen.ipcc.QueryService.*;
+import com.gsn.wisen.ipcc.Session.Account;
 import jakarta.servlet.http.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -22,40 +23,66 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/cc")
 public class Api {
-    public record Account(String id, String name, String title, String centerId, List<String> perms, String connectUserId) implements Serializable {
-        boolean can(String p) { return perms.contains(p); } }
-    private final JdbcTemplate db; private final Directory dir; private final QueryService query; private final LiveService live; private final TelephonySource src; private final Catalog cat; private final CcProps props; private final ObjectMapper om;
-    public Api(JdbcTemplate db, Directory dir, QueryService query, LiveService live, TelephonySource src, Catalog cat, CcProps props, ObjectMapper om) { this.db = db; this.dir = dir; this.query = query; this.live = live; this.src = src; this.cat = cat; this.props = props; this.om = om; }
+    private final JdbcTemplate db; private final Directory dir; private final QueryService query; private final LiveService live; private final TelephonySource src; private final Catalog cat; private final CcProps props; private final ObjectMapper om; private final Session session; private final OpsStore ops; private final JsonNode talks;
+    public Api(JdbcTemplate db, Directory dir, QueryService query, LiveService live, TelephonySource src, Catalog cat, CcProps props, ObjectMapper om, Session session, OpsStore ops) throws IOException { this.session = session; this.ops = ops; try (var in = new org.springframework.core.io.ClassPathResource("talks.json").getInputStream()) { talks = om.readTree(in); } this.db = db; this.dir = dir; this.query = query; this.live = live; this.src = src; this.cat = cat; this.props = props; this.om = om; }
 
     // ── 로그인 ──
-    private List<Account> accounts() { return db.query("select id,name,title,center_id,perms,connect_user_id from cc_account order by sort_no", (r, i) -> new Account(r.getString(1), r.getString(2), r.getString(3), r.getString(4), List.of(r.getString(5).split(",")), r.getString(6))); }
-    private Account me(HttpServletRequest q, String perm) {
-        HttpSession s = q.getSession(false); Account a = s == null ? null : (Account) s.getAttribute("cc.account");
-        if (a == null && props.demoLogin()) { a = accounts().getFirst(); q.getSession(true).setAttribute("cc.account", a); }
-        if (a == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        if (perm != null && !a.can(perm)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "이 기능을 쓸 권한이 없습니다.");
-        return a;
-    }
+    private Account me(HttpServletRequest q, String perm) { return session.me(q, perm); }
     @PostMapping("/login") public Object login(@RequestBody Map<String, String> b, HttpServletRequest q) {
         if (!props.demoLogin()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "SSO 로 로그인해 주세요.");
-        Account a = accounts().stream().filter(x -> x.id().equals(b.get("id"))).findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 계정입니다."));
-        q.getSession(true).setAttribute("cc.account", a); q.changeSessionId(); return a;
+        Account a = session.accounts().stream().filter(x -> x.id().equals(b.get("id"))).findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 계정입니다."));
+        session.set(q, a); return a;
     }
+    /** TV 전광판: 연결 키로 조회만 되는 화면을 연다 */
+    @PostMapping("/tv") public Object tv(@RequestBody Map<String, String> b, HttpServletRequest q) { Account a = session.byKey(b.get("key")); if (a == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "연결 키가 맞지 않거나 꺼져 있습니다."); session.set(q, a); return a; }
     @GetMapping("/boot") public Object boot(HttpServletRequest q) {
         Account a = me(q, null); Map<String, Object> o = new LinkedHashMap<>(); String c = a.centerId();
-        o.put("me", a); o.put("accounts", props.demoLogin() ? accounts() : List.of(a)); o.put("catalog", cat.json); o.put("status", src.status()); o.put("today", src.now().toLocalDate()); o.put("ready", live.ready());
+        o.put("me", a); o.put("accounts", props.demoLogin() && !a.can("tv") ? session.accounts() : List.of(a)); o.put("catalog", cat.json); o.put("status", src.status()); o.put("today", src.now().toLocalDate()); o.put("ready", live.ready());
         o.put("centers", dir.centers().values().stream().filter(x -> c == null || x.id().equals(c)).toList()); o.put("queues", dir.queues().values().stream().filter(x -> c == null || c.equals(x.centerId())).toList()); o.put("agents", dir.agents().values().stream().filter(x -> c == null || c.equals(x.centerId())).toList());
-        o.put("dataFrom", db.queryForObject("select min(ymd) from cc_contact", LocalDate.class)); o.put("assistUrl", props.assist().url()); return o;
+        o.put("dataFrom", db.queryForObject("select min(ymd) from cc_contact", LocalDate.class)); o.put("assistUrl", props.assist().url()); o.put("ops", ops.schema()); o.put("trunkLines", props.trunkLines()); return o;
     }
 
     // ── 실시간 ──
     @GetMapping("/live") public Object live(HttpServletRequest q) { Object p = live.latest(me(q, "live").centerId()); return p == null ? Map.of("ready", false) : p; }
     @GetMapping(value = "/live/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE) public SseEmitter stream(HttpServletRequest q) { return live.subscribe(me(q, "live").centerId()); }
     @PostMapping("/monitor") public Object monitor(@RequestBody Map<String, String> b, HttpServletRequest q) {
-        Account a = me(q, "monitor"); String agent = b.get("agentId"), cap = "BARGE".equals(b.get("capability")) ? "BARGE" : "SILENT_MONITOR"; var d = dir.agents().get(agent);
-        if (d == null || a.centerId() != null && !a.centerId().equals(d.centerId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "조회 범위 밖의 상담사입니다.");
+        Account a = me(q, "monitor"); String agent = b.get("agentId"), cap = "BARGE".equals(b.get("capability")) ? "BARGE" : "SILENT_MONITOR"; var d = mine(a, agent);
         audit(a, cap.equals("BARGE") ? "통화 개입" : "통화 감청", d.name() + " · " + b.get("contactId")); return src.monitor(b.get("contactId"), a.connectUserId(), cap);
     }
+
+    /** 상담 글 보기. 모의 데이터는 정해 둔 대화를 보여 준다. 실제 연결은 Contact Lens 실시간 분석을 붙인 뒤 이 자리에서 돌려준다 */
+    @GetMapping("/talk/{contactId}") public Object talk(@PathVariable String contactId, @RequestParam(defaultValue = "") String queue, @RequestParam(required = false) String agent, HttpServletRequest q) {
+        Account a = me(q, agent == null ? "contact" : "monitor"); if (agent != null) mine(a, agent); else if (a.centerId() != null && db.queryForObject("select count(*) from cc_contact where contact_id=? and center_id=?", Integer.class, contactId, a.centerId()) == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "통화를 찾을 수 없습니다.");
+        if (!src.status().simulated()) return Map.of("lines", List.of(), "note", "Contact Lens 실시간 분석을 연결하면 상담 내용이 글로 보입니다."); return Map.of("lines", talks.has(queue) ? talks.get(queue) : talks.get("Q01"), "note", "");
+    }
+    /** 상담사 화면에 관리자 메시지를 띄운다. 받는 화면(Agent Assist)과 합친 뒤 실제로 전달된다 */
+    @PostMapping("/coach") public Object coach(@RequestBody Map<String, String> b, HttpServletRequest q) {
+        Account a = me(q, "monitor"); var d = mine(a, b.get("agentId")); String t = Objects.toString(b.get("text"), "").trim(); if (t.isEmpty() || t.length() > 200) throw new IllegalArgumentException("메시지를 1~200자로 넣어 주세요.");
+        audit(a, "코칭 메시지", d.name() + " · " + t); return Map.of("ok", true, "message", src.status().simulated() ? "코칭 메시지를 남겼습니다. 시연 모드라 상담사 화면에는 뜨지 않습니다." : "코칭 메시지를 기록했습니다. 상담사 화면 전달은 Agent Assist와 합친 뒤 됩니다.");
+    }
+    private Model.Agent mine(Account a, String agent) { var d = dir.agents().get(agent); if (d == null || a.centerId() != null && !a.centerId().equals(d.centerId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "조회 범위 밖의 상담사입니다."); return d; }
+    /** 외부 시스템용 전광판 값. X-Wall-Key 헤더로 부른다 */
+    @GetMapping("/wall-api/metrics") public Object wallApi(@RequestHeader(value = "X-Wall-Key", defaultValue = "") String key) {
+        Account a = session.byKey(key); if (a == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "연결 키가 맞지 않거나 꺼져 있습니다."); JsonNode p = om.valueToTree(live.latest(a.centerId())); if (p.isNull()) return Map.of("ready", false);
+        Map<String, Object> o = new LinkedHashMap<>(), t = new LinkedHashMap<>(); for (int i = 0; i < p.get("totalKeys").size(); i++) t.put(p.at("/totalKeys/" + i).asString(), p.at("/total/" + i)); Map<String, Integer> st = new TreeMap<>(); p.get("agents").forEach(x -> st.merge(x.at("/now/state").asString(), 1, Integer::sum));
+        List<Object> qs = new ArrayList<>(); for (JsonNode x : p.get("queues")) { Map<String, Object> m = new LinkedHashMap<>(); m.put("id", x.get("id")); m.put("name", dir.queues().get(x.get("id").asString()).name()); x.get("now").properties().forEach(e -> m.put(e.getKey(), e.getValue())); for (int i = 0; i < p.get("queueKeys").size(); i++) m.put(p.at("/queueKeys/" + i).asString(), x.at("/today/" + i)); qs.add(m); }
+        o.put("at", p.get("at")); o.put("concurrent", p.get("concurrent")); o.put("trunkLines", props.trunkLines()); o.put("total", t); o.put("agentStates", st); o.put("queues", qs); return o;
+    }
+
+    // ── 운영 설정·배치·문자·전광판 ──
+    @GetMapping("/ops/{kind}") public Object opsList(@PathVariable String kind, HttpServletRequest q) { Account a = me(q, ops.readPerm(kind)); return ops.list(kind, a); }
+    @PostMapping("/ops/{kind}") public Object opsSave(@PathVariable String kind, @RequestBody JsonNode b, HttpServletRequest q) { return ops.save(kind, b, me(q, null)); }
+    @DeleteMapping("/ops/{kind}/{id}") public Object opsDelete(@PathVariable String kind, @PathVariable String id, HttpServletRequest q) { ops.delete(kind, id, me(q, null)); return Map.of("ok", true); }
+    @PostMapping("/ops/{kind}/{id}/{act}") public Object opsAction(@PathVariable String kind, @PathVariable String id, @PathVariable String act, HttpServletRequest q) { return ops.action(kind, id, act, me(q, null)); }
+
+    // ── 기존 CTI 통계 ──
+    @GetMapping("/legacy") public Object legacy(@RequestParam LocalDate from, @RequestParam LocalDate to, @RequestParam String by, @RequestParam(required = false) List<String> queues, HttpServletRequest q) { all(me(q, "stats")); return ops.legacy(from, to, by, queues); }
+    @PostMapping("/legacy/export") public ResponseEntity<byte[]> legacyExport(@RequestParam LocalDate from, @RequestParam LocalDate to, @RequestParam String by, @RequestParam(required = false) List<String> queues, @RequestParam String format, HttpServletRequest q) throws IOException {
+        Account a = me(q, "export"); all(a); var rows = ops.legacy(from, to, by, queues).rows(); audit(a, "기존 통계 내려받기", from + "~" + to + " · " + rows.size() + "행");
+        return file("기존 CTI 통계 " + from + "~" + to, "csv".equals(format), List.of("기존 CTI 통계", from + " ~ " + to, src.status().simulated() ? "모의 데이터" : ""), List.of("구분", "인입호", "응답호", "포기호", "기준시간 안 응답", "총 대기(초)", "총 통화(초)"), rows, 1, null);
+    }
+    /** 이관 통계에는 센터 구분이 없어 본사 계정만 본다 */
+    private static void all(Account a) { if (a.centerId() != null) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "기존 통계는 센터 구분이 없어 본사 계정만 볼 수 있습니다."); }
 
     // ── 통계 ──
     private Query scoped(Account a, Query q) {
@@ -94,18 +121,19 @@ public class Api {
     private static void csv(StringBuilder s, List<?> x) { StringJoiner j = new StringJoiner(","); for (Object o : x) { String v = o == null ? "" : o.toString(); if (!(o instanceof Number) && !v.isEmpty() && "=+-@".indexOf(v.charAt(0)) >= 0) v = "'" + v; j.add(v.matches("(?s).*[\",\n].*") ? '"' + v.replace("\"", "\"\"") + '"' : v); } s.append(j).append("\r\n"); }
 
     // ── 통화이력 ──
-    public record Search(LocalDate from, LocalDate to, String text, String phone, List<String> centers, List<String> queues, List<String> agents, List<String> methods, List<String> outcomes, List<String> ctypes, List<String> stages, List<String> dnis, List<String> dows, List<String> hours, Integer minTalk, Integer minWait, Boolean reentry, Boolean risk, Boolean lowQuality, Boolean transferred, String sort, Integer page, Integer size) {}
+    public record Search(LocalDate from, LocalDate to, String text, String phone, List<String> centers, List<String> queues, List<String> agents, List<String> methods, List<String> outcomes, List<String> ctypes, List<String> stages, List<String> dnis, List<String> dows, List<String> hours, Integer minTalk, Integer minWait, Boolean reentry, Boolean risk, Boolean lowQuality, Boolean transferred, Boolean lowCsat, List<String> channels, List<String> xferTos, List<String> xferCenters, String sort, Integer page, Integer size) {}
     private static final Map<String, String> SORT = Map.of("time", "initiated_at", "wait", "queue_sec", "talk", "talk_sec", "acw", "acw_sec", "quality", "quality");
     private String where(Search s, Account a, List<Object> args) {
         StringBuilder w = new StringBuilder(" where c.ymd between ? and ?"); args.add(java.sql.Date.valueOf(s.from())); args.add(java.sql.Date.valueOf(s.to()));
         if (a.centerId() != null) { w.append(" and c.center_id=?"); args.add(a.centerId()); }
-        in(w, args, "center_id", s.centers()); in(w, args, "queue_id", s.queues()); in(w, args, "agent_id", s.agents()); in(w, args, "method", s.methods()); in(w, args, "outcome", s.outcomes()); in(w, args, "ctype", s.ctypes()); in(w, args, "ivr_stage", s.stages()); in(w, args, "dnis", s.dnis());
+        in(w, args, "center_id", s.centers()); in(w, args, "queue_id", s.queues()); in(w, args, "agent_id", s.agents()); in(w, args, "method", s.methods()); in(w, args, "outcome", s.outcomes()); in(w, args, "ctype", s.ctypes()); in(w, args, "ivr_stage", s.stages()); in(w, args, "dnis", s.dnis()); in(w, args, "xfer_to", s.xferTos()); in(w, args, "xfer_center", s.xferCenters());
+        if (s.channels() != null && !s.channels().isEmpty()) { w.append(" and case when c.method in('CHAT','MAIL') then c.method else 'VOICE' end in(" + "?,".repeat(s.channels().size() - 1) + "?)"); args.addAll(s.channels()); }
         if (s.hours() != null && !s.hours().isEmpty()) { w.append(" and c.tmin/60 in(" + "?,".repeat(s.hours().size() - 1) + "?)"); s.hours().forEach(h -> args.add(Integer.parseInt(h))); }
         if (s.dows() != null && !s.dows().isEmpty()) { w.append(" and c.ymd in(select ymd from cc_date where dow in(" + "?,".repeat(s.dows().size() - 1) + "?))"); s.dows().forEach(h -> args.add(Integer.parseInt(h))); }
         if (s.text() != null && !s.text().isBlank()) { w.append(" and c.contact_id like ?"); args.add("%" + s.text().trim() + "%"); }
         if (s.phone() != null && !s.phone().isBlank()) { w.append(" and c.customer_disp like ?"); args.add("%" + s.phone().trim()); }
         if (s.minTalk() != null) { w.append(" and c.talk_sec>=?"); args.add(s.minTalk()); } if (s.minWait() != null) { w.append(" and c.queue_sec>=?"); args.add(s.minWait()); }
-        if (Boolean.TRUE.equals(s.reentry())) w.append(" and c.gap_prev_min<=1440"); if (Boolean.TRUE.equals(s.risk())) w.append(" and c.ai_risk"); if (Boolean.TRUE.equals(s.lowQuality())) w.append(" and c.quality<3.5"); if (Boolean.TRUE.equals(s.transferred())) w.append(" and c.transferred");
+        if (Boolean.TRUE.equals(s.reentry())) w.append(" and c.gap_prev_min<=1440"); if (Boolean.TRUE.equals(s.risk())) w.append(" and c.ai_risk"); if (Boolean.TRUE.equals(s.lowQuality())) w.append(" and c.quality<3.5"); if (Boolean.TRUE.equals(s.lowCsat())) w.append(" and c.csat<=2"); if (Boolean.TRUE.equals(s.transferred())) w.append(" and c.transferred");
         return w.toString();
     }
     private static void in(StringBuilder w, List<Object> args, String col, List<String> v) { if (v == null || v.isEmpty()) return; w.append(" and c.").append(col).append(" in(").append("?,".repeat(v.size() - 1)).append("?)"); args.addAll(v); }
@@ -127,9 +155,9 @@ public class Api {
     @PostMapping("/contacts/export") public ResponseEntity<byte[]> exportContacts(@RequestBody Search s, @RequestParam String format, HttpServletRequest q) throws IOException {
         Account a = me(q, "export"); List<Object> args = new ArrayList<>(); String w = where(s, a, args); List<List<Object>> rows = new ArrayList<>();
         db.query("select c.* from cc_contact c" + w + order(s) + " fetch first 50000 rows only", r -> { rows.add(Arrays.asList(r.getString("contact_id"), r.getTimestamp("initiated_at").toLocalDateTime().toString().replace('T', ' '), cat.label("method", r.getString("method")), cat.label("outcome", r.getString("outcome")), r.getString("customer_disp"), r.getString("dnis"),
-            r.getString("queue_id") == null ? "" : query.label("queue", r.getString("queue_id")), r.getString("agent_id") == null ? "" : query.label("agent", r.getString("agent_id")), r.getString("ctype"), r.getInt("queue_sec"), r.getInt("talk_sec"), r.getInt("hold_sec"), r.getInt("acw_sec"), r.getObject("quality") == null ? null : r.getDouble("quality"), r.getString("end_reason"))); }, args.toArray());
+            r.getString("queue_id") == null ? "" : query.label("queue", r.getString("queue_id")), r.getString("agent_id") == null ? "" : query.label("agent", r.getString("agent_id")), r.getString("ctype"), r.getInt("queue_sec"), r.getInt("talk_sec"), r.getInt("hold_sec"), r.getInt("acw_sec"), r.getObject("quality") == null ? null : r.getDouble("quality"), r.getObject("csat"), r.getString("xfer_to") == null ? "" : query.label("xferTo", r.getString("xfer_to")), r.getString("end_reason"))); }, args.toArray());
         audit(a, "통화이력 내려받기", "%s~%s · %d건".formatted(s.from(), s.to(), rows.size()));
-        return file("통화이력 " + s.from() + "~" + s.to(), "csv".equals(format), List.of("통화이력", s.from() + " ~ " + s.to()), List.of("상담 ID", "시작 시각", "호 유형", "처리 결과", "고객 번호", "대표번호", "상담그룹", "상담사", "상담유형", "대기(초)", "통화(초)", "보류(초)", "후처리(초)", "품질", "종료"), rows, 9, null);
+        return file("통화이력 " + s.from() + "~" + s.to(), "csv".equals(format), List.of("통화이력", s.from() + " ~ " + s.to()), List.of("상담 ID", "시작 시각", "호 유형", "처리 결과", "고객 번호", "대표번호", "상담그룹", "상담사", "상담유형", "대기(초)", "통화(초)", "보류(초)", "후처리(초)", "품질", "만족도", "전환 받은 곳", "종료"), rows, 9, null);
     }
 
     // ── 이벤트·알림 ──
@@ -156,7 +184,7 @@ public class Api {
     }
     private static Double num(Object o) { return o instanceof Number n ? Double.valueOf(n.doubleValue()) : null; }
     @PutMapping("/queues/{id}/target") public Object target(@PathVariable String id, @RequestBody Map<String, Double> b, HttpServletRequest q) {
-        Account a = me(q, "rule"); double v = b.get("slTarget"); if (v < 0 || v > 100) throw new IllegalArgumentException("목표는 0~100%로 넣어 주세요."); db.update("update cc_queue set sl_target=? where id=?", v, id); dir.reload(); audit(a, "SL 목표 변경", id + " · " + v + "%"); return Map.of("ok", true);
+        Account a = me(q, "rule"); double v = b.get("slTarget"); if (v < 0 || v > 100) throw new IllegalArgumentException("목표는 0~100%로 넣어 주세요."); db.update("update cc_queue set sl_target=? where id=?", v, id); dir.reload(); ops.target(id, v); audit(a, "SL 목표 변경", id + " · " + v + "%"); return Map.of("ok", true);
     }
     /** CloudWatch 경보·와탭 이벤트 수신. {"component":"REC","status":"WARN","note":"..."} */
     @PostMapping("/hooks/health") public Object hook(@RequestHeader(value = "X-Hook-Key", defaultValue = "") String key, @RequestBody Map<String, String> b) {
@@ -190,7 +218,7 @@ public class Api {
         o.put("teams", !props.alert().teamsWebhook().isBlank()); o.put("hook", !props.hook().key().isBlank()); o.put("ctr", !props.connect().ctrStream().isBlank()); o.put("instance", !props.connect().instanceId().isBlank());
         o.put("audit", Rows.list(db, "select * from cc_audit order by id desc fetch first 50 rows only")); return o;
     }
-    private void audit(Account a, String action, String detail) { db.update("insert into cc_audit(at,account,action,detail) values(?,?,?,?)", Timestamp.valueOf(LocalDateTime.now(SimSource.KST)), a.name() + " (" + a.title() + ")", action, detail.length() > 500 ? detail.substring(0, 500) : detail); }
+    private void audit(Account a, String action, String detail) { session.audit(a, action, detail); }
 
     @ExceptionHandler(IllegalArgumentException.class) ResponseEntity<?> bad(IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", Objects.toString(e.getMessage(), "잘못된 요청입니다."))); }
     @ExceptionHandler(ResponseStatusException.class) ResponseEntity<?> status(ResponseStatusException e) { return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", Objects.toString(e.getReason(), "요청을 처리할 수 없습니다."))); }

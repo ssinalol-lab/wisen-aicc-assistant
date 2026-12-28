@@ -15,7 +15,7 @@ class AlarmEngineTest {
 
     private List<String> at(int sec, AlarmEngine.Rule rule, int waiting, int[] sl, AgentNow agent) {
         Snapshot s = new Snapshot(t0.plusSeconds(sec), agent == null ? List.of() : List.of(agent), List.of(new QueueNow("Q", waiting, 0, 0, 0, 0, 0, 0)), 0);
-        return engine.evaluate(List.of(rule), s, sl == null ? Map.of() : Map.of("Q", sl), queues, agents).stream().map(c -> c.type() + ":" + c.alarm().level).toList();
+        return engine.evaluate(List.of(rule), s, sl == null ? Map.of() : Map.of("Q", sl), Map.of(), 100, queues, agents).stream().map(c -> c.type() + ":" + c.alarm().level).toList();
     }
     @Test void 지속시간을_채워야_알리고_풀릴_때까지_다시_알리지_않는다() {
         var r = new AlarmEngine.Rule(1, "WAITING", "대기", 5d, 10d, 60, "대시보드", "", true);

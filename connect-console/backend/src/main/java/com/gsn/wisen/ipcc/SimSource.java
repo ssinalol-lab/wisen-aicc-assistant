@@ -40,7 +40,8 @@ public class SimSource implements TelephonySource {
     }
 
     @Override public void syncDirectory() {
-        dir.merge(DaySimulator.CENTERS, DaySimulator.QUEUES, DaySimulator.AGENTS);
+        // 이미 있는 항목은 그대로 둔다. 운영 설정 화면에서 바꾼 이름·소속이 되돌아가지 않게
+        dir.merge(DaySimulator.CENTERS.stream().filter(c -> !dir.centers().containsKey(c.id())).toList(), DaySimulator.QUEUES.stream().filter(q -> !dir.known("cc_queue", q.id())).toList(), DaySimulator.AGENTS.stream().filter(a -> !dir.known("cc_agent", a.id())).toList());
     }
 
     DaySimulator day() {
@@ -97,9 +98,15 @@ public class SimSource implements TelephonySource {
         if (loaded < 0 || t / 60 != loaded / 60) store.replaceAgentTime(d.day, d.spansUntil(t));
         loaded = t; lastIngest = now(); return added;
     }
-    @Override public synchronized Snapshot snapshot() { Snapshot s = day().snapshot(DaySimulator.sec(now())); lastSnap = s.at(); return s; }
-    @Override public synchronized Snapshot snapshotAt(LocalDateTime at) { return day().snapshot(DaySimulator.sec(at)); }
+    @Override public synchronized Snapshot snapshot() { Snapshot s = added(day().snapshot(DaySimulator.sec(now()))); lastSnap = s.at(); return s; }
+    /** 운영 설정에서 새로 만든 상담그룹·상담사는 아직 통화가 없는 상태로 보인다 */
+    private Snapshot added(Snapshot s) {
+        var a = new ArrayList<>(s.agents()); var q = new ArrayList<>(s.queues()); dir.agents().keySet().stream().filter(id -> a.stream().noneMatch(x -> x.id().equals(id))).toList().forEach(id -> a.add(new AgentNow(id, "OFFLINE", null, null, null, null)));
+        dir.queues().keySet().stream().filter(id -> q.stream().noneMatch(x -> x.id().equals(id))).toList().forEach(id -> q.add(new QueueNow(id, 0, 0, 0, 0, 0, 0, 0))); return new Snapshot(s.at(), a, q, s.concurrent());
+    }
+    @Override public synchronized Snapshot snapshotAt(LocalDateTime at) { return added(day().snapshot(DaySimulator.sec(at))); }
     @Override public synchronized Map<String, int[]> recentSl(LocalDateTime at, int slSec) { return day().recentSl(DaySimulator.sec(at), slSec); }
+    @Override public synchronized Map<String, int[]> recentQuality(LocalDateTime at) { return day().recentQuality(DaySimulator.sec(at)); }
     @Override public Map<String, String[]> health(LocalDateTime at) { return DaySimulator.health(DaySimulator.sec(at)); }
     @Override public MonitorResult monitor(String contactId, String userId, String capability) {
         return new MonitorResult(true, true, "시연 모드라 실제 통화에 연결하지 않았습니다. Amazon Connect에 연결하면 관리자 소프트폰(CCP) 창에서 소리가 들립니다.", null);

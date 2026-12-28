@@ -106,6 +106,13 @@
    "time": false
   },
   {
+   "key": "channel",
+   "name": "채널",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
    "key": "method",
    "name": "호 유형",
    "group": "상담",
@@ -136,6 +143,20 @@
   {
    "key": "waitBand",
    "name": "대기시간 구간",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "xferTo",
+   "name": "전환 받은 그룹",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "xferCenter",
+   "name": "전환 받은 센터",
    "group": "상담",
    "state": false,
    "time": false
@@ -872,6 +893,280 @@
    "agg": "sum",
    "desc": "고객 감정이 부정으로 분석된 상담 ÷ 상담 처리 건수 × 100",
    "src": "WiseN Agent Assist"
+  },
+  {
+   "key": "allIn",
+   "name": "전체 접수(모든 채널)",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "allIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "전화 인입과 채팅·메일 접수를 더한 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "allDone",
+   "name": "전체 처리(모든 채널)",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "allDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담 처리 건수와 채팅·메일 처리 건수를 더한 값",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "txtIn",
+   "name": "채팅·메일 접수",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "txtIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "채팅과 메일로 들어온 문의",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtDone",
+   "name": "채팅·메일 처리",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "txtDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담사가 답변을 마친 채팅·메일",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtRate",
+   "name": "채팅·메일 처리율",
+   "cat": "채널",
+   "unit": "%",
+   "num": [
+    "txtDone"
+   ],
+   "den": [
+    "txtIn"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "채팅·메일 처리 ÷ 채팅·메일 접수 × 100",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtWaitAvg",
+   "name": "평균 첫 응답시간",
+   "cat": "채널",
+   "unit": "초",
+   "num": [
+    "txtWait"
+   ],
+   "den": [
+    "txtDone"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "접수부터 상담사의 첫 답변까지 걸린 시간의 평균",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtAht",
+   "name": "채팅·메일 평균 처리시간",
+   "cat": "채널",
+   "unit": "초",
+   "num": [
+    "txtSec"
+   ],
+   "den": [
+    "txtDone"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "첫 답변부터 처리 완료까지의 평균",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "latency",
+   "name": "평균 지연",
+   "cat": "재인입·품질",
+   "unit": "ms",
+   "num": [
+    "latSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "통화 음성이 전달되는 데 걸린 평균 시간",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "jitter",
+   "name": "평균 지터",
+   "cat": "재인입·품질",
+   "unit": "ms",
+   "num": [
+    "jitSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "음성 패킷 도착 간격의 흔들림",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "loss",
+   "name": "평균 패킷 손실률",
+   "cat": "재인입·품질",
+   "unit": "%",
+   "num": [
+    "lossSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 2,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "전달되지 못한 음성 패킷 비율의 평균",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "csatSent",
+   "name": "만족도 조사 발송",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatSent"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담이 끝난 뒤 만족도 조사를 연결하거나 보낸 건수",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatCnt",
+   "name": "만족도 응답",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatCnt"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "고객이 점수를 남긴 건수",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatRate",
+   "name": "만족도 응답률",
+   "cat": "고객 만족도",
+   "unit": "%",
+   "num": [
+    "csatCnt"
+   ],
+   "den": [
+    "csatSent"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "만족도 응답 ÷ 조사 발송 × 100",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csat",
+   "name": "만족도 점수(CSAT)",
+   "cat": "고객 만족도",
+   "unit": "점",
+   "num": [
+    "csatSum"
+   ],
+   "den": [
+    "csatCnt"
+   ],
+   "scale": 1,
+   "dec": 2,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "고객이 남긴 1~5점의 평균",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatGood",
+   "name": "만족 비율(4점 이상)",
+   "cat": "고객 만족도",
+   "unit": "%",
+   "num": [
+    "csatHigh"
+   ],
+   "den": [
+    "csatCnt"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "4점과 5점 응답 ÷ 전체 응답 × 100",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatLow",
+   "name": "불만족 응답(2점 이하)",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatLow"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "1점과 2점 응답. 상담 내용을 확인할 대상",
+   "src": "만족도 조사 결과"
   }
  ],
  "stateMeasures": [
@@ -947,6 +1242,70 @@
     "chart": "heat",
     "preset": "last90",
     "filters": {}
+   }
+  },
+  {
+   "id": "channel",
+   "group": "콜 처리",
+   "name": "채널별 현황",
+   "desc": "전화·채팅·메일 접수와 처리",
+   "spec": {
+    "rows": [
+     "channel"
+    ],
+    "series": null,
+    "metrics": [
+     "allIn",
+     "allDone"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "channel-day",
+   "group": "콜 처리",
+   "name": "채널별 추이",
+   "desc": "채널마다 날짜별 접수 건수",
+   "spec": {
+    "rows": [
+     "day"
+    ],
+    "series": "channel",
+    "metrics": [
+     "allIn"
+    ],
+    "chart": "stack",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "text",
+   "group": "콜 처리",
+   "name": "채팅·메일 응대",
+   "desc": "첫 응답과 처리시간",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "txtIn",
+     "txtDone",
+     "txtRate",
+     "txtWaitAvg",
+     "txtAht"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "channel": [
+      "CHAT",
+      "MAIL"
+     ]
+    }
    }
   },
   {
@@ -1027,6 +1386,42 @@
     "series": "queue",
     "metrics": [
      "handled"
+    ],
+    "chart": "heat",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "xfer-queue",
+   "group": "스킬·라우팅",
+   "name": "상담그룹 간 호전환",
+   "desc": "어느 그룹에서 어느 그룹으로 넘기는지",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": "xferTo",
+    "metrics": [
+     "transferred"
+    ],
+    "chart": "heat",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "xfer-center",
+   "group": "스킬·라우팅",
+   "name": "센터 간 호전환",
+   "desc": "본사·도급센터·외부 번호 사이의 전환",
+   "spec": {
+    "rows": [
+     "center"
+    ],
+    "series": "xferCenter",
+    "metrics": [
+     "transferred"
     ],
     "chart": "heat",
     "preset": "last30",
@@ -1340,6 +1735,111 @@
    }
   },
   {
+   "id": "quality-agent",
+   "group": "재인입·품질",
+   "name": "상담사별 통화 품질",
+   "desc": "지연·지터·패킷 손실이 큰 자리 찾기",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "quality",
+     "latency",
+     "jitter",
+     "loss",
+     "qualLow"
+    ],
+    "chart": "table",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "quality-hour",
+   "group": "재인입·품질",
+   "name": "시간대별 통화 품질",
+   "desc": "품질이 나빠지는 시간대",
+   "spec": {
+    "rows": [
+     "hour"
+    ],
+    "series": null,
+    "metrics": [
+     "quality",
+     "latency",
+     "loss"
+    ],
+    "chart": "line",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-queue",
+   "group": "고객 만족도",
+   "name": "상담그룹별 만족도",
+   "desc": "업무별 만족도와 응답률",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatCnt",
+     "csatRate",
+     "csatLow"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-agent",
+   "group": "고객 만족도",
+   "name": "상담사별 만족도",
+   "desc": "상담사별 점수와 불만족 응답",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatCnt",
+     "csatLow"
+    ],
+    "chart": "table",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-trend",
+   "group": "고객 만족도",
+   "name": "만족도 추이",
+   "desc": "주별 만족도 변화",
+   "spec": {
+    "rows": [
+     "week"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatRate"
+    ],
+    "chart": "line",
+    "preset": "last90",
+    "filters": {}
+   }
+  },
+  {
    "id": "aicc",
    "group": "AICC",
    "name": "AICC 처리 현황",
@@ -1393,7 +1893,9 @@
    "INBOUND": "인바운드",
    "OUTBOUND": "아웃바운드",
    "CALLBACK": "콜백",
-   "TRANSFER": "호전환 수신"
+   "TRANSFER": "호전환 수신",
+   "CHAT": "채팅",
+   "MAIL": "메일"
   },
   "outcome": {
    "ANSWERED": "상담사 응답",
@@ -1404,7 +1906,9 @@
    "NO_ANSWER": "부재중",
    "BUSY": "통화중",
    "INVALID": "결번",
-   "REJECTED": "수신 거절"
+   "REJECTED": "수신 거절",
+   "DONE": "처리 완료",
+   "TXT_LEFT": "응대 전 종료"
   },
   "waitBand": {
    "0": "0~10초",
@@ -1443,7 +1947,20 @@
    "ivrStage": "해당 없음",
    "dnis": "번호 없음",
    "waitBand": "대기 없음",
-   "center": "미지정"
+   "center": "미지정",
+   "xferTo": "전환 안 함",
+   "xferCenter": "전환 안 함"
+  },
+  "channel": {
+   "VOICE": "전화",
+   "CHAT": "채팅",
+   "MAIL": "메일"
+  },
+  "xferTo": {
+   "EXT": "외부 번호"
+  },
+  "xferCenter": {
+   "EXT": "외부 번호"
   }
  }
 }

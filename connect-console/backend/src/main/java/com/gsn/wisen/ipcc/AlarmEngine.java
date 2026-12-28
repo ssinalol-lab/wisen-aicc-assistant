@@ -21,13 +21,14 @@ final class AlarmEngine {
     private final Map<String, LocalDateTime> since = new HashMap<>(), critSince = new HashMap<>();
     final Map<String, Alarm> active = new LinkedHashMap<>();
 
-    List<Change> evaluate(List<Rule> rules, Snapshot s, Map<String, int[]> sl, Map<String, Queue> queues, Map<String, Agent> agents) {
+    List<Change> evaluate(List<Rule> rules, Snapshot s, Map<String, int[]> sl, Map<String, int[]> quality, int lines, Map<String, Queue> queues, Map<String, Agent> agents) {
         List<Change> out = new ArrayList<>(); Set<String> seen = new HashSet<>();
         for (Rule r : rules) {
             if (!r.enabled()) continue;
-            if (Set.of("SL_DROP", "MAX_WAIT", "WAITING").contains(r.kind())) for (QueueNow q : s.queues()) {
+            if (r.kind().equals("TRUNK")) { double use = 100.0 * s.concurrent() / Math.max(lines, 1); step(r, "TRUNK", "전화 회선", null, level(r, use, "동시 통화 %d건, 회선 %d개의 %.0f%%".formatted(s.concurrent(), lines, use)), s.at(), seen, out); }
+            else if (Set.of("SL_DROP", "MAX_WAIT", "WAITING", "QUALITY").contains(r.kind())) for (QueueNow q : s.queues()) {
                 Queue d = queues.get(q.id()); if (d == null) continue;
-                step(r, d.id(), d.name(), d.centerId(), queueHit(r, q, d, sl.get(q.id())), s.at(), seen, out);
+                step(r, d.id(), d.name(), d.centerId(), queueHit(r, q, d, (r.kind().equals("QUALITY") ? quality : sl).get(q.id())), s.at(), seen, out);
             } else for (AgentNow a : s.agents()) {
                 Agent d = agents.get(a.id()); if (d == null || a.since() == null) continue;
                 step(r, d.id(), d.name(), d.centerId(), agentHit(r, a, s.at()), s.at(), seen, out);
@@ -41,6 +42,7 @@ final class AlarmEngine {
         return switch (r.kind()) {
             case "SL_DROP" -> { if (v == null || v[1] + v[2] < 5) yield null; double now = 100.0 * v[0] / (v[1] + v[2]);
                 yield level(r, d.slTarget() - now, "최근 15분 서비스레벨 %.0f%% (목표 %.0f%%)".formatted(now, d.slTarget())); }
+            case "QUALITY" -> { if (v == null || v[1] < 10) yield null; double bad = 100.0 * v[0] / v[1]; yield level(r, bad, "최근 30분 저품질 통화 %.0f%% (%d건 중 %d건)".formatted(bad, v[1], v[0])); }
             case "MAX_WAIT" -> level(r, q.oldestSec(), "가장 오래 기다린 고객 %d초".formatted(q.oldestSec()));
             default -> level(r, q.waiting(), "대기 고객 %d명, 수신 가능 상담사 %d명".formatted(q.waiting(), q.available())); };
     }
