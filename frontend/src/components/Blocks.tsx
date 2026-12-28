@@ -103,14 +103,14 @@ export function useLayout(user: string, input: boolean, onErr?: (m: string) => v
   const zOf = (id: BlockId) => tmpZ[id] ?? lay.b[id]?.z ?? ALL.indexOf(id) + 1
   const maxZ = () => Math.max(...ALL.map(zOf))
   const pin = (l: Layout) => { if (!placed(l)) for (const id of ALL) l.b[id] = { ...l.b[id], ...def[id] }; return l }
-  /** 카드를 맨 위로. 편집 중이 아니면, 그 때문에 절반 넘게 가려질 카드는 그 위에 그대로 남긴다. save 면 순서를 계정에 저장 */
+  /** 카드를 맨 위로. 편집 중이 아니면, 그 때문에 절반 넘게 가려질 카드는 그 위에 그대로 남긴다(다만 누른 카드를 절반 넘게 가리는 카드는 남기지 않는다). save 면 순서를 계정에 저장 */
   const front = (id: BlockId, save: boolean) => {
     const order = ALL.filter((x) => !hid(lay, x)).sort((x, y) => zOf(x) - zOf(y)), a = pos(id)
     const keep = new Set<BlockId>()
     if (!edit) for (const o of order) {
       if (o === id) continue
       const q = pos(o), w = Math.min(a.x + a.w, q.x + q.w) - Math.max(a.x, q.x), h = Math.min(a.y + a.h, q.y + q.h) - Math.max(a.y, q.y)
-      if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5) keep.add(o)
+      if (w > 0 && h > 0 && (w * h) / (q.w * q.h || 1) > 0.5 && (w * h) / (a.w * a.h || 1) <= 0.5) keep.add(o)
     }
     const zi = zOf(id), same = order.every((o) => o === id || (keep.has(o) ? zOf(o) > zi : zOf(o) < zi))
     if (same && !save) return
