@@ -212,7 +212,7 @@ export function Block({ id, className, style, children, sig, lift, ...rest }: { 
     const r0 = { x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }, x0 = e.clientX, y0 = e.clientY
     const others = [...can.querySelectorAll<HTMLElement>(':scope>.wslot')].filter((o) => o !== n).map((o) => ({ l: o.offsetLeft, t: o.offsetTop, r: o.offsetLeft + o.offsetWidth, b: o.offsetTop + o.offsetHeight }))
     const xs = [0, W, ...others.flatMap((o) => [o.l, o.r, o.l - GAP, o.r + GAP])], ys = [0, H, ...others.flatMap((o) => [o.t, o.b, o.t - GAP, o.b + GAP])]
-    const minW = MIN_W[id] ?? 200, minH = MIN_H[id] ?? 100
+    const minW = MIN_W[id] ?? 240, minH = MIN_H[id] ?? 100
     let cur = { ...r0 }
     n.classList.add('moving'); c.front(id, true); document.body.classList.add('blkDrag')
     const mv = (ev: PointerEvent) => {
