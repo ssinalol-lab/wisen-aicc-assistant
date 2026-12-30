@@ -4,6 +4,7 @@ import { clock, dur, fmt, hm, num, useApp } from '../lib'
 import type { Boot, LiveData } from '../types'
 import { Ic } from '../Ic'
 import Num from '../Num'
+import Servers from '../Servers'
 
 export const STATES: [string, string][] = [['AVAILABLE', 'var(--c1)'], ['ON_CONTACT', 'var(--c3)'], ['ACW', 'var(--c5)'], ['WORK', 'var(--c4)'], ['BREAK', 'var(--c6)'], ['MEAL', 'var(--c2)'], ['TRAINING', 'var(--c7)'], ['AWAY', 'var(--mute)'], ['MISSED', 'var(--badC)'], ['OFFLINE', 'var(--c0)']]
 export const stateColor = (s: string) => STATES.find(x => x[0] === s)?.[1] ?? 'var(--c0)'
@@ -39,7 +40,8 @@ export default function Dash() {
         <section className="card"><h2><Ic n="users" s={17} />상담사 상태<span className="sub">{live.agents.length}명</span></h2><Split parts={STATES.map(([k, c]) => ({ key: k, name: boot.catalog.labels.state[k], value: cnt(k), color: c })).filter(p => p.value || ['AVAILABLE', 'ON_CONTACT', 'ACW'].includes(p.key))} /></section>
         <section className="card"><h2><Ic n="spark" s={17} />AICC 처리 현황<span className="r"><Link to="/stats/aicc">자세히</Link></span></h2><div className="mini"><div><span>AI 요약</span><b><Num t={f('aiSum')} /></b></div><div><span>요약 생성률</span><b><Num t={f('aiSumRate')} /></b></div><div><span>위험 상담 감지</span><b><Num t={f('aiRisk')} /></b></div><div><span>부정 감정</span><b><Num t={f('aiNegRate')} /></b></div></div></section>
       </div>
-    </div></>
+    </div>
+    <section className="card"><h2><Ic n="cpu" s={17} />서버 자원<span className="sub">{live.serversFrom === 'CloudWatch' ? 'Amazon CloudWatch · 1분 평균' : live.serversFrom}</span>{(live.servers ?? []).some(x => x.status !== 'OK') && <span className="badge">{(live.servers ?? []).filter(x => x.status !== 'OK').length}</span>}<span className="r"><Link to="/events">경보 보기</Link></span></h2><Servers list={live.servers ?? []} /></section></>
 }
 /** 목표에 못 미치면 색과 함께 글자로도 알린다 */
 export const SlCell = ({ v, target }: { v: number | null; target: number }) => v == null ? <>–</> : <span className={'slc ' + (target - v >= 10 ? 'crit' : target - v >= 5 ? 'warn' : '')}>{v.toFixed(1)}%{target - v >= 5 && <small>{target - v >= 10 ? '경고' : '주의'}</small>}</span>

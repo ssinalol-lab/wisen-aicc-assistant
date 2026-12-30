@@ -25,7 +25,7 @@ export type Health = { component: string; name: string; status: string; note: st
 export type LiveData = {
   at: string; clock: Clock; total: (number | null)[]; totalKeys: string[]; concurrent: number
   queues: { id: string; now: QueueNow; today: (number | null)[] }[]; queueKeys: string[]; agents: { id: string; now: AgentNow; today: (number | null)[] }[]; agentKeys: string[]
-  hours: Record<string, (number | null)[]>; hourKeys: string[]; alarms: Alarm[]; events: Ev[]; health: Health[]
+  hours: Record<string, (number | null)[]>; hourKeys: string[]; alarms: Alarm[]; events: Ev[]; health: Health[]; servers: Server[]; serversFrom: string
 }
 export type Saved = { id: number; name: string; spec: Spec; owner: string; ownerName: string; share: 'PRIVATE' | 'CENTER' | 'ALL'; updatedAt: string }
 export type BoardItem = { id: string; name: string; spec: Spec; w: 1 | 2 }
@@ -37,3 +37,6 @@ export type Doc = Record<string, any> & { id: string }
 export type Widget = { id: string; type: string; x: number; y: number; w: number; h: number; title?: string; metric?: string; warn?: number | null; crit?: number | null; centers?: string[]; queues?: string[]; cols?: string[]; text?: string; size?: number; align?: string; src?: string; spec?: Spec; tone?: string; sort?: string; hideOff?: boolean }
 export type Page = { id: string; name: string; sec: number; widgets: Widget[] }
 export type Wall = Doc & { name: string; center: string; theme: string; ratio: string; rotate: boolean; notice: boolean; alert: boolean; from: string; to: string; on: boolean; pages: Page[] }
+
+/** 서버 자원(CloudWatch 사용률 %). 없는 값은 null */
+export type Server = { id: string; name: string; role: string; cpu: number | null; mem: number | null; gpu: number | null; gpuMem: number | null; disk: number | null; status: string; at: string }

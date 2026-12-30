@@ -3255,6 +3255,115 @@
 }
 }
 ]
+},
+{
+"id": "p2",
+"name": "서버 자원",
+"sec": 20,
+"widgets": [
+{
+"id": "text0_0",
+"type": "text",
+"x": 0,
+"y": 0,
+"w": 24,
+"h": 2,
+"title": "",
+"text": "서버 자원 현황",
+"size": 1.5
+},
+{
+"id": "clock24_0",
+"type": "clock",
+"x": 24,
+"y": 0,
+"w": 8,
+"h": 2,
+"title": ""
+},
+{
+"id": "servers0_2",
+"type": "servers",
+"x": 0,
+"y": 2,
+"w": 22,
+"h": 12,
+"title": "서버별 사용률 (CloudWatch 1분 평균)",
+"cols": [
+"cpu",
+"mem",
+"gpu",
+"disk"
+]
+},
+{
+"id": "gauge22_2",
+"type": "gauge",
+"x": 22,
+"y": 2,
+"w": 10,
+"h": 6,
+"title": "GPU 사용률 (평균)",
+"metric": "gpuUse",
+"warn": 80,
+"crit": 90
+},
+{
+"id": "kpi22_8",
+"type": "kpi",
+"x": 22,
+"y": 8,
+"w": 5,
+"h": 4,
+"title": "CPU 최고",
+"metric": "cpuMax",
+"warn": 80,
+"crit": 90
+},
+{
+"id": "kpi27_8",
+"type": "kpi",
+"x": 27,
+"y": 8,
+"w": 5,
+"h": 4,
+"title": "메모리 최고",
+"metric": "memMax",
+"warn": 80,
+"crit": 90
+},
+{
+"id": "alarms22_12",
+"type": "alarms",
+"x": 22,
+"y": 12,
+"w": 10,
+"h": 6,
+"title": "켜진 알림"
+},
+{
+"id": "kpi0_14",
+"type": "kpi",
+"x": 0,
+"y": 14,
+"w": 11,
+"h": 4,
+"title": "동시 통화",
+"metric": "concurrent"
+},
+{
+"id": "kpi11_14",
+"type": "kpi",
+"x": 11,
+"y": 14,
+"w": 11,
+"h": 4,
+"title": "회선 사용률",
+"metric": "lineUse",
+"warn": 70,
+"crit": 85
+}
+]
 }
 ]
 }

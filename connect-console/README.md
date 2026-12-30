@@ -67,6 +67,8 @@ java -jar backend/target/wisen-connect-console-0.1.0.jar   # http://localhost:80
 | `CC_TEAMS_WEBHOOK` | 알림을 보낼 Teams 주소 | 없음 |
 | `CC_TRUNK_LINES` | 전화 회선 수. 회선 사용률과 알림에 씀 | `120` |
 | `CC_HOOK_KEY` | CloudWatch·와탭 경보 수신 키 (`POST /api/cc/hooks/health`, `X-Hook-Key`) | 없음(수신 막음) |
+| `CC_RESOURCES` | 서버 자원: `sim` 모의 값, `cloudwatch` CloudWatch 지표 | `sim` |
+| `CC_CLOUDWATCH_REGION`, `CC_CLOUDWATCH_SERVERS` | 서버 자원을 읽을 리전과 서버 목록 (`id\|이름\|역할\|인스턴스ID\|gpu`를 쉼표로) | `ap-northeast-2`, 없음 |
 | `CC_ASSIST_URL` | 통화이력에서 Agent Assist를 여는 주소. `{contactId}`를 바꿔 넣음 | 없음 |
 
 AWS 키는 설정 파일에 두지 않습니다. 서버의 IAM 역할을 씁니다.
@@ -84,6 +86,18 @@ AWS 키는 설정 파일에 두지 않습니다. 서버의 IAM 역할을 씁니�
 시험 통화로 확인할 것: 아웃바운드 종료 사유(부재중·통화중·결번)가 기록에 어떻게 남는지, IVR 단계 속성, 통화 품질 점수. AWS 문서상 일반 전화는 상담사 쪽 품질 점수만 나오고 고객 쪽 점수는 앱·웹 통화에만 있습니다.
 
 API 호출 한도(초당 GetCurrentMetricData 5건, GetCurrentUserData 2건) 때문에 서버 안의 수집기 하나가 5초마다 부르고 모든 화면에 나눠 줍니다. 서버를 여러 대 띄우려면 수집기는 한 대에서만 돌게 해야 합니다(아직 넣지 않음).
+
+## 서버 자원 (CloudWatch)
+
+대시보드 맨 아래 카드와 전광판 위젯 '서버 자원'이 서버별 CPU·메모리·GPU·GPU 메모리·디스크 사용률을 보입니다. 80% 이상은 주의, 90% 이상은 경고입니다. GPU 메모리는 모델을 올려 두면 늘 높아 판단에서 뺍니다. 전광판 지표에는 서버 CPU 최고, 메모리 최고, GPU 사용률(평균)이 있습니다.
+
+`CC_RESOURCES=cloudwatch`이면 1분마다 `GetMetricData` 한 번으로 읽어 둡니다 (IAM 권한 `cloudwatch:GetMetricData`).
+
+- CPU: `AWS/EC2` `CPUUtilization`
+- 메모리·디스크·GPU: CloudWatch 에이전트(`CWAgent`)의 `mem_used_percent`, `disk_used_percent`, `nvidia_smi_utilization_gpu`, `nvidia_smi_memory_used`/`nvidia_smi_memory_total`
+- 에이전트 설정에 `"append_dimensions": {"InstanceId": "${aws:InstanceId}"}`와 `"aggregation_dimensions": [["InstanceId"]]`를 넣어 InstanceId 하나로 묶인 값을 남겨야 합니다.
+
+원인 분석은 CloudWatch·와탭 화면을 엽니다. 경보는 지금처럼 `CC_HOOK_KEY` 주소로 받습니다.
 
 ## 구조
 

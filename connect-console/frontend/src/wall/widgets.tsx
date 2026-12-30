@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { clock, fmt, hm, useApp, useNow, useQuery } from '../lib'
 import ReportView, { autoChart } from '../ReportView'
 import Num from '../Num'
+import ServerTable from '../Servers'
 import { stages, stateColor, STATES } from '../pages/Dash'
 import type { Doc, LiveData, Spec, Wall, Widget } from '../types'
 
@@ -13,11 +14,12 @@ export const WIDGETS: Record<string, { name: string; hint: string; w: number; h:
   kpi: { name: '숫자', hint: '지표 하나를 크게', w: 8, h: 4, init: { metric: 'waiting', warn: 5, crit: 10 } }, gauge: { name: '게이지', hint: '비율을 반원으로', w: 8, h: 6, init: { metric: 'sl', warn: 75, crit: 70 } },
   chart: { name: '그래프', hint: '항목과 지표를 골라서', w: 14, h: 8, init: { spec: { rows: ['hour'], series: null, metrics: ['answered', 'abandoned'], chart: 'stack', preset: 'today', filters: {} } } }, queues: { name: '상담그룹 표', hint: '그룹별 대기와 응대', w: 18, h: 9, init: { cols: ['waiting', 'oldest', 'available', 'offered', 'ansRate', 'sl'] } },
   agents: { name: '상담사 현황', hint: '상담사마다 한 칸', w: 20, h: 8, init: { hideOff: true } }, states: { name: '상담사 상태', hint: '상태별 인원', w: 12, h: 5 }, centers: { name: '센터 비교', hint: '센터별 오늘 실적', w: 18, h: 6, init: { cols: ['offered', 'answered', 'ansRate', 'sl', 'transferred'] } },
+  servers: { name: '서버 자원', hint: 'CPU·메모리·GPU·디스크', w: 16, h: 8 },
   alarms: { name: '켜진 알림', hint: '지금 주의·경고', w: 12, h: 6 }, flow: { name: '업무 단계', hint: '회선부터 AI 분석까지', w: 24, h: 3 }, notice: { name: '공지', hint: '운영 설정의 공지', w: 12, h: 5 }, clock: { name: '시계', hint: '날짜와 시각', w: 8, h: 2 }, text: { name: '글자', hint: '제목이나 안내 문구', w: 12, h: 2, init: { text: '제목', size: 1.5 } }, image: { name: '그림', hint: '로고나 안내 그림', w: 6, h: 3 },
 }
 type Now = { key: string; name: string; unit: string; dir: number }
 export const NOWS: Now[] = [{ key: 'waiting', name: '지금 대기 고객', unit: '명', dir: -1 }, { key: 'oldest', name: '가장 오래 기다린 시간', unit: '시계', dir: -1 }, { key: 'staffed', name: '근무 인원', unit: '명', dir: 1 }, { key: 'available', name: '수신 가능 상담사', unit: '명', dir: 1 }, { key: 'onContact', name: '통화 중 상담사', unit: '명', dir: 0 }, { key: 'acw', name: '후처리 상담사', unit: '명', dir: -1 },
-  ...[['BREAK', '휴식'], ['MEAL', '식사'], ['TRAINING', '교육'], ['WORK', '업무'], ['AWAY', '이석'], ['MISSED', '미응답']].map(([key, n]) => ({ key, name: n + ' 상담사', unit: '명', dir: -1 })), { key: 'concurrent', name: '동시 통화', unit: '건', dir: 0 }, { key: 'lineUse', name: '회선 사용률', unit: '%', dir: -1 }, { key: 'alarmsOn', name: '켜진 알림', unit: '건', dir: -1 }]
+  ...[['BREAK', '휴식'], ['MEAL', '식사'], ['TRAINING', '교육'], ['WORK', '업무'], ['AWAY', '이석'], ['MISSED', '미응답']].map(([key, n]) => ({ key, name: n + ' 상담사', unit: '명', dir: -1 })), { key: 'concurrent', name: '동시 통화', unit: '건', dir: 0 }, { key: 'lineUse', name: '회선 사용률', unit: '%', dir: -1 }, { key: 'cpuMax', name: '서버 CPU 최고', unit: '%', dir: -1 }, { key: 'memMax', name: '서버 메모리 최고', unit: '%', dir: -1 }, { key: 'gpuUse', name: 'GPU 사용률 (평균)', unit: '%', dir: -1 }, { key: 'alarmsOn', name: '켜진 알림', unit: '건', dir: -1 }]
 export const PER_QUEUE = ['waiting', 'oldest', 'staffed', 'available', 'onContact', 'acw'], QCOLS = ['waiting', 'oldest', 'staffed', 'available', 'onContact', 'acw', 'offered', 'answered', 'abandoned', 'ansRate', 'abdRate', 'sl', 'asa']
 export const useInfo = () => { const { boot } = useApp(); return (k: string): Now => NOWS.find(n => n.key === k) ?? boot.catalog.metrics.find(m => m.key === k) ?? { key: k, name: k, unit: '건', dir: 0 } }
 const show = (m: Now & { dec?: number }, v: number | null) => v == null ? '–' : m.unit === '시계' ? clock(v) : m.unit === '초' ? clock(v) : fmt({ unit: m.unit as '건', dec: m.dec ?? 0 }, v)
@@ -32,9 +34,10 @@ const nowValue = (live: LiveData, k: string, centers: string[], queues: string[]
   switch (k) {
     case 'waiting': return qs.reduce((n, x) => n + x.now.waiting, 0); case 'oldest': return Math.max(0, ...qs.map(x => x.now.waiting ? x.now.oldestSec + age : 0)); case 'staffed': return queues.length ? q('staffed') : ag.length - st('OFFLINE')
     case 'available': return queues.length ? q('available') : st('AVAILABLE'); case 'onContact': return queues.length ? q('onContact') : st('ON_CONTACT'); case 'acw': return queues.length ? q('acw') : st('ACW')
-    case 'concurrent': return centers.length ? st('ON_CONTACT') : live.concurrent; case 'lineUse': return live.concurrent / Math.max(1, boot.trunkLines) * 100; case 'alarmsOn': return live.alarms.filter(a => !centers.length || centers.includes(a.center_id)).length; default: return st(k)
+    case 'concurrent': return centers.length ? st('ON_CONTACT') : live.concurrent; case 'lineUse': return live.concurrent / Math.max(1, boot.trunkLines) * 100; case 'cpuMax': return mx(live, 'cpu'); case 'memMax': return mx(live, 'mem'); case 'gpuUse': { const g = (live.servers ?? []).flatMap(x => x.gpu == null ? [] : [x.gpu]); return g.length ? g.reduce((a, b) => a + b, 0) / g.length : null } case 'alarmsOn': return live.alarms.filter(a => !centers.length || centers.includes(a.center_id)).length; default: return st(k)
   }
 }
+const mx = (live: LiveData, k: 'cpu' | 'mem') => { const v = (live.servers ?? []).flatMap(x => x[k] == null ? [] : [x[k]!]); return v.length ? Math.max(...v) : null }
 /** 지금 값은 실시간 수신에서, 오늘 누적은 범위가 전체면 실시간 합계에서, 아니면 15초마다 통계로 */
 export function useValue(w: Widget, wall: Wall): number | null {
   const { boot, live } = useApp(), k = w.metric ?? 'waiting', isNow = NOWS.some(n => n.key === k), now = useNow(isNow && k === 'oldest' ? live?.at : undefined), sc = scope(w, wall, boot.me.centerId), i = live?.totalKeys.indexOf(k) ?? -1, useLive = !isNow && !sc.centers.length && !sc.queues.length && i >= 0
@@ -96,9 +99,13 @@ const Alarms = ({ w, wall, H }: P) => {
   const { boot, live } = useApp(); if (!live) return null; const sc = scope(w, wall, boot.me.centerId), l = live.alarms.filter(a => !sc.centers.length || !a.center_id || sc.centers.includes(a.center_id)), n = Math.max(1, Math.floor(H / 66))
   return l.length ? <ul className="wal">{l.slice(0, l.length > n ? n - 1 || 1 : n).map(a => <li key={a.id} className={a.level === 'CRIT' ? 'crit' : 'warn'}><em>{a.level === 'CRIT' ? '경고' : '주의'}</em><b>{a.target}</b><span>{a.text}</span><time>{hm(a.raised_at)}</time></li>)}{l.length > n && <li className="etc">그 밖에 {l.length - (n - 1 || 1)}건</li>}</ul> : <p className="wnone">켜진 알림이 없습니다</p>
 }
+const ServersW = ({ w, W, H }: P) => {
+  const { live } = useApp(); if (!live) return null; const l = live.servers ?? [], cols = (w.cols?.length ? w.cols : ['cpu', 'mem', 'gpu', 'disk']) as ('cpu')[], rh = H / (l.length + 1.3)
+  return <div className="wsrv"><ServerTable list={l} cols={cols} role={W / (cols.length + 2) > 260 && rh > 64} fs={Math.max(14, Math.min(26, rh * .42, W / (cols.length * 6 + 14)))} />{live.serversFrom && <small className="from">{live.serversFrom === 'CloudWatch' ? 'Amazon CloudWatch' : live.serversFrom}</small>}</div>
+}
 const FlowW = ({ H, W }: P) => { const { boot, live } = useApp(); if (!live) return null; return <ol className="wfl" style={{ fontSize: Math.min(H / 3.4, W / 46) }}>{stages(live, boot, '').map((s, i) => <li key={i} className={s.s}><b>{s.n}</b><em>{s.t}</em></li>)}</ol> }
 const Notice = ({ notices, H }: P) => notices.length ? <ul className="wno">{notices.slice(0, Math.max(1, Math.floor(H / 84))).map(n => <li key={n.id}>{n.level === '긴급' && <em>긴급</em>}<b>{n.title}</b><p>{n.text}</p></li>)}</ul> : <p className="wnone">지금 보일 공지가 없습니다</p>
 const Clock = ({ W, H }: P) => { const { live } = useApp(), now = useNow(live?.at), d = new Date(now || Date.now()), p = (n: number) => String(n).padStart(2, '0'); return <div className="wck" style={{ fontSize: Math.min(H * .56, W / 9.6) }}><span>{d.getMonth() + 1}월 {d.getDate()}일 ({'일월화수목금토'[d.getDay()]})</span><b>{p(d.getHours())}:{p(d.getMinutes())}:{p(d.getSeconds())}</b></div> }
 const Text = ({ w }: P) => <div className="wtx" style={{ fontSize: 28 * (w.size ?? 1), justifyContent: w.align === 'center' ? 'center' : w.align === 'right' ? 'flex-end' : 'flex-start', textAlign: (w.align ?? 'left') as 'left', color: w.tone ? `var(--${w.tone})` : undefined }}>{w.text}</div>
 const Image = ({ w }: P) => w.src?.startsWith('data:image/') ? <img src={w.src} alt={w.title ?? ''} /> : <p className="wnone">오른쪽에서 그림 파일을 골라 주세요</p>
-const BODY: Record<string, (p: P) => React.ReactNode> = { kpi: Kpi, gauge: Gauge, chart: Chart, queues: Queues, centers: Centers, agents: Agents, states: States, alarms: Alarms, flow: FlowW, notice: Notice, clock: Clock, text: Text, image: Image }
+const BODY: Record<string, (p: P) => React.ReactNode> = { kpi: Kpi, gauge: Gauge, chart: Chart, queues: Queues, centers: Centers, agents: Agents, states: States, alarms: Alarms, servers: ServersW, flow: FlowW, notice: Notice, clock: Clock, text: Text, image: Image }
