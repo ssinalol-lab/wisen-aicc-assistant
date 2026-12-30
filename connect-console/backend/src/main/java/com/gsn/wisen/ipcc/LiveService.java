@@ -31,14 +31,14 @@ public class LiveService {
     private static final Map<String, String> STATE = Map.of("AVAILABLE", "대기", "ON_CONTACT", "통화 시작", "ACW", "후처리", "BREAK", "휴식", "MEAL", "식사", "TRAINING", "교육", "AWAY", "이석", "WORK", "업무", "MISSED", "미응답", "OFFLINE", "로그아웃");
 
     public record Client(SseEmitter out, String center) {}
-    private final TelephonySource src; private final Directory dir; private final QueryService query; private final JdbcTemplate db; private final CcProps props; private final ObjectMapper om;
+    private final TelephonySource src; private final Directory dir; private final QueryService query; private final JdbcTemplate db; private final CcProps props; private final ObjectMapper om; private final ResourceSource res;
     private final List<Client> clients = new CopyOnWriteArrayList<>();
     private final Map<String, Object> payload = new ConcurrentHashMap<>();   // 조회 범위(센터) → 마지막 화면 값
     private final Map<String, AgentNow> prev = new HashMap<>();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private AlarmEngine alarms = new AlarmEngine(); private LocalDateTime last; private volatile String error; private volatile boolean ready;
 
-    public LiveService(TelephonySource src, Directory dir, QueryService query, JdbcTemplate db, CcProps props, ObjectMapper om) { this.src = src; this.dir = dir; this.query = query; this.db = db; this.props = props; this.om = om; }
+    public LiveService(TelephonySource src, Directory dir, QueryService query, JdbcTemplate db, CcProps props, ObjectMapper om, ResourceSource res) { this.res = res; this.src = src; this.dir = dir; this.query = query; this.db = db; this.props = props; this.om = om; }
 
     @PostConstruct void start() {
         try { src.syncDirectory(); } catch (RuntimeException e) { error = "목록 동기화 실패: " + e.getMessage(); log.error(error, e); }
@@ -154,6 +154,7 @@ public class LiveService {
         o.put("alarms", Rows.list(db, "select * from cc_alarm where cleared_at is null" + scope + " order by case when level='CRIT' then 0 else 1 end, raised_at desc fetch first 60 rows only", arg));
         o.put("events", Rows.list(db, "select * from cc_event where 1=1" + scope + " order by at desc, id desc fetch first 40 rows only", arg));
         o.put("health", Rows.list(db, "select * from cc_health order by sort_no"));
+        o.put("servers", res.servers(s.at(), s.concurrent())); o.put("serversFrom", res.mode());   // 서버 자원은 센터와 상관없이 같은 값
         return o;
     }
     private Map<String, Double[]> byKey(LocalDate d, String dim, List<String> m, Map<String, List<String>> f) {

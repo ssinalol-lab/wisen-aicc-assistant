@@ -43,6 +43,12 @@ cc:
   hook:
     # CloudWatch·와탭 경보를 받는 주소의 키. 비우면 수신을 막는다
     key: ${CC_HOOK_KEY:}
+  # 서버 자원(CPU·메모리·GPU·디스크): sim = 모의 값, cloudwatch = CloudWatch 지표 (README "서버 자원")
+  resources: ${CC_RESOURCES:sim}
+  cloudwatch:
+    region: ${CC_CLOUDWATCH_REGION:ap-northeast-2}
+    # id|이름|역할|인스턴스ID|gpu 를 쉼표로 잇는다. 예: gw-1|AI 연동 G/W 1|음성 중계|i-0abc...,gpu-1|sLLM GPU 1|요약|i-0def...|gpu
+    servers: ${CC_CLOUDWATCH_SERVERS:}
   assist:
     # Agent Assist 결합: 통화이력에서 여는 주소. {contactId} 를 바꿔 넣는다
     url: ${CC_ASSIST_URL:}
