@@ -1,0 +1,1966 @@
+{
+ "dims": [
+  {
+   "key": "year",
+   "name": "연도",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "quarter",
+   "name": "분기",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "month",
+   "name": "월",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "week",
+   "name": "주",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "day",
+   "name": "일",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "dow",
+   "name": "요일",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "hour",
+   "name": "시간대",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "min30",
+   "name": "30분 단위",
+   "group": "기간",
+   "state": true,
+   "time": true
+  },
+  {
+   "key": "min15",
+   "name": "15분 단위",
+   "group": "기간",
+   "state": false,
+   "time": true
+  },
+  {
+   "key": "min1",
+   "name": "1분 단위",
+   "group": "기간",
+   "state": false,
+   "time": true
+  },
+  {
+   "key": "center",
+   "name": "센터",
+   "group": "조직",
+   "state": true,
+   "time": false
+  },
+  {
+   "key": "team",
+   "name": "팀",
+   "group": "조직",
+   "state": true,
+   "time": false
+  },
+  {
+   "key": "agent",
+   "name": "상담사",
+   "group": "조직",
+   "state": true,
+   "time": false
+  },
+  {
+   "key": "queue",
+   "name": "상담그룹(스킬)",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "dnis",
+   "name": "대표번호",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "channel",
+   "name": "채널",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "method",
+   "name": "호 유형",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "ctype",
+   "name": "상담유형",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "outcome",
+   "name": "처리 결과",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "ivrStage",
+   "name": "IVR 단계",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "waitBand",
+   "name": "대기시간 구간",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "xferTo",
+   "name": "전환 받은 그룹",
+   "group": "상담",
+   "state": false,
+   "time": false
+  },
+  {
+   "key": "xferCenter",
+   "name": "전환 받은 센터",
+   "group": "상담",
+   "state": false,
+   "time": false
+  }
+ ],
+ "metrics": [
+  {
+   "key": "ivrIn",
+   "name": "총 인입호",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "ivrIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "대표번호로 들어온 모든 전화. IVR에서 끝난 전화 포함",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "offered",
+   "name": "상담사 연결 요청호",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "offered"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "IVR을 지나 상담그룹 대기열에 들어온 전화. 응답률·포기율·SL의 기준",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "answered",
+   "name": "응답호",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "answered"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "대기열에서 상담사와 연결된 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "abandoned",
+   "name": "포기호(대기 중)",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "abandoned"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "상담사를 기다리다 끊은 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "ivrAbd",
+   "name": "포기호(IVR 중)",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "ivrAbd"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "IVR 안내 도중 끊은 전화. 마지막 단계는 IVR 단계 항목으로 구분",
+   "src": "상담 기록의 IVR 단계 속성"
+  },
+  {
+   "key": "selfDone",
+   "name": "IVR 자체 완결",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "selfDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담사 연결 없이 IVR에서 처리가 끝난 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "ansRate",
+   "name": "응답률",
+   "cat": "호 처리",
+   "unit": "%",
+   "num": [
+    "answered"
+   ],
+   "den": [
+    "offered"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "응답호 ÷ 상담사 연결 요청호 × 100",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "abdRate",
+   "name": "포기율",
+   "cat": "호 처리",
+   "unit": "%",
+   "num": [
+    "abandoned"
+   ],
+   "den": [
+    "offered"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "포기호(대기 중) ÷ 상담사 연결 요청호 × 100",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "sl",
+   "name": "서비스레벨(SL)",
+   "cat": "호 처리",
+   "unit": "%",
+   "num": [
+    "ansInSl"
+   ],
+   "den": [
+    "answered",
+    "abdOverSl"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "기준시간 안 응답호 ÷ (응답호 + 기준시간을 넘겨 포기한 호) × 100. 기준시간은 화면에서 바꿀 수 있음(기본 30초). Amazon Connect 기본 SL과 산식이 달라 상담 기록으로 직접 계산",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "ansInSl",
+   "name": "기준시간 안 응답호",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "ansInSl"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "SL 기준시간 안에 상담사와 연결된 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "transferred",
+   "name": "호전환",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "transferred"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "다른 상담사나 상담그룹으로 넘긴 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "handled",
+   "name": "상담 처리 건수",
+   "cat": "호 처리",
+   "unit": "건",
+   "num": [
+    "handled"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담사가 실제로 통화한 전체 건수(인바운드·아웃바운드·콜백)",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "asa",
+   "name": "평균 대기시간(ASA)",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "waitAns"
+   ],
+   "den": [
+    "answered"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "응답호의 대기열 대기시간 합 ÷ 응답호",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "waitAll",
+   "name": "총 대기시간",
+   "cat": "시간",
+   "unit": "시간",
+   "num": [
+    "waitAll"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "대기열에 들어온 모든 전화의 대기시간 합",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "waitMax",
+   "name": "최장 대기시간",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "waitMax"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "max",
+   "desc": "가장 오래 기다린 전화의 대기시간",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "talk",
+   "name": "총 통화시간",
+   "cat": "시간",
+   "unit": "시간",
+   "num": [
+    "talk"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "보류를 뺀 통화시간 합",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "att",
+   "name": "평균 통화시간",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "talk"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "총 통화시간 ÷ 상담 처리 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "holdAvg",
+   "name": "평균 보류시간",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "hold"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "보류시간 합 ÷ 상담 처리 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "acwAvg",
+   "name": "평균 후처리시간(ACW)",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "acw"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "후처리시간 합 ÷ 상담 처리 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "aht",
+   "name": "평균 처리시간(AHT)",
+   "cat": "시간",
+   "unit": "초",
+   "num": [
+    "talk",
+    "hold",
+    "acw"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "(통화 + 보류 + 후처리) ÷ 상담 처리 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "reIn",
+   "name": "재인입호",
+   "cat": "재인입·품질",
+   "unit": "건",
+   "num": [
+    "reIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "같은 고객이 기준 기간(기본 24시간) 안에 다시 건 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "reInRate",
+   "name": "재인입률",
+   "cat": "재인입·품질",
+   "unit": "%",
+   "num": [
+    "reIn"
+   ],
+   "den": [
+    "offered"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "재인입호 ÷ 상담사 연결 요청호 × 100",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "fcr",
+   "name": "첫 통화 해결률(FCR)",
+   "cat": "재인입·품질",
+   "unit": "%",
+   "num": [
+    "answered",
+    "-repeated"
+   ],
+   "den": [
+    "answered"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "기준 기간 안에 같은 고객이 다시 걸지 않은 응답호 ÷ 응답호 × 100. 최근 기준 기간의 값은 아직 확정 전",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "quality",
+   "name": "통화 품질 점수",
+   "cat": "재인입·품질",
+   "unit": "점",
+   "num": [
+    "qualSum"
+   ],
+   "den": [
+    "qualCnt"
+   ],
+   "scale": 1,
+   "dec": 2,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "통화별 품질 점수(1~5)의 평균. 일반 전화는 상담사 쪽 구간 점수만 제공되고, 고객 쪽 점수는 앱·웹 통화에만 있음",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "qualLow",
+   "name": "저품질 통화",
+   "cat": "재인입·품질",
+   "unit": "건",
+   "num": [
+    "qualLow"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "품질 점수가 3.5점보다 낮은 통화",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "obTry",
+   "name": "아웃바운드 시도",
+   "cat": "아웃바운드·콜백",
+   "unit": "건",
+   "num": [
+    "obTry"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담사가 건 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "obConn",
+   "name": "아웃바운드 연결",
+   "cat": "아웃바운드·콜백",
+   "unit": "건",
+   "num": [
+    "obConn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "고객과 연결된 아웃바운드 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "obRate",
+   "name": "아웃바운드 연결률",
+   "cat": "아웃바운드·콜백",
+   "unit": "%",
+   "num": [
+    "obConn"
+   ],
+   "den": [
+    "obTry"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "아웃바운드 연결 ÷ 아웃바운드 시도 × 100",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "cbReq",
+   "name": "콜백 요청",
+   "cat": "아웃바운드·콜백",
+   "unit": "건",
+   "num": [
+    "cbReq"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "대기 중 콜백을 남긴 전화",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "cbDone",
+   "name": "콜백 처리",
+   "cat": "아웃바운드·콜백",
+   "unit": "건",
+   "num": [
+    "cbDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "콜백으로 고객과 연결된 건",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "cbRate",
+   "name": "콜백 처리율",
+   "cat": "아웃바운드·콜백",
+   "unit": "%",
+   "num": [
+    "cbDone"
+   ],
+   "den": [
+    "cbTry"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "콜백 처리 ÷ 콜백 시도 × 100",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "login",
+   "name": "로그인 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "login"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "로그인부터 로그아웃까지의 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "occupancy",
+   "name": "점유율",
+   "cat": "상담사 상태",
+   "unit": "%",
+   "num": [
+    "talk",
+    "hold",
+    "acw"
+   ],
+   "den": [
+    "login",
+    "-aux"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "(통화 + 보류 + 후처리) ÷ (로그인 − 휴식·식사·교육·이석·업무) × 100",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "avail",
+   "name": "대기(수신 가능) 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "login",
+    "-aux",
+    "-talk",
+    "-hold",
+    "-acw"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "전화를 기다린 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "stBreak",
+   "name": "휴식 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "stBreak"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "휴식 상태 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "stMeal",
+   "name": "식사 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "stMeal"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "식사 상태 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "stTrain",
+   "name": "교육 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "stTrain"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "교육 상태 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "stAway",
+   "name": "이석 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "stAway"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "이석·미응답 상태 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "stWork",
+   "name": "업무 시간",
+   "cat": "상담사 상태",
+   "unit": "시간",
+   "num": [
+    "stWork"
+   ],
+   "den": [],
+   "scale": 0.0002777777777777778,
+   "dec": 1,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "메일·채팅 등 전화 외 업무 상태 시간",
+   "src": "상담사 이벤트 + 상담 기록"
+  },
+  {
+   "key": "aiSum",
+   "name": "AI 요약 건수",
+   "cat": "AICC",
+   "unit": "건",
+   "num": [
+    "aiSum"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "통화 종료 뒤 AI 요약이 만들어진 건수",
+   "src": "WiseN Agent Assist"
+  },
+  {
+   "key": "aiSumRate",
+   "name": "AI 요약 생성률",
+   "cat": "AICC",
+   "unit": "%",
+   "num": [
+    "aiSum"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "AI 요약 건수 ÷ 상담 처리 건수 × 100",
+   "src": "WiseN Agent Assist"
+  },
+  {
+   "key": "aiRisk",
+   "name": "위험 상담 감지",
+   "cat": "AICC",
+   "unit": "건",
+   "num": [
+    "aiRisk"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "폭언·민원 위험이 감지된 상담",
+   "src": "WiseN Agent Assist"
+  },
+  {
+   "key": "aiNegRate",
+   "name": "부정 감정 비율",
+   "cat": "AICC",
+   "unit": "%",
+   "num": [
+    "aiNeg"
+   ],
+   "den": [
+    "handled"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "고객 감정이 부정으로 분석된 상담 ÷ 상담 처리 건수 × 100",
+   "src": "WiseN Agent Assist"
+  },
+  {
+   "key": "allIn",
+   "name": "전체 접수(모든 채널)",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "allIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "전화 인입과 채팅·메일 접수를 더한 건수",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "allDone",
+   "name": "전체 처리(모든 채널)",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "allDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담 처리 건수와 채팅·메일 처리 건수를 더한 값",
+   "src": "상담 기록(CTR)"
+  },
+  {
+   "key": "txtIn",
+   "name": "채팅·메일 접수",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "txtIn"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "채팅과 메일로 들어온 문의",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtDone",
+   "name": "채팅·메일 처리",
+   "cat": "채널",
+   "unit": "건",
+   "num": [
+    "txtDone"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담사가 답변을 마친 채팅·메일",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtRate",
+   "name": "채팅·메일 처리율",
+   "cat": "채널",
+   "unit": "%",
+   "num": [
+    "txtDone"
+   ],
+   "den": [
+    "txtIn"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "채팅·메일 처리 ÷ 채팅·메일 접수 × 100",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtWaitAvg",
+   "name": "평균 첫 응답시간",
+   "cat": "채널",
+   "unit": "초",
+   "num": [
+    "txtWait"
+   ],
+   "den": [
+    "txtDone"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "접수부터 상담사의 첫 답변까지 걸린 시간의 평균",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "txtAht",
+   "name": "채팅·메일 평균 처리시간",
+   "cat": "채널",
+   "unit": "초",
+   "num": [
+    "txtSec"
+   ],
+   "den": [
+    "txtDone"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "첫 답변부터 처리 완료까지의 평균",
+   "src": "채팅·메일 시스템 연동"
+  },
+  {
+   "key": "latency",
+   "name": "평균 지연",
+   "cat": "재인입·품질",
+   "unit": "ms",
+   "num": [
+    "latSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "통화 음성이 전달되는 데 걸린 평균 시간",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "jitter",
+   "name": "평균 지터",
+   "cat": "재인입·품질",
+   "unit": "ms",
+   "num": [
+    "jitSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "음성 패킷 도착 간격의 흔들림",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "loss",
+   "name": "평균 패킷 손실률",
+   "cat": "재인입·품질",
+   "unit": "%",
+   "num": [
+    "lossSum"
+   ],
+   "den": [
+    "netCnt"
+   ],
+   "scale": 1,
+   "dec": 2,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "전달되지 못한 음성 패킷 비율의 평균",
+   "src": "상담 기록의 QualityMetrics"
+  },
+  {
+   "key": "csatSent",
+   "name": "만족도 조사 발송",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatSent"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "상담이 끝난 뒤 만족도 조사를 연결하거나 보낸 건수",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatCnt",
+   "name": "만족도 응답",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatCnt"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": 0,
+   "agg": "sum",
+   "desc": "고객이 점수를 남긴 건수",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatRate",
+   "name": "만족도 응답률",
+   "cat": "고객 만족도",
+   "unit": "%",
+   "num": [
+    "csatCnt"
+   ],
+   "den": [
+    "csatSent"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "만족도 응답 ÷ 조사 발송 × 100",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csat",
+   "name": "만족도 점수(CSAT)",
+   "cat": "고객 만족도",
+   "unit": "점",
+   "num": [
+    "csatSum"
+   ],
+   "den": [
+    "csatCnt"
+   ],
+   "scale": 1,
+   "dec": 2,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "고객이 남긴 1~5점의 평균",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatGood",
+   "name": "만족 비율(4점 이상)",
+   "cat": "고객 만족도",
+   "unit": "%",
+   "num": [
+    "csatHigh"
+   ],
+   "den": [
+    "csatCnt"
+   ],
+   "scale": 100,
+   "dec": 1,
+   "dir": 1,
+   "agg": "sum",
+   "desc": "4점과 5점 응답 ÷ 전체 응답 × 100",
+   "src": "만족도 조사 결과"
+  },
+  {
+   "key": "csatLow",
+   "name": "불만족 응답(2점 이하)",
+   "cat": "고객 만족도",
+   "unit": "건",
+   "num": [
+    "csatLow"
+   ],
+   "den": [],
+   "scale": 1,
+   "dec": 0,
+   "dir": -1,
+   "agg": "sum",
+   "desc": "1점과 2점 응답. 상담 내용을 확인할 대상",
+   "src": "만족도 조사 결과"
+  }
+ ],
+ "stateMeasures": [
+  "login",
+  "aux",
+  "stBreak",
+  "stMeal",
+  "stTrain",
+  "stAway",
+  "stWork"
+ ],
+ "standard": [
+  {
+   "id": "call-day",
+   "group": "콜 처리",
+   "name": "콜 처리 현황",
+   "desc": "기간별 인입·응답·포기와 서비스레벨",
+   "spec": {
+    "rows": [
+     "day"
+    ],
+    "series": null,
+    "metrics": [
+     "ivrIn",
+     "offered",
+     "answered",
+     "abandoned",
+     "ansRate",
+     "sl",
+     "asa"
+    ],
+    "chart": "line",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "call-hour",
+   "group": "콜 처리",
+   "name": "시간대별 현황",
+   "desc": "몰리는 시간대와 그때의 응대 수준",
+   "spec": {
+    "rows": [
+     "hour"
+    ],
+    "series": null,
+    "metrics": [
+     "offered",
+     "answered",
+     "abandoned",
+     "ansRate",
+     "sl",
+     "asa"
+    ],
+    "chart": "bar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "call-heat",
+   "group": "콜 처리",
+   "name": "요일 × 시간대",
+   "desc": "인력 배치에 쓰는 인입 밀도",
+   "spec": {
+    "rows": [
+     "dow"
+    ],
+    "series": "hour",
+    "metrics": [
+     "offered"
+    ],
+    "chart": "heat",
+    "preset": "last90",
+    "filters": {}
+   }
+  },
+  {
+   "id": "channel",
+   "group": "콜 처리",
+   "name": "채널별 현황",
+   "desc": "전화·채팅·메일 접수와 처리",
+   "spec": {
+    "rows": [
+     "channel"
+    ],
+    "series": null,
+    "metrics": [
+     "allIn",
+     "allDone"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "channel-day",
+   "group": "콜 처리",
+   "name": "채널별 추이",
+   "desc": "채널마다 날짜별 접수 건수",
+   "spec": {
+    "rows": [
+     "day"
+    ],
+    "series": "channel",
+    "metrics": [
+     "allIn"
+    ],
+    "chart": "stack",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "text",
+   "group": "콜 처리",
+   "name": "채팅·메일 응대",
+   "desc": "첫 응답과 처리시간",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "txtIn",
+     "txtDone",
+     "txtRate",
+     "txtWaitAvg",
+     "txtAht"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "channel": [
+      "CHAT",
+      "MAIL"
+     ]
+    }
+   }
+  },
+  {
+   "id": "sl-queue",
+   "group": "서비스레벨",
+   "name": "상담그룹별 서비스레벨",
+   "desc": "상담그룹마다 목표를 지키는지",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "sl",
+     "offered",
+     "answered",
+     "abandoned",
+     "ansInSl",
+     "asa",
+     "waitMax"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "sl-trend",
+   "group": "서비스레벨",
+   "name": "서비스레벨 추이",
+   "desc": "상담그룹별 주간 서비스레벨 변화",
+   "spec": {
+    "rows": [
+     "week"
+    ],
+    "series": "queue",
+    "metrics": [
+     "sl"
+    ],
+    "chart": "line",
+    "preset": "last90",
+    "filters": {}
+   }
+  },
+  {
+   "id": "skill",
+   "group": "스킬·라우팅",
+   "name": "스킬별 업무 부하",
+   "desc": "스킬별 인입·처리와 처리시간",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "handled",
+     "offered",
+     "answered",
+     "ansRate",
+     "abdRate",
+     "aht",
+     "fcr"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "skill-agent",
+   "group": "스킬·라우팅",
+   "name": "상담사 × 스킬 활용",
+   "desc": "여러 스킬을 가진 상담사가 어떤 전화를 받는지",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": "queue",
+    "metrics": [
+     "handled"
+    ],
+    "chart": "heat",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "xfer-queue",
+   "group": "스킬·라우팅",
+   "name": "상담그룹 간 호전환",
+   "desc": "어느 그룹에서 어느 그룹으로 넘기는지",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": "xferTo",
+    "metrics": [
+     "transferred"
+    ],
+    "chart": "heat",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "xfer-center",
+   "group": "스킬·라우팅",
+   "name": "센터 간 호전환",
+   "desc": "본사·도급센터·외부 번호 사이의 전환",
+   "spec": {
+    "rows": [
+     "center"
+    ],
+    "series": "xferCenter",
+    "metrics": [
+     "transferred"
+    ],
+    "chart": "heat",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "agent",
+   "group": "상담사",
+   "name": "상담사별 실적",
+   "desc": "상담사별 처리 건수와 처리시간",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "handled",
+     "answered",
+     "obConn",
+     "att",
+     "acwAvg",
+     "aht",
+     "fcr",
+     "quality"
+    ],
+    "chart": "table",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "agent-state",
+   "group": "상담사",
+   "name": "상담사 상태 시간",
+   "desc": "로그인 시간과 상태별 시간",
+   "spec": {
+    "rows": [
+     "team",
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "login",
+     "occupancy",
+     "avail",
+     "stWork",
+     "stBreak",
+     "stMeal",
+     "stTrain",
+     "stAway"
+    ],
+    "chart": "table",
+    "preset": "last7",
+    "filters": {}
+   }
+  },
+  {
+   "id": "center",
+   "group": "상담사",
+   "name": "센터 비교",
+   "desc": "본사와 도급센터 비교",
+   "spec": {
+    "rows": [
+     "center"
+    ],
+    "series": null,
+    "metrics": [
+     "ansRate",
+     "sl",
+     "offered",
+     "answered",
+     "handled",
+     "aht",
+     "occupancy",
+     "fcr"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "team",
+   "group": "상담사",
+   "name": "팀별 실적",
+   "desc": "팀별 처리 건수와 처리시간",
+   "spec": {
+    "rows": [
+     "team"
+    ],
+    "series": null,
+    "metrics": [
+     "handled",
+     "aht",
+     "acwAvg",
+     "occupancy",
+     "fcr",
+     "quality"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "abd-stage",
+   "group": "포기호",
+   "name": "포기 발생 구간",
+   "desc": "IVR 어느 단계, 대기 중 어디에서 끊는지",
+   "spec": {
+    "rows": [
+     "ivrStage"
+    ],
+    "series": null,
+    "metrics": [
+     "ivrAbd",
+     "abandoned"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "outcome": [
+      "IVR_ABANDON",
+      "QUEUE_ABANDON"
+     ]
+    }
+   }
+  },
+  {
+   "id": "abd-wait",
+   "group": "포기호",
+   "name": "대기시간 구간별 포기",
+   "desc": "얼마나 기다리면 포기하는지",
+   "spec": {
+    "rows": [
+     "waitBand"
+    ],
+    "series": null,
+    "metrics": [
+     "abandoned",
+     "answered",
+     "abdRate"
+    ],
+    "chart": "bar",
+    "preset": "last30",
+    "filters": {
+     "method": [
+      "INBOUND"
+     ],
+     "outcome": [
+      "QUEUE_ABANDON",
+      "ANSWERED"
+     ]
+    }
+   }
+  },
+  {
+   "id": "abd-queue",
+   "group": "포기호",
+   "name": "상담그룹별 포기율",
+   "desc": "포기율이 높은 상담그룹",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "abdRate",
+     "abandoned",
+     "offered"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "ivr",
+   "group": "IVR·대표번호",
+   "name": "대표번호별 IVR 현황",
+   "desc": "대표번호별 자체 완결과 상담사 연결",
+   "spec": {
+    "rows": [
+     "dnis"
+    ],
+    "series": null,
+    "metrics": [
+     "ivrIn",
+     "selfDone",
+     "ivrAbd",
+     "offered"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "outbound",
+   "group": "아웃바운드·콜백",
+   "name": "아웃바운드 실적",
+   "desc": "시도·연결 건수와 연결률",
+   "spec": {
+    "rows": [
+     "week"
+    ],
+    "series": null,
+    "metrics": [
+     "obTry",
+     "obConn",
+     "obRate",
+     "cbReq",
+     "cbDone",
+     "cbRate"
+    ],
+    "chart": "bar",
+    "preset": "last90",
+    "filters": {}
+   }
+  },
+  {
+   "id": "ob-result",
+   "group": "아웃바운드·콜백",
+   "name": "아웃바운드 결과",
+   "desc": "연결되지 않은 이유",
+   "spec": {
+    "rows": [
+     "outcome"
+    ],
+    "series": null,
+    "metrics": [
+     "obTry"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "method": [
+      "OUTBOUND"
+     ]
+    }
+   }
+  },
+  {
+   "id": "fcr",
+   "group": "재인입·품질",
+   "name": "재인입과 FCR",
+   "desc": "업무별로 한 번에 해결되는지",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "fcr",
+     "reIn",
+     "reInRate",
+     "answered"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "retype",
+   "group": "재인입·품질",
+   "name": "재인입이 잦은 상담유형",
+   "desc": "상담이 다시 생기는 원인 찾기",
+   "spec": {
+    "rows": [
+     "ctype"
+    ],
+    "series": null,
+    "metrics": [
+     "reIn",
+     "reInRate",
+     "fcr",
+     "answered"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "method": [
+      "INBOUND"
+     ],
+     "outcome": [
+      "ANSWERED"
+     ]
+    }
+   }
+  },
+  {
+   "id": "quality",
+   "group": "재인입·품질",
+   "name": "통화 품질 추이",
+   "desc": "통화 품질 점수와 저품질 통화",
+   "spec": {
+    "rows": [
+     "day"
+    ],
+    "series": null,
+    "metrics": [
+     "quality",
+     "qualLow",
+     "handled"
+    ],
+    "chart": "line",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "quality-agent",
+   "group": "재인입·품질",
+   "name": "상담사별 통화 품질",
+   "desc": "지연·지터·패킷 손실이 큰 자리 찾기",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "quality",
+     "latency",
+     "jitter",
+     "loss",
+     "qualLow"
+    ],
+    "chart": "table",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "quality-hour",
+   "group": "재인입·품질",
+   "name": "시간대별 통화 품질",
+   "desc": "품질이 나빠지는 시간대",
+   "spec": {
+    "rows": [
+     "hour"
+    ],
+    "series": null,
+    "metrics": [
+     "quality",
+     "latency",
+     "loss"
+    ],
+    "chart": "line",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-queue",
+   "group": "고객 만족도",
+   "name": "상담그룹별 만족도",
+   "desc": "업무별 만족도와 응답률",
+   "spec": {
+    "rows": [
+     "queue"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatCnt",
+     "csatRate",
+     "csatLow"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-agent",
+   "group": "고객 만족도",
+   "name": "상담사별 만족도",
+   "desc": "상담사별 점수와 불만족 응답",
+   "spec": {
+    "rows": [
+     "agent"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatCnt",
+     "csatLow"
+    ],
+    "chart": "table",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "csat-trend",
+   "group": "고객 만족도",
+   "name": "만족도 추이",
+   "desc": "주별 만족도 변화",
+   "spec": {
+    "rows": [
+     "week"
+    ],
+    "series": null,
+    "metrics": [
+     "csat",
+     "csatGood",
+     "csatRate"
+    ],
+    "chart": "line",
+    "preset": "last90",
+    "filters": {}
+   }
+  },
+  {
+   "id": "aicc",
+   "group": "AICC",
+   "name": "AICC 처리 현황",
+   "desc": "AI 요약·위험 감지·감정 분석 결과",
+   "spec": {
+    "rows": [
+     "day"
+    ],
+    "series": null,
+    "metrics": [
+     "aiSum",
+     "aiSumRate",
+     "aiRisk",
+     "aiNegRate"
+    ],
+    "chart": "line",
+    "preset": "last30",
+    "filters": {}
+   }
+  },
+  {
+   "id": "ctype",
+   "group": "AICC",
+   "name": "상담유형 분포",
+   "desc": "AI가 분류한 상담유형별 건수와 처리시간",
+   "spec": {
+    "rows": [
+     "ctype"
+    ],
+    "series": null,
+    "metrics": [
+     "handled",
+     "aht",
+     "aiNegRate"
+    ],
+    "chart": "hbar",
+    "preset": "last30",
+    "filters": {
+     "method": [
+      "INBOUND"
+     ],
+     "outcome": [
+      "ANSWERED"
+     ]
+    }
+   }
+  }
+ ],
+ "labels": {
+  "method": {
+   "INBOUND": "인바운드",
+   "OUTBOUND": "아웃바운드",
+   "CALLBACK": "콜백",
+   "TRANSFER": "호전환 수신",
+   "CHAT": "채팅",
+   "MAIL": "메일"
+  },
+  "outcome": {
+   "ANSWERED": "상담사 응답",
+   "QUEUE_ABANDON": "대기 중 포기",
+   "IVR_ABANDON": "IVR 중 포기",
+   "SELF": "IVR 자체 완결",
+   "CONNECTED": "고객 연결",
+   "NO_ANSWER": "부재중",
+   "BUSY": "통화중",
+   "INVALID": "결번",
+   "REJECTED": "수신 거절",
+   "DONE": "처리 완료",
+   "TXT_LEFT": "응대 전 종료"
+  },
+  "waitBand": {
+   "0": "0~10초",
+   "1": "11~20초",
+   "2": "21~30초",
+   "3": "31~60초",
+   "4": "61~120초",
+   "5": "120초 초과"
+  },
+  "dow": {
+   "1": "월",
+   "2": "화",
+   "3": "수",
+   "4": "목",
+   "5": "금",
+   "6": "토",
+   "7": "일"
+  },
+  "state": {
+   "AVAILABLE": "대기",
+   "ON_CONTACT": "통화",
+   "ACW": "후처리",
+   "BREAK": "휴식",
+   "MEAL": "식사",
+   "TRAINING": "교육",
+   "AWAY": "이석",
+   "WORK": "업무",
+   "MISSED": "미응답",
+   "OFFLINE": "로그아웃"
+  },
+  "none": {
+   "agent": "상담사 연결 전",
+   "team": "상담사 연결 전",
+   "queue": "상담그룹 연결 전",
+   "ctype": "분류 없음",
+   "ivrStage": "해당 없음",
+   "dnis": "번호 없음",
+   "waitBand": "대기 없음",
+   "center": "미지정",
+   "xferTo": "전환 안 함",
+   "xferCenter": "전환 안 함"
+  },
+  "channel": {
+   "VOICE": "전화",
+   "CHAT": "채팅",
+   "MAIL": "메일"
+  },
+  "xferTo": {
+   "EXT": "외부 번호"
+  },
+  "xferCenter": {
+   "EXT": "외부 번호"
+  }
+ }
+}
