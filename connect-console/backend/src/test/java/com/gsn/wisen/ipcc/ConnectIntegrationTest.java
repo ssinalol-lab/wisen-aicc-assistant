@@ -31,16 +31,19 @@ class ConnectIntegrationTest {
     @DynamicPropertySource static void props(DynamicPropertyRegistry r) throws Exception {
         System.setProperty("aws.cborEnabled", "false"); System.setProperty("aws.accessKeyId", "test"); System.setProperty("aws.secretAccessKey", "test");
         aws = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0); aws.createContext("/", x -> {
-            String in = new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), out = answer(x.getRequestURI().getPath(), Objects.toString(x.getRequestHeaders().getFirst("X-Amz-Target"), ""), in); byte[] b = out.getBytes(StandardCharsets.UTF_8);
+            String in = new String(x.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), out; try { out = answer(x.getRequestURI().getPath(), Objects.toString(x.getRequestHeaders().getFirst("X-Amz-Target"), ""), in); } catch (Exception e) { System.out.println("흉내 서버: " + e); throw e; } byte[] b = out.getBytes(StandardCharsets.UTF_8);
             x.getResponseHeaders().add("Content-Type", x.getRequestHeaders().containsKey("X-Amz-Target") ? "application/x-amz-json-1.1" : "application/json"); x.sendResponseHeaders(200, b.length); x.getResponseBody().write(b); x.close(); });
         aws.start(); String url = "http://127.0.0.1:" + aws.getAddress().getPort();
         r.add("cc.source", () -> "connect"); r.add("cc.connect.instance-id", () -> "i-1"); r.add("cc.connect.endpoint", () -> url); r.add("cc.connect.kinesis-endpoint", () -> url); r.add("cc.connect.ctr-stream", () -> "ctr"); r.add("cc.connect.customer-salt", () -> "s");
+        FakeLake.fill(); r.add("cc.wfm.database", () -> "lake"); r.add("cc.wfm.athena-endpoint", () -> url); r.add("cc.wfm.output", () -> "s3://x/"); r.add("cc.connect.access-url", () -> "https://sso.example/connect");
         r.add("cc.tick-ms", () -> "200"); r.add("cc.hook.key", () -> "hook"); r.add("spring.datasource.url", () -> "jdbc:h2:mem:t;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1");
     }
     @AfterAll static void stop() { aws.stop(0); }
 
     private static String answer(String path, String target, String in) {
-        double ago = Instant.now().getEpochSecond() - 45;
+        double ago = Instant.now().getEpochSecond() - 45; if (path.startsWith("/query-executions")) return FakeLake.answer(path, in); if (path.startsWith("/scheduling/")) return FakeLake.timeOff(path, in);
+        if (path.startsWith("/instance/")) return "{\"Instance\":{\"Id\":\"i-1\",\"Arn\":\"arn:aws:connect:ap-northeast-2:1:instance/i-1\"}}";
+        if (path.startsWith("/metrics/data")) return "{\"MetricResults\":[{\"Dimensions\":{\"AGENT\":\"u1\"},\"Collections\":[{\"Metric\":{\"Name\":\"AGENT_SCHEDULED_TIME\"},\"Value\":3600.0},{\"Metric\":{\"Name\":\"AGENT_ADHERENT_TIME\"},\"Value\":3000.0}]}]}";
         if (target.endsWith("ListShards")) return "{\"Shards\":[{\"ShardId\":\"s1\",\"HashKeyRange\":{\"StartingHashKey\":\"0\",\"EndingHashKey\":\"1\"},\"SequenceNumberRange\":{\"StartingSequenceNumber\":\"0\"}}]}";
         if (target.endsWith("GetShardIterator")) return "{\"ShardIterator\":\"it\"}";
         if (target.endsWith("GetRecords")) { List<String> l = new ArrayList<>(); for (String s; (s = STREAM.poll()) != null; ) l.add("{\"SequenceNumber\":\"" + System.nanoTime() + "\",\"PartitionKey\":\"p\",\"Data\":\"" + Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8)) + "\"}"); return "{\"Records\":[" + String.join(",", l) + "],\"NextShardIterator\":\"it\",\"MillisBehindLatest\":0}"; }
@@ -116,5 +119,26 @@ class ConnectIntegrationTest {
         call("POST", "/login", "{\"id\":\"admin\"}", 200); int priv = call("POST", "/reports", "{\"name\":\"나만\",\"share\":\"PRIVATE\",\"spec\":{\"rows\":[]}}", 200).get("id").asInt(), all = call("POST", "/reports", "{\"name\":\"모두\",\"share\":\"ALL\",\"spec\":{\"rows\":[]}}", 200).get("id").asInt();
         call("POST", "/login", "{\"id\":\"biz\"}", 200); JsonNode l = call("GET", "/reports", null, 200); assertEquals(1, l.size()); assertEquals(all, l.at("/0/id").asInt());
         call("POST", "/reports", "{\"id\":" + all + ",\"name\":\"바꿈\",\"share\":\"ALL\",\"spec\":{}}", 403); call("DELETE", "/reports/" + priv, null, 403);
+    }
+    @Test void f_인력_운영은_데이터_레이크와_휴가_API로_나온다() throws Exception {
+        call("POST", "/login", "{\"id\":\"admin\"}", 200); LocalDate d = LocalDate.now(SimSource.KST), m = d.plusDays(1); String day = "?from=" + d + "&to=" + d;
+        JsonNode s = call("GET", "/wfm/setup", null, 200); assertEquals(2, s.get("demandGroups").size(), "지워진 묶음은 뺀다"); JsonNode g = s.at("/demandGroups/0"); assertEquals("d1", g.get("id").asString()); assertEquals("주문 묶음", g.get("name").asString(), "가장 새 버전의 이름"); assertEquals("q1", g.at("/queueIds/0").asString()); assertEquals(80, g.get("goalServiceLevelPercentage").asDouble()); assertEquals(30, g.get("goalServiceLevelSeconds").asInt());
+        assertEquals("HIGH", s.at("/staff/0/demandGroups/0/priority").asString()); assertEquals("김하린", s.at("/staffingGroups/0/supervisors/0").asString()); assertEquals(List.of("1주", "2주"), List.of(s.at("/rotations/0/steps/0/duration").asString(), s.at("/rotations/0/steps/1/duration").asString()));
+        JsonNode f = call("GET", "/wfm/forecast" + day, null, 200); assertEquals(1, f.size(), "게시한 예측만, 오늘 것만"); assertEquals(d + "T09:00:00", f.at("/0/at").asString(), "UTC 를 한국 시간으로"); assertEquals(12, f.at("/0/contactVolume").asDouble()); assertEquals(15, f.at("/0/contactVolumeOverride").asDouble());
+        JsonNode x = call("GET", "/wfm/metrics" + day, null, 200); assertEquals(1, x.size()); assertEquals(5, x.at("/0/requiredWithShrinkage").asDouble()); assertEquals(4, x.at("/0/scheduled").asDouble()); assertEquals(71.5, x.at("/0/serviceLevel").asDouble(), "서비스레벨은 채널별 행에서");
+        JsonNode w = call("GET", "/wfm/shifts" + day, null, 200); assertEquals(1, w.size()); assertEquals(d + "T18:00:00", w.at("/0/end").asString()); assertEquals(2, w.at("/0/activities").size(), "근무와 같은 버전의 활동만"); assertEquals("a-meal", w.at("/0/activities/1/activityId").asString());
+        assertEquals(1, call("GET", "/wfm/intraday", null, 200).size()); assertEquals(1, call("GET", "/wfm/longterm", null, 200).size()); assertEquals(3000, call("GET", "/wfm/adherence", null, 200).at("/0/adherentSec").asInt());
+        assertTrue(FakeLake.SQL.stream().allMatch(q -> q.contains("instance_id like '%i-1%'")));
+
+        String off = "/wfm/timeoffs?from=" + d + "&to=" + m; JsonNode l = call("GET", off, null, 200); assertEquals(1, l.get("rows").size()); assertEquals("AWAITING_APPROVAL", l.at("/rows/0/status").asString()); assertEquals(40, l.at("/balances/0/remainingHours").asDouble());
+        JsonNode stuck = call("POST", "/wfm/timeoffs/u1/t1/approve", "{\"description\":\"\",\"override\":false}", 200); assertEquals("AWAITING_APPROVAL", stuck.get("status").asString()); assertEquals("INSUFFICIENT_USER_TIME_OFF_BALANCE", stuck.at("/issues/0/code").asString(), "규칙에 걸리면 이유가 온다");
+        assertEquals("APPROVED", call("POST", "/wfm/timeoffs/u1/t1/approve", "{\"description\":\"확인\",\"override\":true}", 200).get("status").asString()); assertTrue(FakeLake.BODY.getLast().contains("OVERRIDE"));
+        l = call("GET", off, null, 200); assertEquals("APPROVED", l.at("/rows/0/status").asString(), "데이터 레이크보다 새로운 처리 결과를 먼저 보여 준다"); assertEquals(8, l.at("/rows/0/hours").asDouble());
+        JsonNode n = call("POST", "/wfm/timeoffs", "{\"agentId\":\"u2\",\"activityId\":\"a-off\",\"start\":\"" + m + "T00:00:00\",\"end\":\"" + m.plusDays(1) + "T00:00:00\",\"description\":\"\",\"approve\":false,\"override\":false}", 200); assertEquals("t2", n.get("id").asString()); assertEquals(m + "T00:00:00", n.get("start").asString());
+        call("POST", "/wfm/timeoffs", "{\"agentId\":\"없음\",\"activityId\":\"a-off\",\"start\":\"" + m + "T00:00:00\",\"end\":\"" + m.plusDays(1) + "T00:00:00\"}", 403);
+        call("PUT", "/wfm/balances/u1/a-off", "{\"hours\":12.5}", 200); assertEquals(750, om.readTree(FakeLake.BODY.getLast()).at("/Balance/Value").asInt(), "분으로 보낸다");
+        JsonNode feeds = call("GET", "/wfm/feeds", null, 200); assertFalse(feeds.get("simulated").asBoolean()); assertEquals("https://sso.example/connect", feeds.get("accessUrl").asString()); Map<String, String> st = new HashMap<>(); feeds.get("rows").forEach(r -> st.put(r.get("name").asString(), r.get("state").asString())); assertEquals("OK", st.get("short_term_forecasts")); assertEquals("OK", st.get("PutTimeOffBalance"));
+        FakeLake.broken = true; call("POST", "/wfm/refresh", "{}", 200); assertTrue(call("GET", "/wfm/forecast" + day, null, 503).get("message").asString().length() > 5); FakeLake.broken = false;
+        call("POST", "/login", "{\"id\":\"partner\"}", 200); assertEquals(1, call("GET", "/wfm/setup", null, 200).get("staff").size(), "센터 계정은 자기 상담사만"); call("POST", "/wfm/timeoffs/u1/t1/cancel", "{}", 403); call("POST", "/login", "{\"id\":\"biz\"}", 200); call("GET", "/wfm/setup", null, 403);
     }
 }

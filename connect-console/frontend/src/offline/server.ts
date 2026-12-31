@@ -2,6 +2,7 @@
  * 서버 없이 여는 단독 HTML 용. 서버(QueryService·LiveService)와 같은 산식을 브라우저 안에서 계산한다.
  * 데이터는 서버의 --cc.export-offline 이 만든 파일이고, tools/check-parity.mjs 가 서버와 숫자가 같은지 비교한다.
  */
+import { createWfm, type WfmData } from './wfm'
 import type { Account, Alarm, BoardItem, Catalog, Doc, Ev, Kind, LiveData, Query, Result, Row, Saved } from '../types'
 
 type Cols = Record<'d' | 's' | 'm' | 'o' | 'dn' | 'st' | 'q' | 'a' | 'ct' | 'cu' | 'iv' | 'w' | 'tk' | 'hd' | 'ac' | 'gp' | 'gn' | 'ql' | 'is' | 'en' | 'fl' | 'xt' | 'lt' | 'jt' | 'ls' | 'cs' | 'tw' | 'tx', Int32Array>
@@ -11,7 +12,7 @@ export type Data = {
   queues: { id: string; name: string; centerId: string; dnis: string; slTarget: number }[]; centers: { id: string; name: string }[]; agents: { id: string; name: string; centerId: string; team: string }[]
   accounts: Account[]; skills: string[][]; rules: Record<string, any>[]; catalog: Catalog
   contacts: Cols; todayTimes: Record<'enq' | 'asg' | 'hup' | 'done', number[]>; agentTime: Record<'d' | 'mi' | 'a' | 's' | 'v', Int32Array>; aux: [number, string, number, number][]; alarms: RawAlarm[]
-  trunkLines: number; opsSchema: Kind[]; ops: Record<string, Doc[]>; talks: Record<string, [number, string, string][]>; legacy: { days: string[]; queues: string[]; cols: Record<'d' | 'q' | '0' | '1' | '2' | '3' | '4' | '5', number[]> }
+  wfm: WfmData; trunkLines: number; opsSchema: Kind[]; ops: Record<string, Doc[]>; talks: Record<string, [number, string, string][]>; legacy: { days: string[]; queues: string[]; cols: Record<'d' | 'q' | '0' | '1' | '2' | '3' | '4' | '5', number[]> }
 }
 const TOTAL = ['ivrIn', 'offered', 'answered', 'abandoned', 'ansRate', 'abdRate', 'sl', 'asa', 'waitMax', 'aht', 'acwAvg', 'transferred', 'obTry', 'obConn', 'cbReq', 'cbDone', 'aiSum', 'aiSumRate', 'aiRisk', 'aiNegRate', 'fcr', 'quality', 'handled', 'selfDone', 'ivrAbd', 'allIn', 'allDone', 'txtIn', 'txtDone', 'csat', 'csatCnt', 'latency', 'jitter', 'loss', 'qualLow', 'obRate', 'cbRate']
 const QUEUE = ['offered', 'answered', 'abandoned', 'ansRate', 'abdRate', 'sl', 'asa'], AGENT = ['handled', 'att', 'acwAvg', 'talk'], HOUR = ['offered', 'answered', 'abandoned', 'sl']
@@ -185,8 +186,13 @@ export function create(D: Data, clock?: () => number) {
     const last = L.days[L.days.length - 1]; return { from: L.days[0], to: last, queues: L.queues, rows: [...m].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => [k, ...v]) }
   }
 
+  const wfm = D.wfm && createWfm(D.wfm, { agents: () => D.agents, queueCenter: id => D.queues.find(q => q.id === id)?.centerId, queueName: id => D.queues.find(q => q.id === id)?.name ?? id, me: () => me, now, today: D.today, aux: D.aux, at, note, get: store.get, set: store.set,
+    history: (from, to, interval) => run({ from, to, dims: interval === 'daily' ? ['day', 'queue'] : ['day', interval === '15mins' ? 'min15' : 'min30', 'queue'], metrics: ['offered', 'aht', 'answered'], filters: { method: ['INBOUND'] } }, me.centerId).rows.filter(r => r.keys[r.keys.length - 1]).map(r => [r.keys[0]!, `${r.keys[r.keys.length - 1]}|${interval === 'daily' ? 0 : r.keys[1]}`, r.values[0] ?? 0, r.values[1], r.values[2] ?? 0]),
+    legacy: (from, to, queue) => legacy(new URLSearchParams([['from', from], ['to', to], ['by', 'day'], ['queues', queue]])).rows as never })
+
   async function handle(method: string, path: string, body?: any): Promise<any> {
     const u = new URL(path, 'http://x'), seg = u.pathname.slice(1).split('/'), arg = u.searchParams, t = now(), c = me.centerId, reps = () => store.get<Rep[]>('reports', [])
+    if (seg[0] === 'wfm') { need('wfm'); if (method === 'FILE') need('export'); return wfm(method, seg.slice(1), arg, body) }
     switch (method + ' ' + seg[0]) {
       case 'POST login': me = D.accounts.find(a => a.id === body.id)!; return me
       case 'GET boot': return { me, accounts: D.accounts, catalog: cat, status: status(t), today: D.today, ready: true, ops: D.opsSchema, trunkLines: D.trunkLines, dataFrom: D.days[0], assistUrl: '', centers: D.centers.filter(x => !c || x.id === c), queues: D.queues.filter(x => !c || x.centerId === c), agents: D.agents.filter(x => !c || x.centerId === c) }

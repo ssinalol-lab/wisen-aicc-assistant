@@ -7,13 +7,14 @@ Agent Assist 앱과 따로 실행되며, 필요하면 합칠 수 있게 이름�
 
 ## 화면
 
-위 메뉴 여섯 칸은 관리자가 일하는 순서이고, 세부 화면은 왼쪽에 나옵니다. 메뉴 구성은 `frontend/src/menu.ts` 한 곳에 있습니다.
+위 메뉴 일곱 칸은 관리자가 일하는 순서이고, 세부 화면은 왼쪽에 나옵니다. 메뉴 구성은 `frontend/src/menu.ts` 한 곳에 있습니다.
 
 | 위 메뉴 | 왼쪽 메뉴 |
 |---|---|
 | 현황 | 통합 대시보드, 실시간 모니터링, 업무 단계별 상태, 이벤트·알림 |
 | 이력 | 통화이력, 문자·알림톡 발송 이력 |
 | 통계 | 표준 보고서 32종(주제별로 접힘), 기존 CTI 통계 |
+| 인력 | 인력 현황, 콜량 예측, 필요 인원, 근무표, 겸임·스킬별 처리, 휴가, 데이터 연결 |
 | 리포트 | 내 대시보드, 저장한 보고서, 보고서 만들기, 지표 정의서 |
 | 전광판 | 전광판 화면, TV 연결 |
 | 설정 | 설정 한눈에, 상담 운영, 안내·발송, 전화·코드, 고객 관리, 알림(알림 기준 포함), 계정·권한, 시스템(점검·배치·연동 상태) |
@@ -28,6 +29,7 @@ Agent Assist 앱과 따로 실행되며, 필요하면 합칠 수 있게 이름�
 | 이벤트·알림 | 알림 이력과 확인, 이벤트 기록. 알림 기준과 서비스레벨 목표는 설정 메뉴 |
 | 통화이력 | 조건 검색, 통화 1건의 진행 순서, 같은 고객의 최근 통화, Excel·CSV |
 | 콜 통계 | 표준 보고서 32종(채널, 상담그룹·센터 간 호전환, 통화 품질, 만족도 포함). 기간·센터·상담그룹·비교 기간·산식 기준을 바꿔 봄 |
+| 인력 운영 | 예측·실제 콜, 필요·배치 인원, 근무표와 준수율, 겸임 상담사의 스킬별 처리, 휴가 승인 (아래 '인력 운영') |
 | 리포트 만들기 | 질문을 골라 시작하거나, 기준 항목 23개와 지표를 끌어다 놓기. 끄는 동안 놓을 자리(나누기·색 구분·조건)가 나타남. 되돌리기, 그래프 8종, 저장·공유, 눌러서 더 나눠 보기 |
 | 내 대시보드 | 보고서를 모아 배치 |
 | 전광판 | 위젯 13종을 끌어다 놓아 만드는 TV 화면. 여러 화면 자동 전환, 색이 바뀌는 기준, 공지·경고 띠, TV용 주소 |
@@ -68,6 +70,9 @@ java -jar backend/target/wisen-connect-console-0.1.0.jar   # http://localhost:80
 | `CC_TRUNK_LINES` | 전화 회선 수. 회선 사용률과 알림에 씀 | `120` |
 | `CC_HOOK_KEY` | CloudWatch·와탭 경보 수신 키 (`POST /api/cc/hooks/health`, `X-Hook-Key`) | 없음(수신 막음) |
 | `CC_ASSIST_URL` | 통화이력에서 Agent Assist를 여는 주소. `{contactId}`를 바꿔 넣음 | 없음 |
+| `CC_CONNECT_ACCESS_URL` | Amazon Connect 관리 화면을 여는 SSO 주소. 예측·근무표 수정 단추에 씀 | 없음 |
+| `CC_WFM_DATABASE` | 예측·일정 표를 읽는 Athena 데이터베이스 이름. 비우면 휴가 신청·승인만 됨 | 없음 |
+| `CC_WFM_WORKGROUP`, `CC_WFM_OUTPUT` | Athena 작업 그룹, 조회 결과를 둘 S3 주소 | `primary`, 작업 그룹 설정 |
 
 AWS 키는 설정 파일에 두지 않습니다. 서버의 IAM 역할을 씁니다.
 
@@ -85,10 +90,37 @@ AWS 키는 설정 파일에 두지 않습니다. 서버의 IAM 역할을 씁니�
 
 API 호출 한도(초당 GetCurrentMetricData 5건, GetCurrentUserData 2건) 때문에 서버 안의 수집기 하나가 5초마다 부르고 모든 화면에 나눠 줍니다. 서버를 여러 대 띄우려면 수집기는 한 대에서만 돌게 해야 합니다(아직 넣지 않음).
 
+## 인력 운영 (WFM)
+
+예측과 일정은 Amazon Connect의 예측·용량 계획·일정 기능이 만들고, 이 콘솔은 그 결과를 보여 줍니다. AWS가 공개한 API로는 예측이나 일정을 만들 수 없습니다. 쓰기가 되는 것은 휴가뿐입니다.
+
+| 화면 | 원천 |
+|---|---|
+| 콜량 예측 | 분석 데이터 레이크 `short_term_forecasts`, `long_term_forecasts`, `intraday_forecasts` + 상담 기록(실제 콜) |
+| 필요 인원 | `schedule_metrics`, `schedule_goals`, `demand_group` |
+| 근무표 | `staff_shifts`, `staff_shift_activities`, `shift_profiles`, `shift_rotation_patterns` 등 |
+| 겸임·스킬별 처리 | `staff_demand_group`(우선순위) + 상담 기록 |
+| 휴가 | ConnectScheduling API `CreateTimeOff`, `ApproveTimeOff`, `RejectTimeOff`, `CancelTimeOff`, `PutTimeOffBalance` + `staff_timeoffs` |
+| 인력 현황 | `GetMetricDataV2`(근무 준수), `GetCurrentUserData` |
+
+붙이는 순서
+
+1. 인스턴스에서 예측, 용량 계획, 일정 기능을 켭니다. 이 기능이 들어 있는 요금제가 필요합니다.
+2. 기록이 모자라면 데이터 연결 화면에서 과거 콜량 CSV를 받아 Amazon Connect 예측에 올립니다. 기존 CTI 통계도 새 상담그룹에 이어 같은 양식으로 만들 수 있습니다.
+3. Amazon Connect에서 예측 그룹, 상담 묶음, 근무조를 만들고 예측과 일정을 게시합니다.
+4. 분석 데이터 레이크에서 예측·일정 표를 우리 계정에 공유하고 Athena 데이터베이스(리소스 링크)를 만듭니다.
+5. 서버 역할에 권한을 더합니다: `athena:StartQueryExecution`, `GetQueryExecution`, `GetQueryResults`, `StopQueryExecution`, `glue:GetDatabase`, `GetTable`, `GetPartitions`, `lakeformation:GetDataAccess`, 결과 버킷의 S3 읽기·쓰기, `connect:GetMetricDataV2`, `DescribeInstance`, 그리고 ConnectScheduling의 휴가 신청·조회·승인·반려·취소·잔여 변경.
+6. `CC_WFM_DATABASE` 등을 넣고 데이터 연결 화면에서 표마다 상태를 확인합니다.
+
+- 분석 데이터는 늦게 들어올 수 있어, 콘솔에서 처리한 휴가는 API 응답을 저장해 두고 더 새로운 쪽을 보여 줍니다.
+- '가정해 보기'와 임시 데이터의 필요 인원은 콘솔이 Erlang C로 계산합니다. Amazon Connect의 값과 다를 수 있습니다.
+- 실제 인스턴스와 데이터 레이크에는 아직 붙여 보지 않았습니다. 시험은 흉내 낸 AWS 서버로 하며, 데이터 레이크 조회문은 메모리 DB에서 실제로 실행해 봅니다.
+
 ## 구조
 
 - `TelephonySource`: 콜 인프라 연결부. `SimSource`(모의), `ConnectApiSource`(실제)
 - `LiveService`: 수집, 알림 판정, 화면 전송(SSE)
+- `Wfm.Source`: 인력 운영 연결부. `SimWfm`(모의), `ConnectWfm`+`Lake`(실제)
 - `ContactStore`: 상담 기록 적재. 같은 기록이 여러 번 와도 한 번만 남기고, 늦게 온 옛 기록은 버림
 - `QueryService`: 모든 통계 계산. 조회 범위는 화면 값이 아니라 로그인 계정으로 서버가 정함
 - `AlarmEngine`: 지속 시간, 등급 올림, 반복 방지
@@ -130,4 +162,4 @@ SSO, Excel DRM.
 
 ## 시험
 
-`cd backend && mvn test` (흉내 낸 Amazon Connect·Kinesis 서버로 목록·실시간 값·상담 기록·권한·감청·경보 확인, 알림 판정, 운영 설정의 권한과 값 검사, TV 연결 키)
+`cd backend && mvn test` (흉내 낸 Amazon Connect·Kinesis 서버로 목록·실시간 값·상담 기록·권한·감청·경보 확인, 알림 판정, 운영 설정의 권한과 값 검사, TV 연결 키, 인력 운영의 예측·일정 조회와 휴가 처리)

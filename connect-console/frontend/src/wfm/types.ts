@@ -1,0 +1,19 @@
+/** 인력 운영 자료형. 이름은 Amazon Connect 분석 데이터 레이크의 열 이름을 따른다 (서버 Wfm.java 와 같음) */
+export type Named = { id: string; name: string }
+export type DemandGroup = Named & { forecastGroupId: string; queueIds: string[]; goalServiceLevelPercentage: number | null; goalServiceLevelSeconds: number | null }
+export type Skill = { demandGroupId: string; priority: 'HIGH' | 'MEDIUM' | 'LOW' }
+export type Staff = { agentId: string; staffingGroupId: string | null; shiftProfileId: string | null; rotationId: string | null; demandGroups: Skill[] }
+export type Activity = Named & { type: string; subType: string | null; adherenceTracked: boolean; paid: boolean }
+export type Setup = { from: string; to: string; forecastGroups: Named[]; demandGroups: DemandGroup[]; staffingGroups: (Named & { supervisors: string[] })[]; shiftProfiles: Named[]; rotations: (Named & { steps: { shiftProfileId: string; duration: string }[] })[]; activities: Activity[]; staff: Staff[] }
+export type Forecast = { queueId: string; channel: string; at: string; contactVolume: number; averageHandleTime: number; contactVolumeOverride: number | null; averageHandleTimeOverride: number | null }
+export type Daily = { queueId: string; channel: string; day: string; contactVolume: number; averageHandleTime: number }
+export type Intraday = { queueId: string; channel: string; at: string; createdAt: string; contactVolume: number; averageHandleTime: number }
+export type Metric = { demandGroupId: string; at: string; required: number; scheduled: number; requiredWithShrinkage: number; scheduledWithShrinkage: number; shrinkage: number | null; occupancy: number | null; serviceLevel: number | null; asa: number | null }
+export type Slot = { activityId: string | null; start: string; end: string; overtime: boolean }
+export type Shift = { shiftId: string; agentId: string; start: string; end: string; activities: Slot[] }
+export type Issue = { severity: string; code: string }
+export type TimeOff = { id: string; agentId: string; activityId: string; start: string; end: string; status: string; hours: number; description: string; updatedAt: string | null; updatedBy: string; issues: Issue[] }
+export type Balance = { agentId: string; activityId: string; remainingHours: number }
+export type Adherence = { agentId: string; scheduledSec: number; adherentSec: number }
+export type Feed = { screen: string; name: string; kind: 'LAKE' | 'API'; state: 'SIM' | 'OFF' | 'READY' | 'OK' | 'ERROR'; rows: number | null; at: string | null; note: string }
+export type Feeds = { simulated: boolean; lake: boolean; accessUrl: string; cacheSec: number; rows: Feed[] }

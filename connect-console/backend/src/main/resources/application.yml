@@ -38,6 +38,17 @@ cc:
     customer-salt: ${CC_CUSTOMER_SALT:}
     # 관리자 소프트폰(CCP) 주소. 감청 시작 뒤 별도 창으로 연다
     ccp-url: ${CC_CCP_URL:}
+    # Amazon Connect 관리 화면 주소 (https://이름.my.connect.aws). 예측·일정 편집은 이 화면에서 한다
+    access-url: ${CC_CONNECT_ACCESS_URL:}
+  wfm:
+    # 예측·일정 결과를 읽는 분석 데이터 레이크(Athena)의 데이터베이스 이름. 비우면 휴가 신청·승인만 된다
+    database: ${CC_WFM_DATABASE:}
+    workgroup: ${CC_WFM_WORKGROUP:primary}
+    # 조회 결과를 둘 S3 주소. 작업 그룹에 정해 두었으면 비운다
+    output: ${CC_WFM_OUTPUT:}
+    # 같은 조회를 다시 쓰는 시간(초)
+    cache-sec: 600
+    athena-endpoint: ${CC_ATHENA_ENDPOINT:}
   alert:
     teams-webhook: ${CC_TEAMS_WEBHOOK:}
   hook:
